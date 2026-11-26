@@ -1,0 +1,150 @@
+{
+  "diag": {
+    "idx": 3,
+    "id": "4",
+    "rating": 399,
+    "fenTurn": "b",
+    "move0Legal": true,
+    "preMoveFen": "1rQ1kb1r/p2npppp/8/6n1/3P4/8/PPR3PP/4KBNR",
+    "expectedPost0": "2r1kb1r/p2npppp/8/6n1/3P4/8/PPR3PP/4KBNR",
+    "actualReconstructedFen": "r1b1r1k1/1pp2ppp/p1n2q2/3p4/P2b2PP/1PN5/1BPPQPB1/2KR3R",
+    "orientation": "white",
+    "pieceCount": 28,
+    "lastMoveSquares": [
+      "last-move",
+      "last-move"
+    ],
+    "waitedMs": 8102,
+    "note": "waitForBoardAt timed out"
+  },
+  "rawBoard": {
+    "orientation": "white",
+    "bw": 416,
+    "cell": 52,
+    "pieces": {
+      "g8": {
+        "color": "b",
+        "role": "king"
+      },
+      "e8": {
+        "color": "b",
+        "role": "rook"
+      },
+      "b3": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "c1": {
+        "color": "w",
+        "role": "king"
+      },
+      "d1": {
+        "color": "w",
+        "role": "rook"
+      },
+      "a8": {
+        "color": "b",
+        "role": "rook"
+      },
+      "c7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "f7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "g7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "h7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "b7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "h4": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "b2": {
+        "color": "w",
+        "role": "bishop"
+      },
+      "g4": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "a4": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "c3": {
+        "color": "w",
+        "role": "knight"
+      },
+      "c8": {
+        "color": "b",
+        "role": "bishop"
+      },
+      "c6": {
+        "color": "b",
+        "role": "knight"
+      },
+      "h1": {
+        "color": "w",
+        "role": "rook"
+      },
+      "a6": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "d5": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "f6": {
+        "color": "b",
+        "role": "queen"
+      },
+      "d4": {
+        "color": "b",
+        "role": "bishop"
+      },
+      "c2": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "d2": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "e2": {
+        "color": "w",
+        "role": "queen"
+      },
+      "f2": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "g2": {
+        "color": "w",
+        "role": "bishop"
+      }
+    },
+    "lastMoveSquares": [
+      "last-move",
+      "last-move"
+    ],
+    "pieceCount": 28
+  },
+  "puzzle": {
+    "id": "4",
+    "fen": "1rQ1kb1r/p2npppp/8/6n1/3P4/8/PPR3PP/4KBNR b Kk - 1 13",
+    "moves": "b8c8 c2c8",
+    "rating": 399
+  }
+}

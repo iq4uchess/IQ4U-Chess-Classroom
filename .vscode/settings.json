@@ -1,0 +1,6 @@
+{
+    "geminicodeassist.agentYoloMode": true,
+    "geminicodeassist.agentDebugMode": true,
+    "CodeGPT.apiKey": "OpenRouter",
+    "python.terminal.useEnvFile": true
+}

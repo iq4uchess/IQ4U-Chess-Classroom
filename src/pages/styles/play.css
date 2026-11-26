@@ -1,0 +1,271 @@
+.play-page .cg-wrap coords coord,
+.play-page .cg-wrap coords.ranks coord,
+.play-page .cg-wrap coords.files coord,
+.play-page .cg-wrap coords.squares coord {
+  color: #0b2f6b !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
+  text-shadow: 0 0 1px rgba(11, 47, 107, 0.25);
+}
+
+.play-page .cg-wrap coords {
+  font-size: clamp(14px, 1.5vw, 22px) !important;
+}
+
+.play-page .cg-wrap coords.ranks {
+  left: -10px !important;
+  top: 0 !important;
+  align-items: center;
+}
+
+.play-page .cg-wrap coords.files {
+  left: 0 !important;
+  bottom: -10px !important;
+  width: 100% !important;
+  justify-content: center;
+  text-transform: lowercase;
+}
+
+.play-page .cg-wrap coords.ranks coord,
+.play-page .cg-wrap coords.files coord {
+  padding: 0 2px;
+}
+
+.classroom-page .cg-wrap coords coord,
+.classroom-page .cg-wrap coords.ranks coord,
+.classroom-page .cg-wrap coords.files coord,
+.classroom-page .cg-wrap coords.squares coord {
+  color: #0b2f6b !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
+  text-shadow: 0 0 1px rgba(11, 47, 107, 0.25);
+}
+
+.classroom-page .cg-wrap coords {
+  font-size: 20px !important;
+}
+
+ .classroom-page .cg-wrap coords.ranks {
+  left: -10px !important;
+  top: 0 !important;
+  align-items: center;
+ }
+ .classroom-page .cg-wrap coords.files {
+  left: 0 !important;
+  bottom: -10px !important;
+  width: 100% !important;
+  justify-content: center;
+  text-transform: lowercase;
+ }
+
+/* Admin page: use same coordinate styling as play but larger (2x) and dark navy */
+.admin-page .cg-wrap coords coord,
+.admin-page .cg-wrap coords.ranks coord,
+.admin-page .cg-wrap coords.files coord,
+.admin-page .cg-wrap coords.squares coord {
+  color: #0b2f6b !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
+  text-shadow: 0 0 1px rgba(11, 47, 107, 0.25);
+}
+
+.admin-page .cg-wrap coords {
+  font-size: 28px !important;
+}
+
+ .admin-page .cg-wrap coords.ranks {
+  left: -18px !important;
+  top: 0 !important;
+  align-items: center;
+ }
+ .admin-page .cg-wrap coords.files {
+  left: 0 !important;
+  bottom: -18px !important;
+  width: 100% !important;
+  justify-content: center;
+  text-transform: lowercase;
+ }
+
+.editor-layout {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+
+.editor-palette {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  margin: 0 6px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  height: fit-content;
+  align-self: center;
+}
+
+.editor-piece {
+  width: 44px;
+  height: 44px;
+  font-weight: 700;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.editor-layout.no-palettes {
+  gap: 0;
+}
+
+.editor-piece piece {
+  position: relative;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  pointer-events: none;
+}
+
+.editor-piece.active {
+  border: 2px solid #1d4ed8;
+  background: #dbeafe;
+}
+
+.editor-piece.remove {
+  border-color: #fca5a5;
+}
+
+.editor-piece.remove.active {
+  border: 2px solid #dc2626;
+  background: #fee2e2;
+}
+
+.play-page .board-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.play-page .play-board-result-layout {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: nowrap;
+}
+
+.play-page .play-board-result-canvas {
+  flex: 0 1 auto;
+}
+
+.play-page .play-board-result-layout [data-testid="training-score-result"] {
+  flex: 0 0 230px;
+}
+
+.play-page .play-board-result-layout.is-training {
+  position: relative;
+  display: block;
+  width: fit-content;
+}
+
+.play-page .play-board-result-layout.is-training .play-board-result-canvas {
+  flex: 0 0 auto;
+}
+
+.play-page .play-board-result-layout.is-training .play-training-stats {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 14px);
+  z-index: 2;
+  width: 230px;
+}
+
+.play-page .board-controls {
+  width: min(920px, 95vw);
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.play-page .chessboard-container.no-guides .cg-dest,
+.play-page .chessboard-container.no-guides .cg-dests,
+.play-page .chessboard-container.no-guides .cg-move-dest {
+  display: none !important;
+}
+
+@media (max-width: 900px) {
+  .editor-layout {
+    flex-wrap: wrap;
+  }
+  .editor-palette {
+    flex-direction: row;
+    justify-content: center;
+  }
+  .editor-piece {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (max-width: 680px) {
+  .play-page .play-board-result-layout {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 1150px) {
+  .play-page .play-board-result-layout.is-training {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .play-page .play-board-result-layout.is-training .play-training-stats {
+    position: static;
+    width: min(230px, calc(100vw - 32px));
+  }
+}
+
+.play-page .winner-pop {
+  margin-top: 6px;
+  display: inline-block;
+  animation: winnerPop 0.9s ease-in-out infinite;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.5));
+}
+
+.play-training-panel {
+  box-shadow: 0 14px 34px rgba(0,0,0,0.28);
+  border-radius: 10px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+}
+
+.play-training-panel button,
+.play-training-card button,
+.play-training-panel select,
+.play-training-panel input {
+  font: inherit;
+}
+
+.play-training-panel ul {
+  line-height: 1.35;
+}
+
+@keyframes winnerPop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.12);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}

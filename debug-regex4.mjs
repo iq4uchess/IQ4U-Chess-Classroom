@@ -1,0 +1,15 @@
+import fs from "fs";
+
+const body = fs.readFileSync("C:\\Users\\Arjun\\AppData\\Local\\Temp\\kilo\\chessground-bundle.js", "utf8");
+
+const startMarker = "function callUserFunction(f, ...args) {\n  if (f)\n    setTimeout(() => f(...args), 1);\n}";
+const startIdx = body.indexOf(startMarker);
+console.log("startIdx:", startIdx);
+
+const baseMoveMarker = "function baseMove(state, orig, dest) {\n  const origPiece = state.pieces.get(orig), destPiece = state.pieces.get(dest);\n  if (orig === dest || !origPiece)\n    return false;\n  const captured = destPiece && destPiece.color !== origPiece.color ? destPiece : void 0;\n  if (dest === state.selected)\n    unselect(state);\n  callUserFunction(state.events.move, orig, dest, captured);\n  if (!tryAutoCastle(state, orig, dest)) {\n    state.pieces.set(dest, origPiece);\n    state.pieces.delete(orig);\n  }\n  state.lastMove = [orig, dest];\n  state.check = void 0;\n  callUserFunction(state.events.change);\n  return captured || true;\n}";
+const baseMoveIdx = body.indexOf(baseMoveMarker);
+console.log("baseMoveIdx:", baseMoveIdx);
+
+const dragStartMarker = "function start2(s, e) {\n  if (!(s.trustAllEvents || e.isTrusted))\n    return;\n  if (e.buttons !== void 0 && e.buttons > 1)\n    return;\n  if (e.touches && e.touches.length > 1)\n    return;\n  const bounds = s.dom.bounds(), position = eventPosition(e), orig = getKeyAtDomPos(position, whitePov(s), bounds);\n  if (!orig)\n    return;\n  const piece = s.pieces.get(orig);\n  const previouslySelected = s.selected;\n  if (!previouslySelected && s.drawable.enabled && (s.drawable.eraseOnClick || !piece || piece.color !== s.turnColor))\n    clear(s);\n  if (e.cancelable !== false && (!e.touches || s.blockTouchScroll || piece || previouslySelected || pieceCloseTo(s, position)))\n    e.preventDefault();\n  else if (e.touches)\n    return;\n  const hadPremove = !!s.premovable.current;\n  const hadPredrop = !!s.predroppable.current;\n  s.stats.ctrlKey = e.ctrlKey;\n  if (s.selected && canMove(s, s.selected, orig)) {\n    anim((state) => selectSquare(state, orig), s);\n  } else {\n    selectSquare(s, orig);\n  }\n  const stillSelected = s.selected === orig;\n  const element = pieceElementByKey(s, orig);\n  if (piece && element && stillSelected && isDraggable(s, orig)) {\n    s.draggable.current = {\n      orig,\n      piece,\n      origPos: position,\n      pos: position,\n      started: s.draggable.autoDistance && s.stats.dragged,\n      element,\n      previouslySelected,\n      originTarget: e.target,\n      keyHasChanged: false\n    };\n    element.cgDragging = true;\n    element.classList.add(\"dragging\");\n    const ghost = s.dom.elements.ghost;\n    if (ghost) {\n      ghost.className = `ghost ${piece.color} ${piece.role}`;\n      translate(ghost, posToTranslate(bounds)(key2pos(orig), whitePov(s)));\n      setVisible(ghost, true);\n    }\n    processDrag(s);\n  } else {\n    if (hadPremove)\n      unsetPremove(s);\n    if (hadPredrop)\n      unsetPredrop(s);\n  }\n  s.dom.redraw();\n}";
+const dragStartIdx = body.indexOf(dragStartMarker);
+console.log("dragStartIdx:", dragStartIdx);

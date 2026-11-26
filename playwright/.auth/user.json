@@ -1,0 +1,18 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://localhost:5173",
+      "localStorage": [
+        {
+          "name": "firebase:host:iq-4u-chess-classroom-default-rtdb.asia-southeast1.firebasedatabase.app",
+          "value": "\"s-gke-apse1-nssi4-9.asia-southeast1.firebasedatabase.app\""
+        },
+        {
+          "name": "iq4u_engine_settings",
+          "value": "{\"mode\":\"time\",\"searchTime\":3000,\"depthLimit\":18,\"multiPV\":5,\"threads\":\"auto\",\"hash\":128}"
+        }
+      ]
+    }
+  ]
+}

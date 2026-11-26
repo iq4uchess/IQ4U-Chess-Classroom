@@ -1,0 +1,106 @@
+{
+  "diag": {
+    "idx": 5,
+    "id": "6",
+    "rating": 399,
+    "fenTurn": "b",
+    "move0Legal": true,
+    "preMoveFen": "r3kb1r/p2p2pp/b1p1pp1n/q7/3QP3/2N1BN1P/PPP2PP1/2KR3R",
+    "expectedPost0": "r3kb1r/p2p1npp/b1p1pp2/q7/3QP3/2N1BN1P/PPP2PP1/2KR3R",
+    "actualReconstructedFen": "4rk2/ppp1rp1p/8/5p2/3p4/P2P2R1/KPP5/6R1",
+    "orientation": "white",
+    "pieceCount": 17,
+    "lastMoveSquares": [
+      "last-move",
+      "last-move"
+    ],
+    "waitedMs": 8100,
+    "note": "waitForBoardAt timed out"
+  },
+  "rawBoard": {
+    "orientation": "white",
+    "bw": 416,
+    "cell": 52,
+    "pieces": {
+      "f8": {
+        "color": "b",
+        "role": "king"
+      },
+      "e7": {
+        "color": "b",
+        "role": "rook"
+      },
+      "a2": {
+        "color": "w",
+        "role": "king"
+      },
+      "g1": {
+        "color": "w",
+        "role": "rook"
+      },
+      "e8": {
+        "color": "b",
+        "role": "rook"
+      },
+      "d4": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "f5": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "f7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "h7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "c7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "b2": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "g3": {
+        "color": "w",
+        "role": "rook"
+      },
+      "b7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "a7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "c2": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "d3": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "a3": {
+        "color": "w",
+        "role": "pawn"
+      }
+    },
+    "lastMoveSquares": [
+      "last-move",
+      "last-move"
+    ],
+    "pieceCount": 17
+  },
+  "puzzle": {
+    "id": "6",
+    "fen": "r3kb1r/p2p2pp/b1p1pp1n/q7/3QP3/2N1BN1P/PPP2PP1/2KR3R b kq - 2 10",
+    "moves": "h6f7 d4d7",
+    "rating": 399
+  }
+}

@@ -1,0 +1,15 @@
+
+> iq-4u-class-room@1.0.0 build
+> vite build
+
+[36mvite v7.3.0 [32mbuilding client environment for production...[36m[39m
+transforming...
+[33m[plugin vite:resolve] Module "fs" has been externalized for browser compatibility, imported by "F:/VS Code/IQ4U-Chess-Lessons/node_modules/stockfish/src/stockfish-17.1-asm-341ff22.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.[39m
+[33m[plugin vite:resolve] Module "path" has been externalized for browser compatibility, imported by "F:/VS Code/IQ4U-Chess-Lessons/node_modules/stockfish/src/stockfish-17.1-asm-341ff22.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.[39m
+[33m[plugin vite:resolve] Module "worker_threads" has been externalized for browser compatibility, imported by "F:/VS Code/IQ4U-Chess-Lessons/node_modules/stockfish/src/stockfish-17.1-asm-341ff22.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.[39m
+[33m[plugin vite:resolve] Module "readline" has been externalized for browser compatibility, imported by "F:/VS Code/IQ4U-Chess-Lessons/node_modules/stockfish/src/stockfish-17.1-asm-341ff22.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.[39m
+[33m[plugin vite:resolve] Module "fs" has been externalized for browser compatibility, imported by "F:/VS Code/IQ4U-Chess-Lessons/node_modules/stockfish/src/stockfish-17.1-asm-341ff22.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.[39m
+[33m[plugin vite:resolve] Module "path" has been externalized for browser compatibility, imported by "F:/VS Code/IQ4U-Chess-Lessons/node_modules/stockfish/src/stockfish-17.1-asm-341ff22.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.[39m
+[33m[plugin vite:resolve] Module "worker_threads" has been externalized for browser compatibility, imported by "F:/VS Code/IQ4U-Chess-Lessons/node_modules/stockfish/src/stockfish-17.1-asm-341ff22.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.[39m
+[33m[plugin vite:resolve] Module "readline" has been externalized for browser compatibility, imported by "F:/VS Code/IQ4U-Chess-Lessons/node_modules/stockfish/src/stockfish-17.1-asm-341ff22.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.[39m
+memory allocation of 209508380 bytes failed

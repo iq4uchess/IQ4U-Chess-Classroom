@@ -1,0 +1,66 @@
+{
+  "report": [
+    {
+      "idx": 0,
+      "id": "1",
+      "rating": 1494,
+      "fenTurn": "b",
+      "playerMoves": 2,
+      "allOk": true,
+      "firstFailStep": -1,
+      "failInfo": ""
+    },
+    {
+      "idx": 1,
+      "id": "2",
+      "rating": 1721,
+      "fenTurn": "w",
+      "playerMoves": 3,
+      "allOk": true,
+      "firstFailStep": -1,
+      "failInfo": ""
+    },
+    {
+      "idx": 2,
+      "id": "3",
+      "rating": 1736,
+      "fenTurn": "w",
+      "playerMoves": 2,
+      "allOk": true,
+      "firstFailStep": -1,
+      "failInfo": ""
+    },
+    {
+      "idx": 3,
+      "id": "4",
+      "rating": 1836,
+      "fenTurn": "w",
+      "playerMoves": 2,
+      "allOk": true,
+      "firstFailStep": -1,
+      "failInfo": ""
+    },
+    {
+      "idx": 4,
+      "id": "5",
+      "rating": 1897,
+      "fenTurn": "b",
+      "playerMoves": 2,
+      "allOk": true,
+      "firstFailStep": -1,
+      "failInfo": ""
+    },
+    {
+      "idx": 5,
+      "id": "6",
+      "rating": 1903,
+      "fenTurn": "b",
+      "playerMoves": 3,
+      "allOk": true,
+      "firstFailStep": -1,
+      "failInfo": ""
+    }
+  ],
+  "broken": [],
+  "errors": []
+}

@@ -1,0 +1,76 @@
+PuzzleId,FEN,Moves,Rating,Themes,SAN
+0Slw5,5r1k/1br4R/p3pNp1/1p2P1P1/3p1P2/3K4/PPP5/7R b - - 0 34,c7h7 h1h7,473,arabianmate endgame mate matein1 onemove,Rxh7 Rxh7#
+0J9yJ,r1b4k/2p1qprQ/p2p1N2/1pn3PR/4PP2/8/PPP5/2KR2N1 b - - 0 22,g7h7 h5h7,571,arabianmate kingsideattack mate matein1 middlegame onemove,Rxh7 Rxh7#
+0Q6gU,3r1r1k/p2p1p1p/1p2nNP1/4P3/6P1/2R5/PP5R/5K2 b - - 0 27,f7g6 h2h7,583,arabianmate endgame mate matein1 onemove,fxg6 Rxh7#
+0XLrb,7R/8/8/6r1/4pp2/5n2/1k3P2/3R3K w - - 21 69,d1d6 g5g1,589,arabianmate endgame master mate matein1 onemove,Rd6 Rg1#
+0Lnyu,8/7p/P1k1pp1r/3p4/3P4/2P2nP1/5P1P/1R3B1K w - - 0 38,a6a7 h6h2,622,arabianmate endgame mate matein1 onemove,a7 Rxh2#
+04p1J,6rk/1bq1rpp1/p3pN1Q/1p2P3/3N2R1/2P5/PP4nP/R5K1 b - - 0 26,g7h6 g4g8,628,arabianmate kingsideattack mate matein1 middlegame onemove,gxh6 Rxg8#
+0lZi0,8/5p1p/4pk2/2R5/4P3/5n2/r6P/6RK w - - 0 35,g1f1 a2h2,658,arabianmate endgame master mate matein1 onemove,Rf1 Rxh2#
+0UHEo,3r3k/1p1b1p1p/p1p2N2/5P2/8/P3P1RP/1PPr4/6RK b - - 12 28,d7f5 g3g8 d8g8 g1g8,702,arabianmate endgame mate matein2 short,Bxf5 Rg8+ Rxg8 Rxg8#
+05gec,5r1k/5pb1/p2pqN1Q/1r4R1/p1p1P1R1/6PP/6PK/8 b - - 0 31,g7h6 g5g8 f8g8 g4g8,705,arabianmate mate matein2 middlegame short,Bxh6 Rg8+ Rxg8 Rxg8#
+0aRV7,6k1/5ppp/8/p3n3/P3N3/5PP1/2r3BP/R5K1 w - - 1 24,g2f1 e5f3 g1h1 c2h2,751,arabianmate endgame mate matein2 short,Bf1 Nxf3+ Kh1 Rxh2#
+0NgEL,1r3b1k/5p1p/4pN2/p3PnR1/P1B1KP2/8/2P5/8 b - - 3 38,b8b4 g5g8,784,arabianmate endgame mate matein1 onemove,Rb4 Rg8#
+00H8a,5bk1/2R4p/6p1/8/2b1NP1P/4P1K1/r7/8 b - - 2 45,c4d3 e4f6 g8h8 c7h7,795,arabianmate endgame mate matein2 short,Bd3 Nf6+ Kh8 Rxh7#
+0RcGS,6R1/8/1p5r/1B2k3/2P3p1/5np1/5P1P/7K w - - 0 46,f2g3 h6h2,813,arabianmate endgame mate matein1 onemove,fxg3 Rxh2#
+0aiJs,2R1R3/pp3ppk/8/6r1/8/5P1P/P2n1P2/6K1 w - - 4 27,g1h2 d2f3 h2h1 g5g1,823,arabianmate endgame mate matein2 short,Kh2 Nxf3+ Kh1 Rg1#
+0hE5M,1k4r1/7R/2R5/4P1n1/8/7P/7K/8 w - - 2 47,h7e7 g5f3 h2h1 g8g1,829,arabianmate endgame mate matein2 short,Re7 Nf3+ Kh1 Rg1#
+0YX8b,r6k/1R3r1Q/p3pNp1/3pP3/8/2qp1P2/P1b3PP/2R4K b - - 0 29,f7h7 b7h7,850,arabianmate master mate matein1 middlegame onemove,Rxh7 Rxh7#
+0WaSZ,1r3n1k/5p1p/5N2/p7/3p4/1Pr4Q/P2K2RP/8 b - - 6 37,c3h3 g2g8,858,arabianmate endgame mate matein1 onemove,Rxh3 Rg8#
+02Mt2,6k1/R5pp/4N3/5p2/5P2/5RP1/P2r3n/5BK1 w - - 0 32,e6g7 h2f3 g1h1 d2h2,866,arabianmate endgame hangingpiece mate matein2 short,Nxg7 Nxf3+ Kh1 Rh2#
+0KHJe,5bk1/3R3p/4npp1/8/6N1/7P/5KP1/2r5 b - - 1 42,f6f5 g4f6 g8h8 d7h7,867,arabianmate endgame mate matein2 short,f5 Nf6+ Kh8 Rxh7#
+0FxNY,3r1r1k/pp3pbQ/2n2N2/2P5/q2P4/P1B2P2/2b1P3/R3KBNR b KQ - 0 19,c2h7 h1h7,870,arabianmate kingsideattack mate matein1 middlegame onemove,Bxh7 Rxh7#
+0AdPJ,5b2/2R2k2/6p1/p2N3p/3n3P/6PK/r7/1q6 b - - 1 53,f7g8 d5f6 g8h8 c7h7,889,arabianmate endgame mate matein2 short,Kg8 Nf6+ Kh8 Rh7#
+0oDen,8/p6k/1p5p/4p3/PbP1Np2/5P2/4q1RK/8 b - - 6 44,e2f3 e4f6 h7h8 g2g8,899,arabianmate endgame mate matein2 short,Qxf3 Nf6+ Kh8 Rg8#
+0SCZr,3r2k1/R2N2bp/3P2p1/p3pp2/P7/4P3/8/7K b - - 0 41,g7f8 d7f6 g8h8 a7h7,905,arabianmate discoveredattack endgame mate matein2 short,Bf8 Nf6+ Kh8 Rxh7#
+0MKpf,7k/p3qprp/P1p2N2/2b1pP2/2Pp3Q/7R/6rP/R6K b - - 0 29,d4d3 h4h7 g7h7 h3h7,919,arabianmate kingsideattack mate matein2 middlegame sacrifice short,d3 Qxh7+ Rxh7 Rxh7#
+0ARds,r3n2k/ppp3b1/3p2pp/8/4RB2/1QP2nPq/PP3rB1/RN5K w - - 0 19,g2h3 f2h2,943,arabianmate mate matein1 middlegame onemove,Bxh3 Rh2#
+0L1cy,6rk/2R3Q1/p2p1N1p/4p1pP/4P3/5P2/Pq2p3/5RK1 b - - 0 35,g8g7 c7c8 g7g8 c8g8,952,arabianmate endgame master mate matein2 short,Rxg7 Rc8+ Rg8 Rxg8#
+0JQnl,3r4/p3k1pp/2p1pp2/N1P1p3/1P1n4/5b2/P2r2PP/R1R2BK1 w - - 0 26,g2f3 d4f3 g1h1 d2h2,954,arabianmate kingsideattack mate matein2 middlegame short,gxf3 Nxf3+ Kh1 Rxh2#
+0dbef,r1bqk2r/4bp2/p2p4/2pPpP2/2P3p1/P4np1/2B2P1P/1RBQ1RNK w kq - 0 23,f2g3 h8h2,971,arabianmate kingsideattack mate matein1 middlegame onemove,fxg3 Rxh2#
+0m69X,4N3/4Q1pk/4p2p/3pP1r1/8/5n1P/4b2K/4N3 w - - 17 47,h2h1 g5g1,985,arabianmate endgame mate matein1 onemove,Kh1 Rg1#
+0NZli,8/1pkr2PK/5n2/p1P2p2/3P3P/4P3/5P2/7R w - - 1 48,h7h8 d7d8 g7g8q d8g8,991,arabianmate endgame mate matein2 short,Kh8 Rd8+ g8=Q Rxg8#
+0CvKc,8/1p2pp1k/p2p3p/2p4p/4P2r/2P2n1q/PP3PRN/3R1Q1K w - - 3 27,d1d3 h3h2 g2h2 h4h2,1008,arabianmate kingsideattack mate matein2 middlegame short,Rd3 Qxh2+ Rxh2 Rxh2#
+02iLq,r6k/pR5p/2p2N2/4n3/3p4/7P/2q3P1/4R2K b - - 0 32,c2d2 b7h7,1024,arabianmate endgame mate matein1 onemove,Qd2 Rxh7#
+0GBBE,r4b2/p4P1k/bp2RN1p/2p5/3r2R1/8/PP4PP/6K1 b - - 1 29,h7h8 g4g8,1028,arabianmate mate matein1 middlegame onemove,Kh8 Rg8#
+0Th7n,Q7/3qkp1p/pp1p4/4p3/P1B1P3/5n2/1P3PrP/2R2R1K w - - 2 21,c4e2 g2h2,1038,arabianmate kingsideattack mate matein1 middlegame onemove,Be2 Rxh2#
+0h4AB,1kb5/4NR2/7p/p7/Pppp3p/6b1/2r3P1/5R1K b - - 3 54,d4d3 e7c6 b8a8 f7a7,1057,arabianmate endgame master mate matein2 short,d3 Nc6+ Ka8 Ra7#
+0S9ng,4r2k/pp3r1p/5N2/2p1P2R/2Pb4/5p2/P7/5K1R b - - 2 31,e8e5 h5h7 f7h7 h1h7,1065,arabianmate endgame mate matein2 short,Rxe5 Rxh7+ Rxh7 Rxh7#
+0VG8l,r2q1bk1/4R3/3p4/p2Np2p/P3PpbB/5Q2/1P4PP/3R2K1 b - - 0 28,g4f3 d5f6 g8h8 e7h7,1068,arabianmate kingsideattack master mate matein2 middlegame short,Bxf3 Nf6+ Kh8 Rh7#
+0KQl0,6k1/1pr5/p4p1R/5N2/8/1P3nP1/r6P/5R1K w - - 1 39,h6f6 a2h2,1071,arabianmate endgame master mate matein1 onemove,Rxf6 Rxh2#
+0Jyd0,5bk1/2R4p/3p1p2/2pNpPp1/6r1/5K2/r4B2/8 b - - 1 37,g4a4 d5f6 g8h8 c7h7,1074,arabianmate endgame mate matein2 short,Rga4 Nxf6+ Kh8 Rxh7#
+067tQ,7k/5Rnp/p3RNp1/1p6/3P2P1/P5KP/5r2/3n4 b - - 1 35,g7e6 f7h7,1076,arabianmate endgame mate matein1 onemove,Nxe6 Rxh7#
+0CcKi,4r2k/3b1p1n/pr3N1P/1pp1P1R1/3p3n/2PP1Q1P/PPB2P2/6RK b - - 0 31,h4f3 g5g8 e8g8 g1g8,1086,arabianmate kingsideattack mate matein2 middlegame short,Nxf3 Rg8+ Rxg8 Rxg8#
+0Ya9r,6k1/R7/5N2/1P3pp1/P7/7P/1rr5/6K1 b - - 2 44,g8h8 a7h7,1090,arabianmate endgame mate matein1 onemove,Kh8 Rh7#
+0YVWS,2b2b2/3p3k/2p3Rp/4pPPN/4P2P/2P5/1P1K4/r7 b - - 2 30,h6g5 h5f6 h7h8 g6g8,1092,arabianmate endgame mate matein2 short,hxg5 Nf6+ Kh8 Rg8#
+0ffLx,r4b1k/ppp2q1p/3p1Nn1/3PpBPQ/8/8/PPP2r2/2KR3R b - - 0 23,f2f5 h5h7 f7h7 h1h7,1092,arabianmate kingsideattack mate matein2 middlegame short,Rxf5 Qxh7+ Qxh7 Rxh7#
+0MoLO,1R6/5ppk/7p/8/5P2/4NnP1/3r3P/6K1 w - - 3 31,g1h1 d2h2,1094,arabianmate endgame mate matein1 onemove,Kh1 Rxh2#
+0BZeg,7k/5R2/5N1p/4pK2/2PpPn2/P7/7p/6r1 b - - 5 43,g1g7 f7f8 g7g8 f8g8,1095,arabianmate endgame mate matein2 short,Rg7 Rf8+ Rg8 Rxg8#
+0Gbei,8/5Rk1/p3P1np/1p6/1bp1N3/3r4/PP4KP/8 b - - 4 37,g7g8 e4f6 g8h8 f7h7,1126,arabianmate endgame mate matein2 short,Kg8 Nf6+ Kh8 Rh7#
+0J9rx,2r3Qk/1p3r2/3p1N1P/2q1np2/p7/P7/1PP5/1K1R2R1 b - - 9 32,c8g8 g1g8,1141,arabianmate master mate matein1 middlegame onemove,Rxg8 Rxg8#
+02SG5,r2q3k/3b1prQ/2pp1Nn1/ppnPp3/2P1P1P1/2N2P2/PP6/R3KB1R b KQ - 0 20,g7h7 h1h7,1144,arabianmate kingsideattack mate matein1 middlegame onemove,Rxh7 Rxh7#
+0Gjvb,1k6/6R1/1P5p/5B2/5P2/5nP1/1r6/6K1 w - - 1 46,g1h1 b2h2,1152,arabianmate endgame mate matein1 onemove,Kh1 Rh2#
+0jDAW,r2q2nk/pbpn2r1/1p1ppNpQ/8/3PP3/2NB4/PPP2PP1/R3K2R b KQ - 2 16,g8h6 h1h6 g7h7 h6h7,1159,arabianmate kingsideattack mate matein2 middlegame short,Nxh6 Rxh6+ Rh7 Rxh7#
+08uKN,7k/rp3Rb1/p4NpR/8/4B2P/6P1/P2r4/7K b - - 0 33,g7h6 f7h7,1170,arabianmate endgame master mate matein1 onemove,Bxh6 Rh7#
+0RQ84,4N1r1/p4p2/6kp/3P4/1P5P/P3b1R1/4r1P1/7K b - - 2 37,g6h7 e8f6 h7h8 g3g8,1176,arabianmate endgame fork mate matein2 short,Kh7 Nf6+ Kh8 Rxg8#
+0crO9,3r4/8/6p1/3pKbR1/p2N3p/2P5/7k/8 b - - 5 61,h4h3 d4f3 h2h1 g5g1,1205,arabianmate endgame mate matein2 short,h3 Nf3+ Kh1 Rg1#
+02U6g,8/1p1b3k/p3p3/3pP1Bp/1P1n2r1/P7/3R2BK/6R1 w - - 0 33,g2h3 d4f3 h2h1 g4g1,1224,arabianmate fork mate matein2 middlegame short,Bh3 Nf3+ Kh1 Rxg1#
+0PoO9,1r5k/1b2n1rN/1p1p2pQ/p2Pp3/2q1p3/P6R/1PP2PPP/3R2K1 b - - 0 24,e7f5 h7f6 f5h6 h3h6 g7h7 h6h7,1247,arabianmate discoveredattack exposedking kingsideattack long mate matein3 middlegame sacrifice,Nf5 Nf6+ Nxh6 Rxh6+ Rh7 Rxh7#
+0QA4Q,2k3r1/1pp5/p3N3/7r/1P2p2n/2P1B3/P4PPP/3R1RK1 w - - 6 29,e6f4 h4f3 g1h1 h5h2,1263,arabianmate discoveredattack mate matein2 middlegame pin short,Nf4 Nf3+ Kh1 Rxh2#
+0coM5,r7/5p1p/p3pk2/1p2RN2/7q/P4n2/1PB2PrP/3R3K w - - 2 26,f5h4 g2h2,1340,arabianmate mate matein1 middlegame onemove,Nxh4 Rxh2#
+0EtZN,3r2rk/bpp1R3/p4Nbp/8/3P2PN/2P4P/PP1q4/5R1K b - - 2 31,g8g7 h4g6 g7g6 e7h7,1363,arabianmate kingsideattack mate matein2 middlegame short,Rg7 Nxg6+ Rxg6 Rh7#
+0S3uZ,6k1/pp1q2bp/3p2p1/3N4/2N1P3/3nBn1P/P4rP1/1R1Q3K w - - 10 28,d1d3 d7h3 g2h3 f2h2,1450,arabianmate kingsideattack master mate matein2 middlegame sacrifice short,Qxd3 Qxh3+ gxh3 Rh2#
+0G6yS,2kr4/p4R1p/B5p1/2p1N3/3p4/3K4/PB4PP/4q3 b - - 2 34,c8b8 e5c6 b8a8 f7a7,1469,arabianmate endgame fork mate matein2 short,Kb8 Nc6+ Ka8 Rxa7#
+0KnBf,1r4k1/5Rpp/b3p3/p3N3/8/1rn3N1/1P3PPP/KR6 w - - 1 29,g3h5 b3a3 b2a3 b8b1,1472,arabianmate discoveredattack mate matein2 middlegame short,Nh5 Ra3+ bxa3 Rxb1#
+0Psvo,2k5/ppp5/7N/3Np3/3Pp3/5nrb/PPP2R2/R1B4K w - - 0 24,c1e3 h3g2 f2g2 g3h3 g2h2 h3h2,1477,arabianmate clearance exposedking long mate matein3 middlegame sacrifice,Be3 Bg2+ Rxg2 Rh3+ Rh2 Rxh2#
+04qkq,1nr2b1k/2q2p2/4pNp1/3pP3/1p1P3P/2B3R1/1P2QPP1/6K1 b - - 1 27,b4c3 e2h5 g6h5 g3g8,1486,arabianmate kingsideattack mate matein2 middlegame sacrifice short,bxc3 Qh5+ gxh5 Rg8#
+0HEko,8/R2N2bk/2p3pp/8/P7/2p4P/1r2nPPK/8 b - - 1 30,g7d4 d7f6 h7h8 a7h7,1491,arabianmate doublecheck endgame master mate matein2 short,Bd4 Nf6+ Kh8 Rh7#
+0Ntz6,1r6/p4k2/4Np1p/P4P2/4N3/5K1P/1pr3P1/3R4 b - - 1 42,b2b1q d1d7 f7g8 e4f6 g8h8 d7h7,1526,arabianmate deflection endgame long mate matein3,b1=Q Rd7+ Kg8 Nxf6+ Kh8 Rh7#
+0FyEb,2r1r1k1/pR5p/6pB/5n2/4p1N1/7P/P2b1PP1/4R1K1 b - - 0 28,d2e1 g4f6 g8h8 b7h7,1557,arabianmate fork mate matein2 middlegame short,Bxe1 Nf6+ Kh8 Rxh7#
+0WbMY,6k1/8/1P3r1p/2b2pp1/3n1P1N/3P2P1/1B2r2P/1R3RK1 w - - 2 34,f4g5 d4f3 g1h1 e2h2,1572,arabianmate doublecheck mate matein2 middlegame short,fxg5 Nf3+ Kh1 Rxh2#
+0jhx4,3r1rk1/pb3ppp/3p4/1npN4/4PP1R/1B6/5P1P/6RK b - - 1 27,b5d4 d5f6 g8h8 h4h7,1657,arabianmate kingsideattack mate matein2 middlegame pin short,Nd4 Nf6+ Kh8 Rxh7#
+0fjbN,1r4k1/1P4p1/4p1rp/1P1p1pnq/Q2P4/N3P2P/5PPK/1R3B2 w - - 1 35,a4a8 h5h3 g2h3 g5f3 h2h1 g6g1,1748,arabianmate long mate matein3 middlegame sacrifice,Qa8 Qxh3+ gxh3 Nf3+ Kh1 Rg1#
+0MKmH,5rRk/ppp4q/2n1p2p/3p3N/3P3P/2bQ1P2/PPP5/2K3R1 b - - 0 24,f8g8 d3h7 h8h7 h5f6 h7h8 g1g8,1763,arabianmate attraction exposedking fork long mate matein3 middlegame,Rxg8 Qxh7+ Kxh7 Nf6+ Kh8 Rxg8#
+0X9QO,8/8/R3P3/6pk/P2B1p1n/1PP2P2/3r2PK/8 w - - 1 40,e6e7 h4f3 h2h1 d2d1 d4g1 d1g1,1876,arabianmate endgame long mate matein3 pin,e7 Nxf3+ Kh1 Rd1+ Bg1 Rxg1#
+06KvP,2Q5/1R4pk/3pB1p1/4n3/1P1b4/1P6/5r1K/8 w - - 3 52,h2g1 e5f3 g1h1 f2h2,1958,arabianmate endgame mate matein2 short,Kg1 Nf3+ Kh1 Rh2#
+0VByB,1r1q2k1/4Rpb1/pp4p1/3N3p/PPPp4/3Q3P/6P1/6K1 b - - 0 38,g7f8 d3g6 f7g6 d5f6 g8h8 e7h7,2097,arabianmate endgame long mate matein3 sacrifice,Bf8 Qxg6+ fxg6 Nf6+ Kh8 Rh7#
+00dt1,Q7/8/3B4/2p5/Krkn4/8/8/8 w - - 1 54,a4a3 d4b5 a3a2 b5c3 a2a1 b4b1,2205,arabianmate endgame exposedking fork long master mate matein3,Ka3 Nb5+ Ka2 Nc3+ Ka1 Rb1#

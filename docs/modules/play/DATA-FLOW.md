@@ -1,0 +1,99 @@
+Module: Play
+Document: Data Flow
+Version: 1.12
+Last Updated: 2026-11-25
+Last Verified: 2026-11-25
+Verified Against: working-tree source at a5a04d048745750261aa543cb3f588f7fa245ffb
+Lifecycle: Current
+Priority: 3
+Related Documents: README.md, ARCHITECTURE.md, WIRING.md, STATE-OWNERSHIP.md, EVENT-FLOW.md, TRAINING.md, ../ARCHITECTURE.md, firebase/SCHEMA.md
+Owner: Docs System
+
+# Play Data Flow
+
+> Anchors are `file` + `symbol` for the duration of the refactor
+> (`.kilo/plans/play-refactor-plan.md`); `:line` anchors return at phase F2.
+> All Play symbols named below live in `src/pages/play.jsx`.
+
+## State → Firebase
+
+- Local move → `chessRef`/`groundRef` updated → `pushLive(fen)` writes `liveBoards/{uid}`
+  (via `updateLiveBoard`), including canonical `moveHistory` and a durable `savedPlay`
+  snapshot. Local session storage also keeps the starting FEN and move sequence so replay can
+  restore `chess.js` history after a FEN-only reload.
+- Room move → `syncRoomMove` → `applyRoomMove` (`firebase.js:394`, a client-initiated RTDB
+  transaction) → also mirrors the current board to every participant's `liveBoards/{uid}`.
+  Its transaction prevents stale concurrent board overwrites; current RTDB rules do not make
+  the helper's client-side color/turn checks authoritative against a modified client.
+  Room notation remains canonical in `rooms/{id}/history`; an empty transient listener snapshot
+  does not erase the last confirmed notation, and the room history listener updates the shared
+  move-history ref used by optimistic moves.
+- Clock → `clockState` local + `rooms/{id}/clockState` (written by `setClockFromInputSynced`
+  and `handleClockStartPause`) and the `clockResult` transaction on flag-fall (clock-tick
+  effect).
+- Admin-generated match rooms store per-side minutes in `rooms/{id}/clockState` as `ready`.
+  `applyRoomMove` advances this special `autoStartOnFirstMove` clock to `running` after the
+  first accepted move, assigning the active clock to the next FEN turn. Later accepted moves
+  deduct elapsed time using Firebase server-time offset and switch the active side. The Play
+  clock panel remains the display; its manual Set/Start handlers ignore these Admin-configured
+  match clocks.
+- Admin-generated White/Black links use the dedicated `joinAdminMatchSeat` service to
+  transactionally claim `rooms/{id}/meta/matchSeats/{color}` and add the user to
+  `participants`. It reuses the existing `meta` rule and does not require a new RTDB rule. The
+  room stays pending until both distinct seats are claimed. Old `shareMode: "link"` URLs without
+  a seat query automatically claim the first free color; the old Admin creator entry is removed
+  from `participants` so the viewer does not count as a player. `applyRoomMove` checks the actor's
+  seat and turn in its client-side transaction helper before accepting a move. Because current
+  RTDB rules allow authenticated users to write the `meta` path, this remains a gameplay
+  constraint, not a security boundary.
+
+## Firebase → UI
+
+- `listenLiveBoard` (subscribed in the admin-mirror listener effect) applies admin-pushed
+  `source === "admin"` positions.
+- `listenUndoLock` (subscribed in the undo-lock effect) toggles `undoLocked`.
+- The room-listeners effect drives `board`/`status`/`gameConfig`/`participants`/
+  `requests`/`meta`/`history`/`clockState` into local state via `applyRemoteBoardState`.
+
+## Engine → UI
+
+### Local Play with AI (Stockfish opening + Maia)
+
+Levels 3-10 use the dedicated Stockfish opening worker for the first five moves made by the AI side; Levels 0-2 use Maia throughout. The hook counts the AI color's moves in current chess.js history. The local opening-book lookup code has been removed. The opening adapter applies Stockfish Skill Level equal to the selected Play level and sends `go depth <cap> movetime <cap>` using `playOpeningConfig.js`: L3 `1/50 ms`, L4 `1/100 ms`, L5 `2/100 ms`, L6 `3/200 ms`, L7 `4/300 ms`, L8 `10/1000 ms`, L9 `15/1500 ms`, L10 `20/2000 ms`. Search ends at whichever cap is reached first. After the AI's fifth move, its worker is disposed and subsequent turns use Maia. Init/search failure falls back to Maia and disables repeated failed opening attempts for that AI session. Both providers use the existing turn/FEN guards and `applyMove`; neither writes Firebase or changes room sync.
+
+For retained Stockfish consumers (Admin, Tactics, and Play training):
+
+- `requestBestMove` → `bestmove` → `applyMove` → notation + `groundRef` update.
+- AI drivers: the effect on `[notation, aiMode, aiHumanColor, aiLevel, promotionRequest,
+  currentRoom]` + the 350 ms poll effect, both calling `maybeMakeAiMove`.
+
+## Opportunity Training
+
+- The active turn captures `originalFen`; validation and scoring use that position even while opportunity entry previews temporarily move pieces (`src/hooks/play/usePlayTraining.js`).
+- `src/services/opportunityRuleEngine.js` dispatches topic analysis to `src/utils/opportunityRules/*`. Search Accuracy excludes Development and Pawn Spacing; the Missed list excludes only Pawn Spacing.
+- A depth-18 Stockfish root search starts for the student's captured `originalFen`; choosing a legal move executes it immediately without waiting for scoring. The root result is reused. Play Winning Accuracy compares the best move with a restricted `searchmoves <studentUCI>` search on the same FEN/depth when the student move is not the best move. The existing after-move search remains for Decision Making Quality. A 60-second failure watchdog covers each handshake/search without imposing a UCI movetime limit; a timed-out or incomplete result becomes unavailable and releases the worker/queue. Results update the completed turn and existing Admin mirror asynchronously; request id, FEN, depth, legality, and completed search are validated (`src/pages/play.jsx`, `src/hooks/play/usePlayTraining.js`, `src/services/playTrainingEvaluationService.js`, `src/engine/stockfish/consumers/trainingAdapter.js`).
+- Play calculates training locally and mirrors its score snapshot to Admin. Admin displays that score data and separately derives the current board's opportunity/missed-list breakdown (`src/components/admin/EnginePanel.jsx`).
+- Capture rules inspect immediate legal opponent replies for captures on any target square, including discovered attacks.
+
+See `TRAINING.md` for exact topic rules, formulas and score exclusions.
+
+## Local vs remote truth
+
+- In a room, `rooms/{id}/board` is authoritative; local `chessRef` is reconciled via
+  `applyRemoteBoardState` and the `syncRoomBoard` rev-check (`boardRevRef`).
+- **Suppression flags** (`suppressLiveWriteRef`, `suppressChangeRef`, `roomMovePendingRef`)
+  prevent echo loops between local edits and remote snapshots.
+- The Admin can open offline local/AI games from the retained `liveBoards/{uid}/savedPlay`
+  snapshot. The current `liveBoards/{uid}` mirror may continue changing for other pages; the
+  saved Play FEN and notation remain available until a later Play game replaces that snapshot.
+
+## Related Documents
+
+- README.md
+- ARCHITECTURE.md
+- WIRING.md
+- STATE-OWNERSHIP.md
+- EVENT-FLOW.md
+- ../ARCHITECTURE.md
+- firebase/SCHEMA.md
+- TRAINING.md

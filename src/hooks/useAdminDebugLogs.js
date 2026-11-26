@@ -1,0 +1,34 @@
+import { useEffect } from "react";
+
+// Debug console logging hooks (P28) — E8 + E9.
+//
+// E8 logs the liveGames (room) state whenever it changes; E9 logs the
+// watchable/profile/liveBoards presence maps. Both are pure console.log/debug
+// effects with no side effects on Firebase/Stockfish/sync behavior. They are
+// moved byte-for-byte from admin.jsx so the global effect order
+// L1 -> E1 -> E2 -> E3 ... -> E8 -> E9 -> ... -> E12 is preserved: this hook is
+// called at the E8 slot (after useAdminWatch / E11, before useEngineTeardown /
+// E12).
+export function useAdminDebugLogs({
+  liveGames,
+  watchableStudents,
+  profileMap,
+  liveBoardsMap
+}) {
+  useEffect(() => {
+    console.log("[ROOM DEBUG] REACT STATE", JSON.stringify({
+      timestamp: Date.now(),
+      liveGamesLength: liveGames.length,
+      roomIds: liveGames.map((game) => game.roomId)
+    }));
+  }, [liveGames]);
+
+  // Debug: log watchable and profile data to help diagnose missing labels
+  useEffect(() => {
+    try {
+      console.debug("[admin.debug] watchableStudents:", watchableStudents);
+      console.debug("[admin.debug] profileMap keys:", Object.keys(profileMap || {}));
+      console.debug("[admin.debug] liveBoardsMap keys:", Object.keys(liveBoardsMap || {}));
+    } catch (e) {}
+  }, [watchableStudents, profileMap, liveBoardsMap]);
+}

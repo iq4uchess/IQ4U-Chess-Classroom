@@ -1,0 +1,151 @@
+{
+  "rules": {
+    "presence": {
+      ".read": true,
+      ".write": "auth != null",
+      "$uid": {
+        ".read": true,
+        ".write": "$uid === auth.uid || auth != null"
+      }
+    },
+    "challenges": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$targetUid": {
+        ".read": "$targetUid === auth.uid",
+        ".write": "auth != null",
+        "$challengeId": {
+          ".read": "$targetUid === auth.uid",
+          ".write": "auth != null"
+        }
+      }
+    },
+    "profiles": {
+      ".read": "auth != null",
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "$uid === auth.uid"
+      }
+    },
+    "users": {
+      "$uid": {
+        "playTraining": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+    "rooms": {
+      ".read": "auth != null",
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null && !data.exists() && newData.child('meta').child('createdBy').val() === auth.uid",
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "status": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "participants": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "gameConfig": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === data.parent().child('meta').child('createdBy').val() && !data.exists() && newData.child('locked').val() === true && newData.child('configuredBy').val() === auth.uid"
+        },
+        "spectators": {
+          ".read": "auth != null",
+          ".write": "auth != null",
+          "$uid": {
+            ".read": "auth != null",
+            ".write": "auth != null"
+          }
+        },
+        "board": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "requests": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "history": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "redoStack": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "clockResult": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "clockState": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "voiceCall": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "permissions": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        }
+      }
+    },
+    "userRooms": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "$uid === auth.uid || auth != null"
+      }
+    },
+    "liveBoards": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "$uid === auth.uid || auth != null"
+      }
+    },
+    "boardAnnotations": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "undoLocks": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "newData.isBoolean()"
+      }
+    },
+    "answerLocks": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "newData.isBoolean()"
+      }
+    },
+    "boardControlsLocks": {
+      ".read": "auth != null",
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "newData.isBoolean()"
+      }
+    },
+
+    ".read": false,
+    ".write": false
+  }
+}

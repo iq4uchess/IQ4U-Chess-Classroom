@@ -1,0 +1,37 @@
+{
+  "name": "iq-4u-class-room",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "homepage": "https://iq4uchess.github.io/IQ4U-Chess-Lessons",
+  "scripts": {
+    "dev": "vite",
+    "predev": "node scripts/copy-engine.js && node scripts/generate-lesson-manifest.mjs",
+    "build": "vite build",
+    "prebuild": "node scripts/copy-engine.js && node scripts/generate-lesson-manifest.mjs",
+    "preview": "vite preview",
+    "predeploy": "npm run build",
+    "predeploy:hosting": "npm run build",
+    "deploy": "firebase deploy",
+    "deploy:hosting": "firebase deploy --only hosting",
+    "deploy:gh": "gh-pages -d dist"
+  },
+  "dependencies": {
+    "@indiefoundry/maia2-onnx": "0.1.0",
+    "chess.js": "^1.4.0",
+    "chessground": "^9.2.1",
+    "firebase": "^12.7.0",
+    "onnxruntime-web": "1.30.0",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "react-router-dom": "^7.11.0",
+    "stockfish": "19.0.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.61.1",
+    "@vitejs/plugin-react": "^5.1.2",
+    "dotenv": "^17.4.2",
+    "gh-pages": "^6.3.0",
+    "vite": "^7.3.0"
+  }
+}

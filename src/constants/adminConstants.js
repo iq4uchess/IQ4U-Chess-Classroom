@@ -1,0 +1,11 @@
+export const ENGINE_ANALYZE_MOVETIME_MS = 300;
+export const ENGINE_ANALYZE_TIMEOUT_MS = 1600;
+export const ENGINE_ANALYZE_SCHEDULE_MS = 40;
+export const ENGINE_RETRY_MS = 650;
+export const ENGINE_KEEPALIVE_MS = 1300;
+export const BOARD_INIT_RETRY_MS = 90;
+export const BOARD_INIT_MAX_RETRIES = 12;
+export const ADMIN_MAX_BOARDS = 12;
+export const DEFAULT_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+export const MATCH_LINK_TTL_MS = 12 * 60 * 60 * 1000;
+export const PRESENCE_ONLINE_FRESH_MS = 90 * 1000;
