@@ -9,10 +9,55 @@ firebase deploy --only hosting
 npx playwright test
 
 
-ui css
-sf 18 lite
-analysing in admin
-undo fix
+ஆமாம். ஒவ்வொரு command-ஐயும் **தனித்தனியாக** PowerShell-ல் run பண்ணு; ஒரு command முடிந்த பிறகுதான் அடுத்ததை paste செய். Command முடிவில் `\` சேர்க்காதே.
+
+### 1. Source changes-ஐ push folder-க்கு copy செய்
+
+robocopy "F:\VS Code\IQ4U-Chess-Lessons" "F:\VS Code\IQ4U-Chess-Classroom-upload" /E /IS /R:2 /W:2 /XD ".git" "node_modules" "dist" "tmp" ".kilo" ".refact" ".firebase" "benchmarks" "playwright\.auth" "test-results" "test-results-preserved" "scripts\__pycache__" /XF ".env" ".env.*" "*.pem" "*serviceAccount*.json" "debug.log"
+
+
+robocopy "F:\VS Code\IQ4U-Chess-Lessons" "F:\VS Code\IQ4U-Chess-Classroom-upload" /E /IS /R:2 /W:2 /XD ".git" "node_modules" "dist" "tmp" ".kilo" ".refact" ".firebase" "benchmarks" "playwright\.auth" "test-results" "test-results-preserved" "scripts\__pycache__" /XF ".env" ".env.*" "*.pem" "*serviceAccount*.json" "debug.log"
+### 2. GitHub-connected folder-க்கு செல்; மாற்றங்களைப் பார்
+
+```powershell
+cd "F:\VS Code\IQ4U-Chess-Classroom-upload"
+```
+
+```powershell
+git status --short
+```
+
+### 3. Source files மற்றும் tests மட்டும் stage செய்; stage ஆனதைச் சரிபார்
+
+```powershell
+git add -u
+```
+
+```powershell
+git add src tests
+```
+
+```powershell
+git diff --cached --stat
+```
+
+பட்டியலில் வேண்டிய changes மட்டும் இருப்பதை உறுதிப்படுத்து. `.refact`, `__pycache__`, `test-results-preserved` சேரக்கூடாது. `public` அல்லது வேறு folder-ல் திட்டமிட்ட மாற்றம் இருந்தால், அந்த folder-ஐ மட்டும் கூடுதலாக `git add public` போன்ற command-ஆல் stage செய்.
+
+### 4. Commit செய்து push செய்
+
+```powershell
+git commit -m "Describe your changes"
+```
+
+```powershell
+git pull --no-rebase origin main
+```
+
+```powershell
+git push
+```
+
+`robocopy /E` source-ல் நீக்கிய files-ஐ target-லிருந்து தானாக நீக்காது. ஏதாவது file-ஐ delete செய்திருந்தால், அதை `Classroom-upload` folder-லிலும் தனியாக நீக்கு; பிறகு `git status --short`-ல் deletion வந்ததா சரிபார்.
 
 
 
