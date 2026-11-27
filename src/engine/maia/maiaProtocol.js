@@ -1,9 +1,12 @@
 export const MAIA_MESSAGE = Object.freeze({
   INIT: "maia:init",
+  PRELOAD: "maia:preload",
   REQUEST: "maia:request",
   CANCEL: "maia:cancel",
   DISPOSE: "maia:dispose",
   RESULT: "maia:result",
+  READY: "maia:ready",
+  DISPOSED: "maia:disposed",
   ERROR: "maia:error",
 });
 

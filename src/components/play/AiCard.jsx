@@ -43,6 +43,8 @@ function AiCard({
   aiLevel,
   levelOptions,
   aiMode,
+  maiaPreloadState,
+  onRetryMaiaPreload,
   currentRoom,
   getAiTurnStatus,
   voiceStatusText,
@@ -92,6 +94,18 @@ function AiCard({
           {aiMode !== "vs" ? "Start" : "Stop"}
         </button>
       </div>
+      {maiaPreloadState?.status !== "idle" ? (
+        <div aria-live="polite" role={maiaPreloadState.status === "error" ? "alert" : "status"} style={{ marginTop: 6, fontSize: 12, color: maiaPreloadState.status === "error" ? "#b91c1c" : "#475569" }}>
+          {maiaPreloadState.status === "loading" ? "AI warming up…" : null}
+          {maiaPreloadState.status === "ready" ? `AI ready${maiaPreloadState.modelSource ? ` · ${maiaPreloadState.modelSource}` : ""}${Number.isFinite(maiaPreloadState.modelLoadMs) ? ` · ${(maiaPreloadState.modelLoadMs / 1000).toFixed(1)}s` : ""}` : null}
+          {maiaPreloadState.status === "cancelled" ? "AI loading cancelled" : null}
+          {maiaPreloadState.status === "error" ? (
+            <>
+              AI failed to load — <button type="button" onClick={onRetryMaiaPreload} title={maiaPreloadState.error || "Retry Maia model loading"} style={{ border: 0, padding: 0, background: "transparent", color: "inherit", textDecoration: "underline", cursor: "pointer" }}>retry</button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
       {aiMode === "vs" && !currentRoom && (
         <div style={{ marginTop: 8, fontSize: 12, color: "#555" }}>
           {getAiTurnStatus()}

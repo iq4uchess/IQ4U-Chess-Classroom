@@ -21,6 +21,7 @@ import {
   deriveMoveMetadata,
   inferLastMoveBetweenFens
 } from "../domain/chessMoves.js";
+import { measurePlayFirebaseRead } from "./playFirebaseMetrics.js";
 
 /* ================= FIREBASE INIT ================= */
 
@@ -1286,7 +1287,7 @@ export async function revokePermission(roomId, type, targetUid) {
  * Get all active rooms (for Play Online dropdown)
  */
 export async function getLiveRooms() {
-  const snap = await get(ref(db, "rooms"));
+  const snap = await measurePlayFirebaseRead("/rooms", () => get(ref(db, "rooms")));
   if (!snap.exists()) return {};
 
   const data = snap.val();

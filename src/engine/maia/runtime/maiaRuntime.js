@@ -1,13 +1,14 @@
 const MODEL_CACHE_NAME = "iq4u-maia2-models-v1";
 
-async function readModelBytes(modelUrl, { fetchImpl, cacheStorage }) {
-  const request = new Request(modelUrl, { credentials: "same-origin" });
+async function readModelBytes(modelUrl, { fetchImpl, cacheStorage, signal }) {
+  const request = new Request(modelUrl, { credentials: "same-origin", signal });
 
   if (cacheStorage) {
     try {
       const cache = await cacheStorage.open(MODEL_CACHE_NAME);
       const cached = await cache.match(request);
       if (cached) {
+        if (signal?.aborted) throw new DOMException("Maia model loading was cancelled", "AbortError");
         return { bytes: new Uint8Array(await cached.arrayBuffer()), source: "cache" };
       }
     } catch {
@@ -15,12 +16,13 @@ async function readModelBytes(modelUrl, { fetchImpl, cacheStorage }) {
     }
   }
 
-  const response = await fetchImpl(request);
+  const response = await fetchImpl(request, { signal });
   if (!response.ok) {
     throw new Error(`Maia model request failed (${response.status})`);
   }
 
   const bytes = new Uint8Array(await response.clone().arrayBuffer());
+  if (signal?.aborted) throw new DOMException("Maia model loading was cancelled", "AbortError");
   if (cacheStorage) {
     try {
       const cache = await cacheStorage.open(MODEL_CACHE_NAME);
@@ -53,6 +55,7 @@ export async function createMaiaRuntime({
   fetchImpl = globalThis.fetch,
   cacheStorage = globalThis.caches,
   now = () => performance.now(),
+  signal,
 }) {
   if (!ort?.InferenceSession || !ort?.Tensor || typeof createMaia !== "function") {
     throw new TypeError("Maia runtime dependencies are unavailable");
@@ -63,10 +66,12 @@ export async function createMaiaRuntime({
   if (typeof modelUrl !== "string" || !modelUrl) {
     throw new TypeError("A Maia model URL is required");
   }
+  if (signal?.aborted) throw new DOMException("Maia model loading was cancelled", "AbortError");
 
   if (ort.env?.wasm) ort.env.wasm.numThreads = 1;
   const loadStartedAt = now();
-  const { bytes, source } = await readModelBytes(modelUrl, { fetchImpl, cacheStorage });
+  const { bytes, source } = await readModelBytes(modelUrl, { fetchImpl, cacheStorage, signal });
+  if (signal?.aborted) throw new DOMException("Maia model loading was cancelled", "AbortError");
   const session = await ort.InferenceSession.create(bytes, {
     executionProviders: ["wasm"],
   });

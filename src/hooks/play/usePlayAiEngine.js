@@ -19,6 +19,7 @@ import { createPlayOpeningAdapter } from "../../engine/stockfish/consumers/playO
 import { getPlayOpeningStockfishConfig } from "../../engine/stockfish/consumers/playOpeningConfig.js";
 import { isRookPawnOpeningPush } from "../../engine/maia/handlers/openingRules.js";
 import { getPlayStrengthProfile } from "../../engine/maia/handlers/playStrengthProfile.js";
+import { getMaiaMetrics, recordMaiaMetric } from "../../engine/maia/maiaMetrics.js";
 import {
   AI_BOARD_MIN_DELAY_MS,
   DEFAULT_AI_VS_LEVEL,
@@ -26,11 +27,13 @@ import {
 
 const OPENING_STOCKFISH_LAST_LEVEL = 10;
 const OPENING_STOCKFISH_MOVE_COUNT = 5;
+const INITIAL_MAIA_PRELOAD_STATE = Object.freeze({ status: "idle", modelSource: null, modelLoadMs: null, bytesLoaded: null, bytesTotal: null, error: null });
 
 export function usePlayAiEngine() {
-  const [aiMode, setAiMode] = useState("none"); // none | vs
+  const [aiMode, setAiModeState] = useState("none"); // none | vs
   const [aiHumanColor, setAiHumanColor] = useState("white");
   const [aiLevel, setAiLevel] = useState(DEFAULT_AI_VS_LEVEL);
+  const [maiaPreloadState, setMaiaPreloadState] = useState(INITIAL_MAIA_PRELOAD_STATE);
   const aiSettingsTouchedRef = useRef(false);
   const aiThinkingRef = useRef(false);
   const aiMoveRequestSeqRef = useRef(0);
@@ -39,8 +42,18 @@ export function usePlayAiEngine() {
   const openingStockfishFailedRef = useRef(false);
   const aiMoveTimerRef = useRef(null);
   const aiModeRef = useRef("none");
+  const maiaPreloadGenerationRef = useRef(0);
+  const maiaPreloadStateRef = useRef(INITIAL_MAIA_PRELOAD_STATE);
+  const maiaSelectionStartedAtRef = useRef(null);
+  const firstMaiaMoveRecordedRef = useRef(false);
+
+  const updateMaiaPreloadState = (nextState) => {
+    maiaPreloadStateRef.current = nextState;
+    setMaiaPreloadState(nextState);
+  };
 
   const stopAi = useCallback(() => {
+    ++maiaPreloadGenerationRef.current;
     if (aiMoveTimerRef.current) {
       clearTimeout(aiMoveTimerRef.current);
       aiMoveTimerRef.current = null;
@@ -52,7 +65,89 @@ export function usePlayAiEngine() {
     openingStockfishAdapterRef.current?.dispose();
     openingStockfishAdapterRef.current = null;
     openingStockfishFailedRef.current = false;
+    if (aiModeRef.current === "vs") {
+      const previous = maiaPreloadStateRef.current;
+      if (previous.status === "loading") recordMaiaMetric("preload-cancelled", { reason: "worker-disposed" });
+      if (previous.status === "loading" || previous.status === "ready") {
+        maiaPreloadStateRef.current = { ...INITIAL_MAIA_PRELOAD_STATE, status: "cancelled" };
+      }
+    }
   }, []);
+
+  const startMaiaPreload = useCallback(() => {
+    if (maiaPreloadStateRef.current.status === "loading" || maiaPreloadStateRef.current.status === "ready") return;
+    if (!maiaAdapterRef.current) maiaAdapterRef.current = createPlayWithAiAdapter();
+    const adapter = maiaAdapterRef.current;
+    const generation = ++maiaPreloadGenerationRef.current;
+    updateMaiaPreloadState({ ...INITIAL_MAIA_PRELOAD_STATE, status: "loading" });
+    recordMaiaMetric("preload-start");
+    adapter.preload().then((result) => {
+      if (generation !== maiaPreloadGenerationRef.current) return;
+      if (result?.cancelled) {
+        const alreadyCancelled = maiaPreloadStateRef.current.status === "cancelled";
+        updateMaiaPreloadState({ ...INITIAL_MAIA_PRELOAD_STATE, status: "cancelled" });
+        if (!alreadyCancelled) recordMaiaMetric("preload-cancelled", { reason: "worker-disposed" });
+        return;
+      }
+      const metrics = result?.metrics || {};
+      updateMaiaPreloadState({
+        ...INITIAL_MAIA_PRELOAD_STATE,
+        status: "ready",
+        modelSource: metrics.modelSource || null,
+        modelLoadMs: Number.isFinite(metrics.modelLoadMs) ? metrics.modelLoadMs : null,
+      });
+      recordMaiaMetric("preload-ready", {
+        modelSource: metrics.modelSource || null,
+        modelLoadMs: Number.isFinite(metrics.modelLoadMs) ? metrics.modelLoadMs : null,
+      });
+      const summary = getMaiaMetrics();
+      recordMaiaMetric("cache-hit-rate", {
+        cacheHits: summary.cacheHits,
+        modelLoads: summary.modelLoads,
+        cacheHitRate: summary.cacheHitRate,
+      });
+    }).catch((error) => {
+      if (generation !== maiaPreloadGenerationRef.current) return;
+      updateMaiaPreloadState({
+        ...INITIAL_MAIA_PRELOAD_STATE,
+        status: "error",
+        error: error?.message || String(error),
+      });
+      recordMaiaMetric("preload-error", { reason: error?.message || String(error), code: error?.code || null });
+      console.error("Maia background preload failed; the next AI request can retry.", error);
+      if (maiaAdapterRef.current === adapter) maiaAdapterRef.current = null;
+      adapter.dispose();
+    });
+  }, []);
+
+  const setAiMode = useCallback((mode) => {
+    const sameMode = aiModeRef.current === mode;
+    if (mode === "vs" && sameMode && ["loading", "ready"].includes(maiaPreloadStateRef.current.status)) return;
+    setAiModeState(mode);
+    aiModeRef.current = mode;
+    ++maiaPreloadGenerationRef.current;
+    if (mode === "vs") {
+      maiaSelectionStartedAtRef.current = performance.now();
+      firstMaiaMoveRecordedRef.current = false;
+      updateMaiaPreloadState({ ...INITIAL_MAIA_PRELOAD_STATE, status: "idle" });
+      startMaiaPreload();
+      return;
+    }
+    if (["loading", "cancelled"].includes(maiaPreloadStateRef.current.status)) {
+      const wasLoading = maiaPreloadStateRef.current.status === "loading";
+      updateMaiaPreloadState({ ...INITIAL_MAIA_PRELOAD_STATE, status: "cancelled" });
+      if (wasLoading) recordMaiaMetric("preload-cancelled", { reason: "ai-mode-off" });
+    } else {
+      updateMaiaPreloadState({ ...INITIAL_MAIA_PRELOAD_STATE, status: "idle" });
+    }
+    stopAi();
+  }, [startMaiaPreload, stopAi]);
+
+  const retryMaiaPreload = useCallback(() => {
+    if (maiaPreloadStateRef.current.status !== "error") return;
+    recordMaiaMetric("preload-retry");
+    startMaiaPreload();
+  }, [startMaiaPreload]);
 
   const requestBestMove = async (fen, level, startedAt = Date.now(), aiMovesPlayed = 0) => {
     const profile = getPlayStrengthProfile(level);
@@ -96,9 +191,16 @@ export function usePlayAiEngine() {
     if (!maiaAdapterRef.current) {
       maiaAdapterRef.current = createPlayWithAiAdapter();
     }
-    return maiaAdapterRef.current.requestBestMove(fen, level, {
+    const maiaMove = await maiaAdapterRef.current.requestBestMove(fen, level, {
       isMoveAllowed: (uci) => !isRookPawnOpeningPush(fen, uci),
     });
+    if (maiaMove && !firstMaiaMoveRecordedRef.current && Number.isFinite(maiaSelectionStartedAtRef.current)) {
+      firstMaiaMoveRecordedRef.current = true;
+      recordMaiaMetric("first-maia-move", {
+        selectionToMoveMs: Math.max(0, performance.now() - maiaSelectionStartedAtRef.current),
+      });
+    }
+    return maiaMove;
   };
 
   const levelOptions = Array.from({ length: 11 }, (_, value) => {
@@ -205,6 +307,9 @@ export function usePlayAiEngine() {
   return {
     aiMode,
     setAiMode,
+    maiaPreloadState,
+    retryMaiaPreload,
+    preloadMaiaModel: startMaiaPreload,
     aiHumanColor,
     setAiHumanColor,
     aiLevel,

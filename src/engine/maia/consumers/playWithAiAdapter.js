@@ -11,6 +11,11 @@ export function createPlayWithAiAdapter({
   let generation = 0;
 
   return {
+    preload() {
+      if (disposed) return Promise.reject(new Error("Play Maia adapter is disposed"));
+      return client.preload();
+    },
+
     async requestBestMove(fen, level, { isMoveAllowed, temperature } = {}) {
       if (disposed) throw new Error("Play Maia adapter is disposed");
       const currentGeneration = generation;
@@ -46,7 +51,7 @@ export function createPlayWithAiAdapter({
       if (disposed) return;
       disposed = true;
       generation += 1;
-      client.dispose();
+      return client.dispose();
     },
   };
 }

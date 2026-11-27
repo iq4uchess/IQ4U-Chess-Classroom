@@ -402,12 +402,12 @@ export async function evaluateDecisionMove({
   const bestMoveUci = bestPosition?.uci || null;
   const bestDepth = Number(evalBest?.info?.depth);
   const bestRaw = normalizedAnalysisScore(evalBest?.info?.score, { studentColor, fen });
-  const exactBestMove = !!bestMoveUci && bestMoveUci === normalizedCandidateMoveUci;
   const rootSearchCanScore = evalBest?.ok === true && !evalBest?.partial && !evalBest?.cancelled
     && evalBest?.fen === fen && evalBest?.depthLimit === requestedDepth
     && Number(evalBest?.info?.depth) === requestedDepth && !!bestPosition && !!bestRaw
     && (!Array.isArray(evalBest?.searchMoves) || evalBest.searchMoves.length === 0)
     && (evaluationRequestId == null || evalBest?.evaluationRequestId === evaluationRequestId);
+  const exactBestMove = rootSearchCanScore && !!bestMoveUci && bestMoveUci === normalizedCandidateMoveUci;
   const evalPlayedPromise = winningAccuracyMode === 'cpl' && !rootSearchCanScore
     ? Promise.resolve({ ok: false, fen: candidatePosition.fen, error: evalBest?.error || 'winning-accuracy-best-search-invalid' })
     : coordinator
@@ -435,8 +435,8 @@ export async function evaluateDecisionMove({
     else if (!rootSearchCanScore || !bestMoveUci) winningAccuracyError = 'winning-accuracy-best-search-invalid';
     else if ((evaluationRequestId != null && evalBest?.evaluationRequestId !== evaluationRequestId)
       || evalBest?.depthLimit !== requestedDepth || bestDepth !== requestedDepth) winningAccuracyError = 'winning-accuracy-best-search-mismatch';
-    else if (evalPlayed?.error) winningAccuracyError = evalPlayed.error;
-    else if (!playedSearchCanScore) winningAccuracyError = 'winning-accuracy-student-search-invalid';
+    else if (!exactBestMove && evalPlayed?.error) winningAccuracyError = evalPlayed.error;
+    else if (!exactBestMove && !playedSearchCanScore) winningAccuracyError = 'winning-accuracy-student-search-invalid';
   }
 
   const analysis = buildSharedMoveAnalysis({
@@ -460,7 +460,7 @@ export async function evaluateDecisionMove({
   // Both metric calculators consume this same immutable analysis object.
   const analysisIsConsistent = !consistencyError;
   const accuracy = winningAccuracyMode === 'cpl'
-    ? winningAccuracyError ? null : compareWinningAccuracyEvaluations(bestRaw, playedRaw)
+    ? winningAccuracyError ? null : compareWinningAccuracyEvaluations(bestRaw, playedRaw, { isBest: exactBestMove })
     : analysisIsConsistent ? calculateWinningAccuracyFromAnalysis(analysis) : null;
   const quality = analysisIsConsistent ? calculateDecisionQualityFromAnalysis(analysis) : { qualityTag: null, engineLossCp: null, cpl: null, mateComparison: null };
   const winningAccuracy = accuracy?.accuracy ?? null;
@@ -517,7 +517,7 @@ export async function evaluateDecisionMove({
     winningAccuracyIsBest: winningAccuracyMode === 'cpl' ? exactBestMove : null,
     winningAccuracyStatus: winningAccuracyMode === 'cpl' ? (accuracy ? 'ok' : winningAccuracyError || 'winning-accuracy-unavailable') : null,
     winningAccuracyBestRawScore: winningAccuracyMode === 'cpl' && !winningAccuracyError ? bestRaw : null,
-    winningAccuracyStudentRawScore: winningAccuracyMode === 'cpl' && !winningAccuracyError ? playedRaw : null,
+    winningAccuracyStudentRawScore: winningAccuracyMode === 'cpl' && !winningAccuracyError && playedSearchCanScore ? playedRaw : null,
     winningAccuracyStudentDepth: winningAccuracyMode === 'cpl' && playedSearchCanScore ? playedDepth : null,
     qualityTag: quality.qualityTag,
     qualityTagStatus: analysisIsConsistent ? 'ok' : consistencyError,
@@ -549,7 +549,7 @@ export async function evaluateDecisionMove({
       ? (!winningAccuracyError && bestRaw?.type === 'cp' ? bestRaw.value : null)
       : bestEvalForStudentCp,
     playedEvalCp: winningAccuracyMode === 'cpl'
-      ? (!winningAccuracyError && playedRaw?.type === 'cp' ? playedRaw.value : null)
+      ? (!winningAccuracyError && playedSearchCanScore && playedRaw?.type === 'cp' ? playedRaw.value : null)
       : playedEvalForStudentCp,
     bestEvaluationPerspective: perspective,
     playedEvaluationPerspective: perspective,

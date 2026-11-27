@@ -20,6 +20,7 @@
 
 import { ref, onValue, off, onDisconnect, update, get, serverTimestamp } from "firebase/database";
 import { db, getLiveRooms } from "./firebase";
+import { subscribeMeasuredPlayValue } from "./playFirebaseMetrics.js";
 
 // E24 — presence write + 15s heartbeat + onDisconnect. Caller guards on `uid`.
 export const startPresence = (uid, userEmail, onStatus) => {
@@ -89,7 +90,7 @@ export const startPresence = (uid, userEmail, onStatus) => {
 // effect captured; it is re-passed on every run because it is in the effect's dep list.
 export const listenOnlineUsers = (profilesMap, onUsers) => {
   const presenceRef = ref(db, "presence");
-  const unsub = onValue(presenceRef, (snap) => {
+  const unsub = subscribeMeasuredPlayValue("/presence", (callback) => onValue(presenceRef, callback), (snap) => {
     if (!snap.exists()) {
       onUsers([]);
       return;
@@ -108,7 +109,7 @@ export const listenOnlineUsers = (profilesMap, onUsers) => {
 // E26 — the `profiles` listener (uid -> email map).
 export const listenProfiles = (onProfiles) => {
   const profilesRef = ref(db, "profiles");
-  const unsub = onValue(profilesRef, (snap) => {
+  const unsub = subscribeMeasuredPlayValue("/profiles", (callback) => onValue(profilesRef, callback), (snap) => {
     if (!snap.exists()) {
       onProfiles({});
       return;

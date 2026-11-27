@@ -19,6 +19,7 @@ import { useEffect } from "react";
 import { ref, onValue, get } from "firebase/database";
 import { db } from "../../services/firebase";
 import { ROOM_AUTO_ATTACH_MAX_AGE_MS } from "../../constants/playConstants.js";
+import { subscribeMeasuredPlayValue } from "../../services/playFirebaseMetrics.js";
 
 export function usePlayAutoAttach(deps) {
   const {
@@ -44,7 +45,7 @@ export function usePlayAutoAttach(deps) {
     if (currentRoom) return;
     if (userRoomId) return;
     const roomsRef = ref(db, "rooms");
-    const unsub = onValue(roomsRef, (snap) => {
+    const unsub = subscribeMeasuredPlayValue("/rooms", (callback) => onValue(roomsRef, callback), (snap) => {
       if (!snap.exists()) return;
       const rooms = snap.val();
       const now = Date.now();

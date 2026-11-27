@@ -28,7 +28,7 @@ import {
 import "./styles/play.css";
 import positions from "../assets/positions";
 import PlayLayout from "../components/play/PlayLayout.jsx";
-import TrainingPanel from "../components/play/TrainingPanel.jsx";
+import LazyTrainingPanel from "../components/play/LazyTrainingPanel.jsx";
 
 import {
   DEFAULT_CLOCK_MINUTES,
@@ -169,6 +169,9 @@ export default function Play() {
     aiThinkingRef,
     aiModeRef,
     levelOptions,
+    maiaPreloadState,
+    retryMaiaPreload,
+    preloadMaiaModel,
     requestBestMove,
     stopAi,
     maybeMakeAiMove,
@@ -589,6 +592,7 @@ export default function Play() {
     currentRoom,
     gameEnded,
     maybeMakeAiMove,
+    preloadMaiaModel,
     stopAi
   });
 
@@ -956,6 +960,8 @@ export default function Play() {
       aiLevel={aiLevel}
       levelOptions={levelOptions}
       aiMode={aiMode}
+      maiaPreloadState={maiaPreloadState}
+      retryMaiaPreload={retryMaiaPreload}
       aiSettingsTouchedRef={aiSettingsTouchedRef}
       getAiTurnStatus={getAiTurnStatus}
       voiceStatusText={voiceStatusText}
@@ -1010,7 +1016,7 @@ export default function Play() {
       trainingPanelOpen={trainingPanelOpen}
       setTrainingPanelOpen={setTrainingPanelOpen}
     />
-    <TrainingPanel
+    <LazyTrainingPanel
       playTraining={playTraining}
       open={trainingPanelOpen}
       onClose={() => setTrainingPanelOpen(false)}

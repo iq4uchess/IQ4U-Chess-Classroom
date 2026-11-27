@@ -1014,7 +1014,7 @@ export function usePlayTraining(deps) {
           || (playScore?.error ? `Play Stockfish evaluation failed: ${playScore.error}${playScore.timeoutPhase ? ` (${playScore.timeoutPhase})` : ''}` : null);
         return {
           ok: hasScore && playScore?.ok !== false,
-          decisionScoreMethod: 'win-probability-v1',
+          decisionScoreMethod: 'cpl-exp-v1',
           winningAccuracyCpl: playScore?.winningAccuracyCpl ?? null,
           winningAccuracyIsBest: playScore?.winningAccuracyIsBest ?? null,
           winningAccuracyStatus: playScore?.winningAccuracyStatus ?? null,

@@ -27,6 +27,7 @@ export function usePlayAiDrivers(deps) {
     currentRoom,
     gameEnded,
     maybeMakeAiMove,
+    preloadMaiaModel,
     stopAi
   } = deps;
 
@@ -39,6 +40,7 @@ export function usePlayAiDrivers(deps) {
     if (aiMode === "none") return;
     if (currentRoom) return;
     if (gameEnded) return;
+    if (aiMode === "vs") preloadMaiaModel();
     const tick = setInterval(() => {
       // eslint-disable-next-line no-console
       maybeMakeAiMove();
@@ -47,5 +49,5 @@ export function usePlayAiDrivers(deps) {
       clearInterval(tick);
       stopAi();
     };
-  }, [aiMode, currentRoom, gameEnded, aiHumanColor, aiLevel, promotionRequest, stopAi]);
+  }, [aiMode, currentRoom, gameEnded, aiHumanColor, aiLevel, promotionRequest, preloadMaiaModel, stopAi]);
 }

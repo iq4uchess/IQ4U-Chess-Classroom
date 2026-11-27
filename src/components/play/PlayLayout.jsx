@@ -99,6 +99,8 @@ export default function PlayLayout(props) {
     aiLevel,
     levelOptions,
     aiMode,
+    maiaPreloadState,
+    retryMaiaPreload,
     getAiTurnStatus,
     voiceStatusText,
     voiceCallState,
@@ -394,6 +396,8 @@ export default function PlayLayout(props) {
           aiLevel={aiLevel}
           levelOptions={levelOptions}
           aiMode={aiMode}
+          maiaPreloadState={maiaPreloadState}
+          onRetryMaiaPreload={retryMaiaPreload}
           currentRoom={currentRoom}
           getAiTurnStatus={getAiTurnStatus}
           voiceStatusText={voiceStatusText}

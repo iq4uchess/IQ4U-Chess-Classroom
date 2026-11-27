@@ -267,7 +267,7 @@ test('Play Winning Accuracy is unavailable when either required depth-18 search 
   });
 });
 
-test('Play CPL uses the same completed student evaluation even when student move is Stockfish best', async () => {
+test('Play CPL exact best move scores 100 regardless of the after-move evaluation', async () => {
   const fen = '7k/8/8/8/8/5N2/8/K7 w - - 0 1';
   const afterFen = '7k/8/8/8/7N/8/8/K7 b - - 1 1';
   const requestId = `turn-2::${fen}`;
@@ -277,15 +277,66 @@ test('Play CPL uses the same completed student evaluation even when student move
     runEvaluation: async (request) => {
       requests.push(request);
       const root = request.fen === fen;
-      return { ok: true, fen: request.fen, evaluationRequestId: requestId, depthLimit: 18, bestmove: root ? 'f3h4' : 'h8g8', info: { depth: 18, score: { type: 'cp', value: root ? 100 : -100 }, pv: [root ? 'f3h4' : 'h8g8'] } };
+      return { ok: true, fen: request.fen, evaluationRequestId: requestId, depthLimit: 18, bestmove: root ? 'F3H4' : 'h8g8', info: { depth: 18, score: { type: 'cp', value: root ? 100 : 500 }, pv: [root ? 'f3h4' : 'h8g8'] } };
     },
   });
   assert.equal(result.ok, true);
   assert.equal(result.winningAccuracyCpl, 0);
   assert.equal(result.decisionMakingScore, 100);
   assert.equal(result.winningAccuracyIsBest, true);
+  assert.equal(result.winningAccuracyStatus, 'ok');
+  assert.notEqual(result.qualityStudentRawScore.value, result.winningAccuracyBestRawScore.value);
   assert.equal(requests.length, 2);
   assert.ok(requests.every((request) => !request.searchMoves));
+});
+
+test('Play CPL exact best remains 100 after after-move timeout while decision quality is unavailable', async () => {
+  const fen = '7k/8/8/8/8/5N2/8/K7 w - - 0 1';
+  const afterFen = '7k/8/8/8/7N/8/8/K7 b - - 1 1';
+  const requestId = `exact-timeout::${fen}`;
+  const requests = [];
+  const result = await evaluateDecisionMove({
+    fen, studentColor: 'white', candidateMoveUci: 'F3H4', winningAccuracyMode: 'cpl', evaluationRequestId: requestId,
+    runEvaluation: async (request) => {
+      requests.push(request);
+      if (request.fen === fen) return { ok: true, fen, evaluationRequestId: requestId, depthLimit: 18, bestmove: 'f3h4', info: { depth: 18, score: { type: 'cp', value: 100 } } };
+      return { ok: false, timedOut: true, error: 'DM_EVAL_TIMEOUT', timeoutPhase: 'search', fen: afterFen, evaluationRequestId: requestId, depthLimit: 18, info: { depth: 17, score: { type: 'cp', value: -500 } } };
+    },
+  });
+  assert.equal(requests.length, 2);
+  assert.equal(result.decisionMakingScore, 100);
+  assert.equal(result.winningAccuracyCpl, 0);
+  assert.equal(result.winningAccuracyStatus, 'ok');
+  assert.equal(result.playedEvalCp, null);
+  assert.equal(result.qualityTag, null);
+  assert.equal(result.qualityTagStatus, 'analysis-incomplete');
+  assert.equal(result.qualityTagError, 'analysis-incomplete');
+});
+
+test('invalid root search cannot award exact-best CPL accuracy from a matching stale bestmove', async () => {
+  const fen = '7k/8/8/8/8/5N2/8/K7 w - - 0 1';
+  const requestId = `invalid-root-exact::${fen}`;
+  const result = await evaluateDecisionMove({
+    fen, studentColor: 'white', candidateMoveUci: 'f3h4', winningAccuracyMode: 'cpl', evaluationRequestId: requestId,
+    runEvaluation: async () => ({ ok: false, timedOut: true, error: 'DM_EVAL_TIMEOUT', timeoutPhase: 'search', fen, evaluationRequestId: requestId, depthLimit: 18, bestmove: 'f3h4', info: { depth: 17, score: { type: 'cp', value: 100 } } }),
+  });
+  assert.equal(result.winningAccuracyIsBest, false);
+  assert.equal(result.decisionMakingScore, null);
+  assert.equal(result.winningAccuracyCpl, null);
+  assert.equal(result.winningAccuracyStatus, 'DM_EVAL_TIMEOUT');
+});
+
+test('incomplete root search cannot award exact-best CPL accuracy from a matching bestmove', async () => {
+  const fen = '7k/8/8/8/8/5N2/8/K7 w - - 0 1';
+  const requestId = `incomplete-root-exact::${fen}`;
+  const result = await evaluateDecisionMove({
+    fen, studentColor: 'white', candidateMoveUci: 'f3h4', winningAccuracyMode: 'cpl', evaluationRequestId: requestId,
+    runEvaluation: async () => ({ ok: true, fen, evaluationRequestId: requestId, depthLimit: 18, bestmove: 'f3h4', info: { depth: 17, score: { type: 'cp', value: 100 } } }),
+  });
+  assert.equal(result.winningAccuracyIsBest, false);
+  assert.equal(result.decisionMakingScore, null);
+  assert.equal(result.winningAccuracyCpl, null);
+  assert.equal(result.winningAccuracyStatus, 'winning-accuracy-best-search-invalid');
 });
 
 test('Play CPL mode rejects a stale after-move evaluation and reports unavailable accuracy', async () => {
