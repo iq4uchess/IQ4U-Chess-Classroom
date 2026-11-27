@@ -8,16 +8,21 @@ firebase deploy --only hosting
 
 npx playwright test
 
+________________________________________________________________________________________
 
-ஆமாம். ஒவ்வொரு command-ஐயும் **தனித்தனியாக** PowerShell-ல் run பண்ணு; ஒரு command முடிந்த பிறகுதான் அடுத்ததை paste செய். Command முடிவில் `\` சேர்க்காதே.
+ **project-ல் உள்ள எல்லா மாற்றங்களையும் ஒரே முறையில் stage** செய்யும் flow இதோ. PowerShell-ல் ஒவ்வொரு command-ஐயும் தனித்தனியாக இயக்குங்கள்.
 
-### 1. Source changes-ஐ push folder-க்கு copy செய்
+### 1. Source project-ஐ push folder-க்கு copy செய்யுங்கள்
 
+`PS C:\Users\Arjun>`-லிருந்தே இயக்கலாம்:
+
+```powershell
 robocopy "F:\VS Code\IQ4U-Chess-Lessons" "F:\VS Code\IQ4U-Chess-Classroom-upload" /E /IS /R:2 /W:2 /XD ".git" "node_modules" "dist" "tmp" ".kilo" ".refact" ".firebase" "benchmarks" "playwright\.auth" "test-results" "test-results-preserved" "scripts\__pycache__" /XF ".env" ".env.*" "*.pem" "*serviceAccount*.json" "debug.log"
+```
 
+முடிவில் `FAILED 0` இருக்கிறதா பாருங்கள்.
 
-robocopy "F:\VS Code\IQ4U-Chess-Lessons" "F:\VS Code\IQ4U-Chess-Classroom-upload" /E /IS /R:2 /W:2 /XD ".git" "node_modules" "dist" "tmp" ".kilo" ".refact" ".firebase" "benchmarks" "playwright\.auth" "test-results" "test-results-preserved" "scripts\__pycache__" /XF ".env" ".env.*" "*.pem" "*serviceAccount*.json" "debug.log"
-### 2. GitHub-connected folder-க்கு செல்; மாற்றங்களைப் பார்
+### 2. GitHub push folder-க்கு சென்று மாற்றங்களைப் பாருங்கள்
 
 ```powershell
 cd "F:\VS Code\IQ4U-Chess-Classroom-upload"
@@ -27,26 +32,32 @@ cd "F:\VS Code\IQ4U-Chess-Classroom-upload"
 git status --short
 ```
 
-### 3. Source files மற்றும் tests மட்டும் stage செய்; stage ஆனதைச் சரிபார்
+### 3. எல்லா மாற்றங்களையும் ஒரே முறையில் stage செய்யுங்கள்
+
+`Readme` உட்பட project மாற்றங்கள் அனைத்தையும் சேர்க்க இந்த command-ஐ இயக்குங்கள். உள்ளூர் தேவையற்ற folders மட்டும் விலக்கப்பட்டுள்ளன:
 
 ```powershell
-git add -u
+git add -A -- . ':(exclude).refact/**' ':(exclude)scripts/__pycache__/**' ':(exclude)test-results-preserved/**'
 ```
 
+Stage ஆன files பட்டியலைச் சரிபாருங்கள்:
+
 ```powershell
-git add src tests
+git diff --cached --name-only
 ```
+
+எண்ணிக்கை மற்றும் மாற்றங்களைச் சுருக்கமாகப் பாருங்கள்:
 
 ```powershell
 git diff --cached --stat
 ```
 
-பட்டியலில் வேண்டிய changes மட்டும் இருப்பதை உறுதிப்படுத்து. `.refact`, `__pycache__`, `test-results-preserved` சேரக்கூடாது. `public` அல்லது வேறு folder-ல் திட்டமிட்ட மாற்றம் இருந்தால், அந்த folder-ஐ மட்டும் கூடுதலாக `git add public` போன்ற command-ஆல் stage செய்.
+`.env` அல்லது private key போன்றவை பட்டியலில் வந்தால் commit செய்யாதீர்கள். வேண்டிய மாற்றங்கள் சரியாக இருந்தால் தொடருங்கள்.
 
-### 4. Commit செய்து push செய்
+### 4. Commit செய்து push செய்யுங்கள்
 
 ```powershell
-git commit -m "Describe your changes"
+git commit -m "Update project"
 ```
 
 ```powershell
@@ -57,9 +68,9 @@ git pull --no-rebase origin main
 git push
 ```
 
-`robocopy /E` source-ல் நீக்கிய files-ஐ target-லிருந்து தானாக நீக்காது. ஏதாவது file-ஐ delete செய்திருந்தால், அதை `Classroom-upload` folder-லிலும் தனியாக நீக்கு; பிறகு `git status --short`-ல் deletion வந்ததா சரிபார்.
 
 
+__________________________________________________________________________________________________
 
 
 à®’à®°à¯ recommendation
@@ -307,6 +318,12 @@ A task is NOT considered complete until:
 
 Then STOP.
 
+
+
+_____________________________________________________________________________________________________
+
+
+
 ==================================================
 PLAY WITH AI - LEVELS, RATINGS AND MOVE PROVIDERS
 ==================================================
@@ -333,6 +350,9 @@ Stockfish receives `go depth <depth cap> movetime <move-time cap>`. The search e
 reaches either cap first; the time is a maximum, and the actual reached depth can vary by position
 and device. Stockfish Skill Level is set to the selected Play level; it is an engine setting, not
 a calibrated Maia Elo equivalent.
+
+
+____________________________________________________________________________________________________
 
 MAIA-2 - ALL MOVES AT LEVELS 0-10, AND FROM AI MOVE 6 AT LEVELS 3-10
 
@@ -363,6 +383,9 @@ and Play training keep their separate Stockfish consumers.
 
 See `docs/modules/play/MAIA-INTEGRATION-PLAN.md` for runtime assets, licensing, lifecycle, recovery
 notes, and phase status.
+
+
+____________________________________________________________________________________________________
 
 ==================================================
 PLAYONLINE - TRAINING SCORE AND STOCKFISH SETTINGS
@@ -403,3 +426,6 @@ STOCKFISH - PLAYONLINE TRAINING EVALUATION
 Actual reached depth and elapsed time can vary by browser/device and position. Decision Making Quality
 adds no extra engine search: it classifies the shared analysis. Full training rules and evidence:
 `docs/modules/play/TRAINING.md`.
+
+
+___________________________________________________________________________________________________
