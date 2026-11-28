@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "homepage": "https://iq4uchess.github.io/IQ4U-Chess-Lessons",
+  "homepage": "https://iq4uchess.github.io/IQ4U-Chess-Classroom",
   "scripts": {
     "dev": "vite",
     "predev": "node scripts/copy-engine.js && node scripts/generate-lesson-manifest.mjs",
