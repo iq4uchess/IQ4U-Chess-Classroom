@@ -94,16 +94,44 @@ function buildOpponentArrows(otherState, currentFen) {
   });
 }
 
+const MAX_CACHE_ENTRIES = 128;
+const arrowCache = new Map();
+let cacheOrder = [];
+
+function cacheKey(primaryState, otherState, currentFen) {
+  return `${currentFen}|${JSON.stringify(primaryState)}|${JSON.stringify(otherState)}`;
+}
+
+function cacheGet(key) {
+  return arrowCache.get(key);
+}
+
+function cacheSet(key, value) {
+  if (arrowCache.has(key)) return;
+  if (arrowCache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = cacheOrder.shift();
+    if (oldest) arrowCache.delete(oldest);
+  }
+  arrowCache.set(key, value);
+  cacheOrder.push(key);
+}
+
 /**
  * Build board arrows from the PV data already consumed by the Analysis Panel.
- * The builder consumes only PV state already produced for the Analysis Panel.
- * It never starts or communicates with Stockfish.
+ * Results are memoized by input key so repeated calls with identical FEN/PV
+ * state avoid rebuilding Chess instances and replaying lines.
  */
 export function buildEngineArrows({ primaryState, otherState, currentFen } = {}) {
-  return {
+  const key = cacheKey(primaryState, otherState, currentFen);
+  const cached = cacheGet(key);
+  if (cached) return cached;
+
+  const result = {
     primaryArrows: buildPrimaryArrows(primaryState, currentFen),
     opponentArrows: buildOpponentArrows(otherState, currentFen)
   };
+  cacheSet(key, result);
+  return result;
 }
 
 export function combineEngineArrows(primaryArrows, opponentArrows) {

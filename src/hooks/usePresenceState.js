@@ -10,6 +10,7 @@ import {
 export function usePresenceState({ user }) {
   // WATCH MODE (READ-ONLY) state
   const [onlineUsers, setOnlineUsers] = useState([]); // [{uid, email}]
+  const [onlineTeachers, setOnlineTeachers] = useState([]);
   const [profileMap, setProfileMap] = useState({});
   const [liveBoardsMap, setLiveBoardsMap] = useState({});
   const [liveGames, setLiveGames] = useState([]); // [{roomId, participants: []}]
@@ -22,7 +23,7 @@ export function usePresenceState({ user }) {
 
     onlineUsers.forEach((u) => {
       if (!u?.uid || u.uid === user?.uid) return;
-      const label = getStudentLabel(u.uid, profileMap?.[u.uid]?.email || "", u.email || "");
+      const label = u.displayName || getStudentLabel(u.uid, profileMap?.[u.uid]?.email || "", u.email || "");
       map.set(u.uid, {
         uid: u.uid,
         email: u.email || profileMap?.[u.uid]?.email || "",
@@ -77,6 +78,8 @@ export function usePresenceState({ user }) {
   return {
     onlineUsers,
     setOnlineUsers,
+    onlineTeachers,
+    setOnlineTeachers,
     profileMap,
     setProfileMap,
     liveBoardsMap,

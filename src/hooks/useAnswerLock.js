@@ -5,7 +5,8 @@ import {
   getActionTarget as getActionTargetPure,
   getRoomParticipantUids as getRoomParticipantUidsPure
 } from "../utils/lockTargets.js";
-import { db, listenAnswerLocks } from "../services/firebase.js";
+import { db, listenLocksForUids } from "../services/firebase.js";
+import { getWatchedStudentUids } from "../utils/lockTargets.js";
 import { ADMIN_MAX_BOARDS } from "../constants/adminConstants.js";
 
 export function useAnswerLock({
@@ -34,7 +35,8 @@ export function useAnswerLock({
     });
     let unsub;
     try {
-      unsub = listenAnswerLocks((locks) => {
+      const uids = getWatchedStudentUids(watchTargets, watches, liveGames, liveBoardsMap);
+      unsub = listenLocksForUids("answerLocks", uids, (locks) => {
         const seq = ++alFbSeq.current;
         AL("FIREBASE_UPDATE", {
           ts: Date.now(),
@@ -59,34 +61,18 @@ export function useAnswerLock({
       AL("LISTENER_UNSUBSCRIBE", { ts: Date.now() });
       try { unsub?.(); } catch {}
     };
-  }, []);
+  }, [watches, liveGames, liveBoardsMap, watchTargets]);
 
   // [AL] Independent raw read of the DB path, bypassing the service wrapper.
   useEffect(() => {
-    const r = ref(db, "answerLocks");
-    const unsub = onValue(
-      r,
-      (snap) => {
-        AL("RAW_DB_SNAPSHOT", {
-          ts: Date.now(),
-          path: "answerLocks",
-          exists: snap.exists(),
-          val: snap.val(),
-          adminUid: user?.uid || null
-        });
-      },
-      (err) => {
-        AL("RAW_DB_ERROR", {
-          ts: Date.now(),
-          path: "answerLocks",
-          code: err?.code,
-          message: err?.message,
-          adminUid: user?.uid || null
-        });
-      }
-    );
-    return () => { try { unsub(); } catch {} };
-  }, [user?.uid]);
+    const uids = getWatchedStudentUids(watchTargets, watches, liveGames, liveBoardsMap);
+    const unsubs = uids.map((uid) => onValue(ref(db, `answerLocks/${uid}`), (snap) => {
+      AL("RAW_DB_SNAPSHOT", { ts: Date.now(), path: `answerLocks/${uid}`, exists: snap.exists(), val: snap.val(), adminUid: user?.uid || null });
+    }, (err) => {
+      AL("RAW_DB_ERROR", { ts: Date.now(), path: `answerLocks/${uid}`, code: err?.code, message: err?.message, adminUid: user?.uid || null });
+    }));
+    return () => unsubs.forEach((unsub) => { try { unsub(); } catch {} });
+  }, [user?.uid, watches, liveGames, liveBoardsMap, watchTargets]);
 
   // [AL] Post-commit snapshot: state, isAnswerLocked(i), and the ACTUAL DOM button text.
   useEffect(() => {

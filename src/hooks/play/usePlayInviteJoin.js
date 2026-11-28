@@ -18,15 +18,8 @@
 import { useEffect } from "react";
 import { auth } from "../../services/firebase";
 import { signInAnonymously } from "firebase/auth";
-import {
-  ref,
-  get,
-  update,
-  set,
-  serverTimestamp
-} from "firebase/database";
-import { db } from "../../services/firebase";
 import { joinAdminMatchSeat } from "../../services/adminMatchService.js";
+import { joinPlayInviteRoom } from "../../services/authorizationClient.js";
 import { getPlayJoinParams } from "../../utils/playUrl.js";
 
 export function usePlayInviteJoin(deps) {
@@ -70,25 +63,10 @@ export function usePlayInviteJoin(deps) {
 
     const joinFromLink = async () => {
       try {
-        const roomSnap = await get(ref(db, `rooms/${roomId}`));
-        if (!roomSnap.exists()) throw new Error("This room does not exist.");
-        const room = roomSnap.val() || {};
-        const closed = !!room?.meta?.closedAt;
-        const expiresAt = Number(room?.meta?.expiresAt || 0);
-        if (closed) throw new Error("This room is closed.");
-        if (expiresAt && Date.now() > expiresAt) throw new Error("This invite link has expired.");
-        if (room.meta?.shareMode === "link") {
+        if (seat === "white" || seat === "black") {
           await joinAdminMatchSeat({ roomId, seat, user });
         } else {
-          const existingSeats = room.seats || {};
-          if (existingSeats.white || existingSeats.black) {
-            throw new Error("This room already has a player seat claimed.");
-          }
-          await update(ref(db, `rooms/${roomId}/participants`), { [user.uid]: user.email || null });
-          await set(ref(db, `userRooms/${user.uid}`), {
-            roomId,
-            updatedAt: serverTimestamp()
-          });
+          await joinPlayInviteRoom({ roomId });
         }
         setEditorMode(false);
         setAiMode("none");

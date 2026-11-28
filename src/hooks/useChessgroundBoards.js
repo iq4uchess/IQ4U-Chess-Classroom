@@ -4,6 +4,7 @@ import { Chess } from "chess.js";
 import { BOARD_INIT_RETRY_MS, BOARD_INIT_MAX_RETRIES, ADMIN_MAX_BOARDS } from "../constants/adminConstants.js";
 import { ENGINE_ARROW_BRUSHES } from "../constants/engineArrows.js";
 import { updateRoomBoard, writeBoardAnnotations } from "../services/firebase.js";
+import { setTeacherStudentBoard } from "../services/authorizationClient.js";
 import { onlyUserBoardShapes } from "../utils/boardAnnotations.js";
 
 export function useChessgroundBoards(options = {}) {
@@ -150,11 +151,11 @@ export function useChessgroundBoards(options = {}) {
                 if (target?.type === "room") {
                   updateRoomBoard(target.id, chess.fen(), user?.uid || null, drawings, null, [move.from, move.to]).catch(() => {});
                 } else if (target?.type === "student") {
-                  updateLiveBoard(target.id, {
+                  setTeacherStudentBoard({
+                    studentUid: target.id,
+                    expectedGeneration: deps.liveBoardsMap?.[target.id]?._generation,
                     fen: chess.fen(),
                     drawings,
-                    source: "admin",
-                    page: "admin",
                     lastMove: [move.from, move.to],
                     lastSan: move.san,
                     moveHistory: getMoveHistory(i),

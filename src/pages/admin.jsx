@@ -15,6 +15,7 @@ import {
 import EngineSettingsBar from "../components/admin/EngineSettingsBar.jsx";
 import HeaderBar from "../components/admin/HeaderBar.jsx";
 import BoardCard from "../components/admin/BoardCard.jsx";
+import AdminPerfProfiler from "../components/admin/AdminPerfProfiler.jsx";
 import useMoveHistories from "../hooks/useMoveHistories.js";
 
 import { useChessgroundBoards } from "../hooks/useChessgroundBoards.js";
@@ -70,7 +71,7 @@ function getDests(chess) {
 }
 
 export default function Admin() {
-  const { user } = useAuth();
+  const { user, roles } = useAuth();
   const navigate = useNavigate();
 
   const [boardCount, setBoardCount] = useState(() => {
@@ -178,6 +179,8 @@ export default function Admin() {
   const {
     onlineUsers,
     setOnlineUsers,
+    onlineTeachers,
+    setOnlineTeachers,
     profileMap,
     setProfileMap,
     liveBoardsMap,
@@ -226,7 +229,8 @@ export default function Admin() {
     updatePuzzleStatsForUid,
     studentPageRef,
     user,
-    liveBoardsMap
+    liveBoardsMap,
+    profileMap
   });
 
   // Engine arrows consume the already-produced MultiPV state. They do not
@@ -298,6 +302,7 @@ export default function Admin() {
     getMoveHistory,
     getHistoryState,
     scheduleAnalyze,
+    liveBoardsMap,
     setLastMoveHighlight,
     lastFensRef,
     lastMovesRef
@@ -306,7 +311,10 @@ export default function Admin() {
   // E3 slot.
   usePresenceSubscriptions({
     user,
+    onlineUsers,
+    onlineTeachers,
     setOnlineUsers,
+    setOnlineTeachers,
     setLiveGames,
     setProfileMap,
     setLiveBoardsMap
@@ -400,7 +408,16 @@ export default function Admin() {
     getHistoryState,
     resetMoveHistory,
     updateRoomBoard,
-    updateLiveBoard,
+    updateLiveBoard: (payload) => updateLiveBoard(payload.studentUid, {
+      fen: payload.fen,
+      drawings: payload.drawings,
+      lastMove: payload.lastMove,
+      moveHistory: payload.moveHistory,
+      state: payload.state,
+      source: "admin",
+      page: "admin",
+      adminAction: payload.adminAction
+    }),
     liveBoardsMap,
     user
   });
@@ -450,7 +467,7 @@ export default function Admin() {
       <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
         <div style={{ width: "min(1080px, 96vw)", display: "flex", justifyContent: "flex-start" }}>
           <button
-            onClick={() => navigate("/?teacherView=1")}
+            onClick={() => navigate("/")}
             style={{
               padding: "6px 14px",
               borderRadius: 8,
@@ -463,6 +480,11 @@ export default function Admin() {
           >
             Back
           </button>
+          {roles?.platformAdmin && (
+            <button onClick={() => navigate("/authorization-admin")} style={{ marginLeft: 8, padding: "6px 14px", borderRadius: 8 }}>
+              Authorization Admin
+            </button>
+          )}
         </div>
       </div>
       <HeaderBar
@@ -534,13 +556,15 @@ export default function Admin() {
               : null;
           }).filter(Boolean);
           return (
+          <AdminPerfProfiler key={i} id="BoardCard">
           <BoardCard
-            key={i}
             boardIndex={i}
             boardFen={games.current[i]?.fen?.() || null}
             viewMode={viewMode}
             watches={watches}
             watchableStudents={watchableStudents}
+            onlineTeachers={onlineTeachers}
+            onlineUsers={onlineUsers}
             savedPlayGames={savedPlayGames}
             liveGames={liveGames}
             liveBoardsMap={liveBoardsMap}
@@ -586,6 +610,7 @@ export default function Admin() {
             notationSelectedRef={notationSelectedRef}
             getMoveHistory={getMoveHistory}
           />
+          </AdminPerfProfiler>
           );
         })}
       </div>

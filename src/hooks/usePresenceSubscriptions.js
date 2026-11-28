@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import {
   listenAdminPresence,
   listenAdminRooms,
-  listenAdminProfiles,
   listenAdminLiveBoards
 } from "../services/adminRealtime.js";
 
@@ -13,16 +12,17 @@ import {
 // the `[ROOM DEBUG]` console interleaving stay identical.
 export function usePresenceSubscriptions({
   user,
+  onlineUsers,
+  onlineTeachers,
   setOnlineUsers,
+  setOnlineTeachers,
   setLiveGames,
   setProfileMap,
   setLiveBoardsMap
 }) {
   useEffect(() => {
-    const unsubPresence = listenAdminPresence({ user, setOnlineUsers });
-    const unsubRooms = listenAdminRooms({ setLiveGames });
-    const unsubProfiles = listenAdminProfiles({ setProfileMap });
-    const unsubLiveBoards = listenAdminLiveBoards({ setLiveBoardsMap });
+    const unsubPresence = listenAdminPresence({ user, setOnlineUsers, setOnlineTeachers, setProfileMap });
+    const unsubRooms = listenAdminRooms({ user, setLiveGames });
 
     return () => {
       console.log("[ROOM DEBUG] LISTENER CLEANUP", JSON.stringify({
@@ -32,8 +32,11 @@ export function usePresenceSubscriptions({
       }));
       unsubPresence();
       unsubRooms();
-      unsubProfiles();
-      unsubLiveBoards();
     };
   }, [user?.uid]);
+
+  useEffect(() => {
+    const peerUids = [...(onlineUsers || []), ...(onlineTeachers || [])].map((peer) => peer?.uid).filter(Boolean);
+    return listenAdminLiveBoards({ user, setLiveBoardsMap, peerUids });
+  }, [user?.uid, onlineUsers, onlineTeachers]);
 }

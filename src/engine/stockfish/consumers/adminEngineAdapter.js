@@ -23,6 +23,7 @@ import {
   parsePvToSan,
   convertPvToSanLine
 } from "../../../utils/pvSan.js";
+import { defaultScheduler } from "../searchScheduler.js";
 
 const BOARD_COUNT = ADMIN_MAX_BOARDS;
 
@@ -463,7 +464,10 @@ export function useAdminEngine({ games }) {
 
       analyzeSeqRef.current[i] += 1;
       const seq = analyzeSeqRef.current[i];
-      const primary = await runMultipv(worker, fen, i, "primary");
+      const primary = await defaultScheduler.schedule(
+        () => runMultipv(worker, fen, i, "primary"),
+        { boardIndex: i, side: "primary", priority: 10 }
+      );
       if (primary.cancelled || !engineOnRef.current[i] || analyzeSeqRef.current[i] !== seq) return;
 
       setBestMoves((prev) => {
@@ -481,7 +485,10 @@ export function useAdminEngine({ games }) {
       } catch {}
       if (!otherFen) return;
 
-      const other = await runMultipv(worker, otherFen, i, "other");
+      const other = await defaultScheduler.schedule(
+        () => runMultipv(worker, otherFen, i, "other"),
+        { boardIndex: i, side: "other", priority: 5 }
+      );
       if (other.cancelled || !engineOnRef.current[i] || analyzeSeqRef.current[i] !== seq) return;
 
        setBestMovesOther((prev) => {

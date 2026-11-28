@@ -43,15 +43,15 @@ export function useBoardActions({
       const resetUids = target?.type === "student" && !roomId
         ? [target.id]
         : [];
-      await Promise.all(resetUids.map((uid) => updateLiveBoard(uid, {
+      await Promise.all(resetUids.map((uid) => updateLiveBoard({
+        studentUid: uid,
+        expectedGeneration: liveBoardsMap?.[uid]?._generation,
         fen: chess.fen(),
         drawings,
-        source: "admin",
-        page: "admin",
         lastMove: [],
         moveHistory: [],
         state: getHistoryState(i),
-        adminAction: "reset"
+        adminAction: "reset",
       })));
     } catch (error) {
       console.error("[admin.reset] Failed to reset the Play board", error);

@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { listenBoardControlsLocks } from "../services/firebase.js";
+import { listenLocksForUids } from "../services/firebase.js";
 import {
   getActionTarget as getActionTargetPure,
-  getRoomParticipantUids as getRoomParticipantUidsPure
+  getRoomParticipantUids as getRoomParticipantUidsPure,
+  getWatchedStudentUids
 } from "../utils/lockTargets.js";
 
 export function useBoardControlsLock({
@@ -16,11 +17,12 @@ export function useBoardControlsLock({
 }) {
   // Board Controls Lock state (admin <-> student sync via boardControlsLocks/{uid})
   useEffect(() => {
-    const unsub = listenBoardControlsLocks((locks) => setBoardControlsLocks(locks || {}));
+    const uids = getWatchedStudentUids(watchTargets, watches, liveGames, liveBoardsMap);
+    const unsub = listenLocksForUids("boardControlsLocks", uids, (locks) => setBoardControlsLocks(locks || {}));
     return () => {
       try { unsub?.(); } catch {}
     };
-  }, []);
+  }, [watches, liveGames, liveBoardsMap, watchTargets]);
 
   /* ================= BOARD CONTROLS LOCK ================= */
   // Resolve every student uid affected by board i's Board Controls Lock toggle.

@@ -1,0 +1,19 @@
+{
+  "name": "iq4u-authorization-functions",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22"
+  },
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test test/authorization.emulator.test.js",
+    "test:emulator": "node scripts/run-emulator-tests.mjs",
+    "emulators:start": "firebase emulators:start --only auth,database --project demo-iq4u-admin"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "firebase-admin": "^13.6.0",
+    "firebase-functions": "^6.4.0"
+  }
+}

@@ -18,9 +18,9 @@
 // PRESERVED DEFECT D3: `onStatus` is `setPresenceStatus`, a write-only churn state — nothing
 // reads it, but the re-renders it causes are part of the preserved behavior (blueprint §24).
 
-import { ref, onValue, off, onDisconnect, update, get, serverTimestamp } from "firebase/database";
+import { ref, onDisconnect, update, get, serverTimestamp } from "firebase/database";
 import { db, getLiveRooms } from "./firebase";
-import { subscribeMeasuredPlayValue } from "./playFirebaseMetrics.js";
+import { listOnlinePlayPeers } from "./authorizationClient.js";
 
 // E24 — presence write + 15s heartbeat + onDisconnect. Caller guards on `uid`.
 export const startPresence = (uid, userEmail, onStatus) => {
@@ -89,41 +89,30 @@ export const startPresence = (uid, userEmail, onStatus) => {
 // E25 — the `presence` list listener. `profilesMap` is the render-closure value the original
 // effect captured; it is re-passed on every run because it is in the effect's dep list.
 export const listenOnlineUsers = (profilesMap, onUsers) => {
-  const presenceRef = ref(db, "presence");
-  const unsub = subscribeMeasuredPlayValue("/presence", (callback) => onValue(presenceRef, callback), (snap) => {
-    if (!snap.exists()) {
-      onUsers([]);
-      return;
-    }
-    const list = Object.entries(snap.val())
-      .filter(([uid, u]) => u?.online === true)
-      .map(([uid, u]) => ({ uid, email: u.email || profilesMap[uid] || "" }));
-    onUsers(list);
-  });
-  return () => {
-    try { off(presenceRef); } catch {}
-    if (typeof unsub === "function") unsub();
+  let disposed = false;
+  const refresh = async () => {
+    try {
+      const users = await listOnlinePlayPeers();
+      if (!disposed) onUsers(users.map((user) => ({ ...user, email: user.email || profilesMap?.[user.uid] || "" })));
+    } catch { if (!disposed) onUsers([]); }
   };
+  refresh();
+  const timer = setInterval(refresh, 30_000);
+  return () => { disposed = true; clearInterval(timer); };
 };
 
 // E26 — the `profiles` listener (uid -> email map).
 export const listenProfiles = (onProfiles) => {
-  const profilesRef = ref(db, "profiles");
-  const unsub = subscribeMeasuredPlayValue("/profiles", (callback) => onValue(profilesRef, callback), (snap) => {
-    if (!snap.exists()) {
-      onProfiles({});
-      return;
-    }
-    const map = {};
-    Object.entries(snap.val()).forEach(([uid, p]) => {
-      if (p?.email) map[uid] = p.email;
-    });
-    onProfiles(map);
-  });
-  return () => {
-    try { off(profilesRef); } catch {}
-    if (typeof unsub === "function") unsub();
+  let disposed = false;
+  const refresh = async () => {
+    try {
+      const users = await listOnlinePlayPeers();
+      if (!disposed) onProfiles(Object.fromEntries(users.map((user) => [user.uid, user.email || user.displayName || ""])));
+    } catch { if (!disposed) onProfiles({}); }
   };
+  refresh();
+  const timer = setInterval(refresh, 30_000);
+  return () => { disposed = true; clearInterval(timer); };
 };
 
 // E28 — one-shot live-games fetch (mount only; no listener, no cleanup).
@@ -136,4 +125,4 @@ export const loadLiveGames = (onLiveGames) =>
         participants: Object.keys(r.participantsMap || {}).map((uid) => ({ uid, name: r.participantsMap[uid] || uid }))
       }));
     onLiveGames(list);
-  });
+  }).catch(() => onLiveGames([]));

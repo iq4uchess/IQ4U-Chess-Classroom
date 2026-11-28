@@ -6,6 +6,7 @@ import EnginePanel from "./EnginePanel.jsx";
 import MoveNotation from "../chess/MoveNotation.jsx";
 import PuzzleStats from "./PuzzleStats.jsx";
 import BoardAnnotationSync from "../shared/BoardAnnotationSync.jsx";
+import AdminPerfProfiler from "./AdminPerfProfiler.jsx";
 
 function BoardCard({
   boardIndex,
@@ -13,6 +14,8 @@ function BoardCard({
   viewMode,
   watches,
   watchableStudents,
+  onlineTeachers,
+  onlineUsers,
   savedPlayGames,
   liveGames,
   liveBoardsMap,
@@ -60,8 +63,16 @@ function BoardCard({
   const watchedTarget = String(watches[boardIndex] || "");
   const annotationScope = watchedTarget.startsWith("room:") ? "room" : watchedTarget.startsWith("student:") ? "student" : null;
   const annotationId = annotationScope ? watchedTarget.slice(watchedTarget.indexOf(":") + 1) : null;
+  const selectedUid = watchedTarget.startsWith("student:") ? watchedTarget.slice(8) : null;
+  const selectedPeer = selectedUid
+    ? [...(onlineUsers || []), ...(onlineTeachers || [])].find((peer) => peer.uid === selectedUid)
+    : null;
+  const selectedPage = selectedPeer?.page || "";
+  const boardUnavailable = selectedPage === "/admin";
+  const boardIsStale = Boolean(selectedUid && !boardUnavailable && selectedPage !== "/play" && selectedPage !== "/tactics");
+  const hasBoardSnapshot = Boolean(liveBoardsMap?.[selectedUid]?.fen);
   return (
-    <div data-board-index={boardIndex} className="card compact-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: viewMode === "list" ? 12 : undefined }}>
+    <div data-board-index={boardIndex} className="card compact-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: viewMode === "list" ? 12 : undefined, position: "relative" }}>
       <h4>Board {boardIndex + 1}</h4>
 
       <WatchSelector
@@ -69,6 +80,7 @@ function BoardCard({
         boardSize={sizes[boardIndex]}
         value={watches[boardIndex]}
         watchableStudents={watchableStudents}
+        onlineTeachers={onlineTeachers}
         savedPlayGames={savedPlayGames}
         liveGames={liveGames}
         liveBoardsMap={liveBoardsMap}
@@ -99,7 +111,13 @@ function BoardCard({
         boardIndex={boardIndex}
         size={sizes[boardIndex]}
         setRef={boardRefSetters[boardIndex]}
+        unavailable={boardUnavailable}
       />
+      {selectedUid && !boardUnavailable && (boardIsStale || !hasBoardSnapshot) && (
+        <div role="status" style={{ marginTop: -18, marginBottom: 10, padding: "6px 10px", borderRadius: 6, background: hasBoardSnapshot ? "#fef3c7" : "#e2e8f0", color: hasBoardSnapshot ? "#92400e" : "#334155", fontSize: 13, fontWeight: 600 }}>
+          {hasBoardSnapshot ? "Showing the latest saved board snapshot (stale)." : "No board snapshot is available yet."}
+        </div>
+      )}
       <BoardAnnotationSync
         scope={annotationScope}
         id={annotationId}
@@ -108,6 +126,7 @@ function BoardCard({
         suppressRef={suppressRemoteRef}
       />
 
+      <AdminPerfProfiler id="EnginePanel">
       <EnginePanel
         boardIndex={boardIndex}
         boardFen={boardFen}
@@ -123,6 +142,7 @@ function BoardCard({
         onToggleShowMultiPv={() => setShowMultiPv((prev) => { const next = [...prev]; next[boardIndex] = !next[boardIndex]; return next; })}
         onRemoveTrainingMove={onRemoveTrainingMove}
       />
+      </AdminPerfProfiler>
 
       {/* Notation Table - separate from Engine Panel */}
       <div style={{ width: "100%", marginTop: 12 }}>

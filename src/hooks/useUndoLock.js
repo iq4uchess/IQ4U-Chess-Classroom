@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { listenUndoLocks } from "../services/firebase.js";
+import { listenLocksForUids } from "../services/firebase.js";
 import {
   getActionTarget as getActionTargetPure,
-  getRoomParticipantUids as getRoomParticipantUidsPure
+  getRoomParticipantUids as getRoomParticipantUidsPure,
+  getWatchedStudentUids
 } from "../utils/lockTargets.js";
 
 export function useUndoLock({
@@ -16,11 +17,12 @@ export function useUndoLock({
 }) {
   // Undo Lock state (admin <-> student sync via undoLocks/{uid})
   useEffect(() => {
-    const unsub = listenUndoLocks((locks) => setUndoLocks(locks || {}));
+    const uids = getWatchedStudentUids(watchTargets, watches, liveGames, liveBoardsMap);
+    const unsub = listenLocksForUids("undoLocks", uids, (locks) => setUndoLocks(locks || {}));
     return () => {
       try { unsub?.(); } catch {}
     };
-  }, []);
+  }, [watches, liveGames, liveBoardsMap, watchTargets]);
 
   /* ================= UNDO LOCK ================= */
   // Resolve every student uid affected by board i's Undo Lock toggle.

@@ -1,4 +1,4 @@
-function WatchSelector({ boardIndex, boardSize = 520, value, watchableStudents, savedPlayGames = [], liveGames, liveBoardsMap, resolveStudentName, onChange }) {
+function WatchSelector({ boardIndex, boardSize = 520, value, watchableStudents, onlineTeachers = [], savedPlayGames = [], liveGames, liveBoardsMap, resolveStudentName, onChange }) {
   return (
     <select
       data-testid={boardIndex === 0 ? "watch-select" : undefined}
@@ -15,10 +15,18 @@ function WatchSelector({ boardIndex, boardSize = 520, value, watchableStudents, 
           const label = u.label || resolveStudentName(u.uid) || u.uid;
           return (
             <option key={u.uid} value={`student:${u.uid}`}>
-              {lbLabel ? `Live: ${label}` : `Student: ${label}`}
+              {lbLabel ? `Live: ${label}` : `Student: ${label}`} · Online
             </option>
           );
         })}
+      </optgroup>
+      <optgroup label={`Online Teachers & Platform Admins (${onlineTeachers.length})`}>
+        {onlineTeachers.length === 0 && <option disabled>— No teachers online —</option>}
+        {onlineTeachers.map((teacher) => (
+          <option key={`teacher-${teacher.uid}`} value={`student:${teacher.uid}`}>
+            {teacher.roles?.platformAdmin ? "Platform Admin" : "Teacher"}: {teacher.email?.split("@")[0] || teacher.displayName || teacher.uid} · Online{teacher.page === "/admin" ? " · In Teacher Panel" : ""}{teacher.isSelf ? " · You" : ""}
+          </option>
+        ))}
       </optgroup>
       <optgroup label="Live Games">
         {liveGames.length === 0 && savedPlayGames.length === 0 && <option disabled>— No live games —</option>}

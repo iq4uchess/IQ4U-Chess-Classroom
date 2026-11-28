@@ -504,7 +504,7 @@ function EnginePanel({
                 const decision = session.decisionMove || session.decisionCandidate || null;
                 const studentScores = session.scores || {};
                 const liveEngineAnalysis = session.engineAnalysis?.turnKey === session.turnKey ? session.engineAnalysis : null;
-                const hasCurrentDecisionScore = studentScores.decisionScoreMethod === "win-probability-v1";
+                const hasCurrentDecisionScore = ["cpl-exp-v1", "win-probability-v1"].includes(studentScores.decisionScoreMethod);
                 // Play computes the scores locally and mirrors them with its
                 // training session; Admin displays that same result.
                 const scores = {

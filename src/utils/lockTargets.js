@@ -19,4 +19,16 @@ export const getRoomParticipantUids = (roomId, liveGames, liveBoardsMap) => {
   return Object.keys(liveBoardsMap || {}).filter((uid) => liveBoardsMap?.[uid]?.roomId === roomId);
 };
 
+export const getWatchedStudentUids = (watchTargets, watches, liveGames, liveBoardsMap) => {
+  const boardCount = Math.max(8, Array.isArray(watches) ? watches.length : 0, Object.keys(watchTargets.current || {}).length);
+  const uids = new Set();
+  for (let i = 0; i < boardCount; i += 1) {
+    const target = getActionTarget(i, watchTargets, watches || []);
+    if (!target?.id) continue;
+    if (target.type === "room") getRoomParticipantUids(target.id, liveGames || [], liveBoardsMap || {}).forEach((uid) => uids.add(uid));
+    else uids.add(target.id);
+  }
+  return [...uids];
+};
+
 export { fenPositionKey };

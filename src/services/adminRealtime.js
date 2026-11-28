@@ -1,182 +1,103 @@
-import { ref, onValue, off, onChildAdded, onChildChanged, onChildRemoved } from "firebase/database";
-import { db } from "./firebase.js";
-import { isPresenceOnline, getPresenceEmail } from "../utils/presenceUtils.js";
+import { ref, onValue } from "firebase/database";
+import { db, listenLiveBoard } from "./firebase.js";
+import { listOnlineTeachingPeers } from "./authorizationClient.js";
+import { recordAdminFirebase } from "../utils/adminPerformanceMetrics.js";
 
-export const listenAdminPresence = ({ user, setOnlineUsers }) => {
-  const presenceRef = ref(db, "presence");
-
-  onValue(
-    presenceRef,
-    (snap) => {
-      if (!snap.exists()) {
+export const listenAdminPresence = ({ user, setOnlineUsers, setOnlineTeachers, setProfileMap }) => {
+  if (!user?.uid) return () => {};
+  let disposed = false;
+  let refreshing = false;
+  const refresh = async () => {
+    if (refreshing || disposed) return;
+    refreshing = true;
+    try {
+      const { students, teachers } = await listOnlineTeachingPeers();
+      if (disposed) return;
+      setOnlineUsers(students);
+      setOnlineTeachers(teachers);
+      setProfileMap(Object.fromEntries(students.map((row) => [row.uid, {
+        email: row.email || "",
+        displayName: row.displayName || "",
+        page: row.page || "",
+        status: "online"
+      }])));
+    } catch (error) {
+      if (!disposed) {
+        console.warn("[admin] Online teaching directory refresh failed", error?.code || error?.message || error);
         setOnlineUsers([]);
-        return;
-      }
-
-      const list = Object.entries(snap.val())
-        .filter(([uid, u]) => uid !== user?.uid && isPresenceOnline(u))
-        .map(([uid, u]) => ({ uid, email: getPresenceEmail(u) }));
-
-      setOnlineUsers(list);
-    },
-    (error) => {
-      console.error(
-        "[ROOM DEBUG] PRESENCE LISTENER ERROR",
-        JSON.stringify({
-          timestamp: Date.now(),
-          code: error?.code || null,
-          message: error?.message || String(error)
-        })
-      );
-    }
-  );
-
-  return () => off(presenceRef);
-};
-
-export const listenAdminRooms = ({ setLiveGames }) => {
-  const roomsRef = ref(db, "rooms");
-  const roomsById = new Map();
-  const signatures = new Map();
-  const boardCache = adminRoomBoardCache;
-  let publishTimer = null;
-
-  setLiveGames([]);
-  const publish = () => {
-    if (publishTimer) return;
-    publishTimer = setTimeout(() => {
-      publishTimer = null;
-      setLiveGames(Array.from(roomsById.values()));
-    }, 0);
-  };
-  const updateRoom = (snap) => {
-    const roomId = snap.key;
-    if (!roomId) return;
-    const room = snap.val() || {};
-    const participantsMap = room.participants || {};
-    const meta = room.meta || {};
-    const summary = {
-      roomId,
-      participants: Object.keys(participantsMap),
-      participantsMap,
-      meta,
-    };
-    const signature = JSON.stringify([summary.participants, participantsMap, meta]);
-    const changed = signatures.get(roomId) !== signature;
-    roomsById.set(roomId, summary);
-    signatures.set(roomId, signature);
-    if (room.board?.fen) {
-      boardCache.set(roomId, { fen: room.board.fen, lastMove: room.board.lastMove || null });
-    } else boardCache.delete(roomId);
-    // Keep the debug tag, but avoid logging/re-rendering the entire rooms tree
-    // for every move. The child listener only reports the room that changed.
-    if (changed) {
-      console.debug("[ROOM DEBUG] ADMIN LISTENER", JSON.stringify({
-        callbackFired: true,
-        timestamp: Date.now(),
-        exists: true,
-        roomIds: [roomId],
-        roomCount: roomsById.size,
-      }));
-      console.debug("[ROOM DEBUG] MAPPING", JSON.stringify({
-        timestamp: Date.now(),
-        mappedLength: roomsById.size,
-        roomIds: [roomId],
-      }));
-      publish();
-    }
-  };
-  const handleRemoved = (snap) => {
-    if (!snap.key) return;
-    roomsById.delete(snap.key);
-    signatures.delete(snap.key);
-    boardCache.delete(snap.key);
-    publish();
-  };
-  const handleError = (error) => {
-    console.error("[ROOM DEBUG] ADMIN LISTENER ERROR", JSON.stringify({
-      timestamp: Date.now(),
-      code: error?.code || null,
-      message: error?.message || String(error),
-    }));
-  };
-  const unsubscribers = [
-    onChildAdded(roomsRef, updateRoom, handleError),
-    onChildChanged(roomsRef, updateRoom, handleError),
-    onChildRemoved(roomsRef, handleRemoved, handleError),
-  ];
-
-  return () => {
-    if (publishTimer) clearTimeout(publishTimer);
-    unsubscribers.forEach((unsubscribe) => unsubscribe());
-  };
-};
-
-const adminRoomBoardCache = new Map();
-
-export const getAdminRoomBoardSnapshot = (roomId) =>
-  roomId ? adminRoomBoardCache.get(String(roomId)) || null : null;
-
-export const listenAdminProfiles = ({ setProfileMap }) => {
-  const profilesRef = ref(db, "profiles");
-
-  onValue(
-    profilesRef,
-    (snap) => {
-      if (!snap.exists()) {
+        setOnlineTeachers([]);
         setProfileMap({});
-        return;
       }
-      setProfileMap(snap.val() || {});
-    },
-    (error) => {
-      console.error(
-        "[ROOM DEBUG] PROFILES LISTENER ERROR",
-        JSON.stringify({
-          timestamp: Date.now(),
-          code: error?.code || null,
-          message: error?.message || String(error)
-        })
-      );
+    } finally {
+      refreshing = false;
     }
-  );
-
-  return () => off(profilesRef);
+  };
+  recordAdminFirebase("subscribe", "online-teaching-directory");
+  refresh();
+  const interval = setInterval(refresh, 15_000);
+  return () => {
+    disposed = true;
+    clearInterval(interval);
+    recordAdminFirebase("unsubscribe", "online-teaching-directory");
+    setOnlineUsers([]);
+    setOnlineTeachers([]);
+    setProfileMap({});
+  };
 };
 
-export const listenAdminLiveBoards = ({ setLiveBoardsMap }) => {
-  const liveBoardsRef = ref(db, "liveBoards");
-  setLiveBoardsMap({});
-  const handleBoard = (snap) => {
-    if (!snap.key) return;
-    setLiveBoardsMap((current) => ({ ...current, [snap.key]: snap.val() || {} }));
+export const listenAdminRooms = ({ user, setLiveGames }) => {
+  if (!user?.uid) return () => {};
+  const roomsRef = ref(db, `authorization/teacherRooms/${user.uid}`);
+  setLiveGames([]);
+  recordAdminFirebase("subscribe", "teacher-rooms");
+  const unsubscribe = onValue(roomsRef, (snap) => {
+    const rooms = snap.val() || {};
+    const list = Object.entries(rooms).map(([roomId, value]) => ({
+      roomId,
+      status: value?.status || "pending",
+      participants: value?.participants || [],
+      participantsMap: value?.participantsMap || {},
+      meta: value?.meta || {}
+    }));
+    recordAdminFirebase("callback", "teacher-rooms", list);
+    setLiveGames(list);
+  }, () => setLiveGames([]));
+  return () => {
+    recordAdminFirebase("unsubscribe", "teacher-rooms");
+    unsubscribe();
+    setLiveGames([]);
   };
-  const handleBoardRemoved = (snap) => {
-    if (!snap.key) return;
+};
+
+export const getAdminRoomBoardSnapshot = () => null;
+
+export const listenAdminLiveBoards = ({ user, setLiveBoardsMap, peerUids = [] }) => {
+  if (!user?.uid) return () => {};
+  const subscriptions = new Map();
+  setLiveBoardsMap({});
+  const wanted = new Set([user.uid, ...peerUids].filter(Boolean));
+  recordAdminFirebase("subscribe", "online-live-boards");
+  for (const [uid, unsubscribe] of subscriptions) {
+    if (wanted.has(uid)) continue;
+    unsubscribe();
+    subscriptions.delete(uid);
     setLiveBoardsMap((current) => {
-      if (!(snap.key in current)) return current;
+      if (!(uid in current)) return current;
       const next = { ...current };
-      delete next[snap.key];
+      delete next[uid];
       return next;
     });
+  }
+  for (const uid of wanted) {
+    if (subscriptions.has(uid)) continue;
+    subscriptions.set(uid, listenLiveBoard(uid, (board) => {
+      setLiveBoardsMap((current) => ({ ...current, [uid]: board }));
+    }));
+  }
+  return () => {
+    recordAdminFirebase("unsubscribe", "online-live-boards");
+    subscriptions.forEach((unsubscribe) => unsubscribe());
+    subscriptions.clear();
+    setLiveBoardsMap({});
   };
-  const handleError = (error) => {
-    console.error(
-      "[ROOM DEBUG] LIVE BOARDS LISTENER ERROR",
-      JSON.stringify({
-        timestamp: Date.now(),
-        code: error?.code || null,
-        message: error?.message || String(error)
-      })
-    );
-  };
-
-  // Stream only the student record that changed instead of re-reading and
-  // rebuilding the full liveBoards tree on every training move.
-  const unsubscribers = [
-    onChildAdded(liveBoardsRef, handleBoard, handleError),
-    onChildChanged(liveBoardsRef, handleBoard, handleError),
-    onChildRemoved(liveBoardsRef, handleBoardRemoved, handleError),
-  ];
-  return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
 };

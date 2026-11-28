@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { buildEngineArrows, combineEngineArrows } from "../utils/engineArrows.js";
 import { ADMIN_MAX_BOARDS } from "../constants/adminConstants.js";
+import { recordAdminMetric } from "../utils/adminPerformanceMetrics.js";
 
 function hasPvEntries(state) {
   return !!state && Object.values(state).some((entry) => entry && typeof entry.pv === "string" && entry.pv.trim());
@@ -18,9 +19,27 @@ function captureAutoShapes(boardIndex, shapes) {
   } catch {}
 }
 
+function setAdminAutoShapes(ground, boardIndex, shapes) {
+  captureAutoShapes(boardIndex, shapes);
+  recordAdminMetric("arrowSetAutoShapesCalls");
+  ground.setAutoShapes(shapes);
+}
+
+export function shouldUpdateAdminArrowBoard(previous, current) {
+  return !previous
+    || previous.ground !== current.ground
+    || previous.fen !== current.fen
+    || previous.primaryState !== current.primaryState
+    || previous.opponentState !== current.opponentState;
+}
+
 /**
  * Render engine arrows from the existing MultiPV state. This hook never starts
  * or communicates with Stockfish; useAdminEngine owns that pipeline.
+ *
+ * AutoShapes is applied exactly once per board per effect cycle. The previous
+ * version could call setAutoShapes up to twice per board (clear then set),
+ * causing redundant Chessground redraws on every MultiPV update.
  */
 export function useAdminEngineArrows({ grounds, games, multiPvPrimaryState, multiPvOtherState }) {
   const primaryArrowsRef = useRef(Array.from({ length: ADMIN_MAX_BOARDS }, () => []));
@@ -31,18 +50,27 @@ export function useAdminEngineArrows({ grounds, games, multiPvPrimaryState, mult
     primaryCleared: false,
     opponentCleared: false
   })));
+  const lastInputsRef = useRef(Array.from({ length: ADMIN_MAX_BOARDS }, () => null));
 
   useEffect(() => {
     for (let i = 0; i < ADMIN_MAX_BOARDS; i += 1) {
+      recordAdminMetric("arrowBoardSlotsVisited");
       const ground = grounds?.current?.[i];
-      if (!ground || typeof ground.setAutoShapes !== "function") continue;
-
       const currentFen = games?.current?.[i]?.fen?.() || "";
       const primaryState = multiPvPrimaryState?.[i];
       const opponentState = multiPvOtherState?.[i];
+      const currentInputs = { ground, fen: currentFen, primaryState, opponentState };
+      if (!shouldUpdateAdminArrowBoard(lastInputsRef.current[i], currentInputs)) continue;
+      lastInputsRef.current[i] = currentInputs;
+      recordAdminMetric("arrowBoardsRecomputed");
+
+      if (!ground || typeof ground.setAutoShapes !== "function") continue;
+
       const hasPrimary = hasPvEntries(primaryState);
       const hasOpponent = hasPvEntries(opponentState);
       const snapshot = snapshotRef.current[i];
+
+      let shapes = [];
 
       if (snapshot.fen !== currentFen) {
         snapshot.fen = currentFen;
@@ -51,13 +79,9 @@ export function useAdminEngineArrows({ grounds, games, multiPvPrimaryState, mult
         snapshot.opponentCleared = false;
         primaryArrowsRef.current[i] = [];
         opponentArrowsRef.current[i] = [];
-        captureAutoShapes(i, []);
-        ground.setAutoShapes([]);
+        shapes = [];
       }
 
-      // A MultiPV run clears each side before writing its fresh entries. Wait
-      // for both clears and both fresh buckets so a new Primary result cannot
-      // be rendered together with an Opponent result from an earlier cycle.
       if (!hasPrimary || !hasOpponent) {
         snapshot.awaitingFreshCycle = true;
         if (!hasPrimary) snapshot.primaryCleared = true;
@@ -68,35 +92,31 @@ export function useAdminEngineArrows({ grounds, games, multiPvPrimaryState, mult
         if (!snapshot.primaryCleared || !snapshot.opponentCleared || !hasPrimary || !hasOpponent) {
           primaryArrowsRef.current[i] = [];
           opponentArrowsRef.current[i] = [];
-          captureAutoShapes(i, []);
-          ground.setAutoShapes([]);
-          continue;
+          shapes = [];
+        } else {
+          snapshot.awaitingFreshCycle = false;
+          snapshot.primaryCleared = false;
+          snapshot.opponentCleared = false;
         }
-        snapshot.awaitingFreshCycle = false;
-        snapshot.primaryCleared = false;
-        snapshot.opponentCleared = false;
       }
 
-      const { primaryArrows, opponentArrows } = buildEngineArrows({
-        primaryState,
-        otherState: opponentState,
-        currentFen
-      });
+      if (!snapshot.awaitingFreshCycle) {
+        const { primaryArrows, opponentArrows } = buildEngineArrows({
+          primaryState,
+          otherState: opponentState,
+          currentFen
+        });
 
-      console.assert(primaryArrows.length <= 4, "Primary engine arrow bucket exceeded 4 arrows");
-      console.assert(opponentArrows.length <= 4, "Opponent engine arrow bucket exceeded 4 arrows");
+        console.assert(primaryArrows.length <= 4, "Primary engine arrow bucket exceeded 4 arrows");
+        console.assert(opponentArrows.length <= 4, "Opponent engine arrow bucket exceeded 4 arrows");
 
-      primaryArrowsRef.current[i] = primaryArrows;
-      opponentArrowsRef.current[i] = opponentArrows;
+        primaryArrowsRef.current[i] = primaryArrows;
+        opponentArrowsRef.current[i] = opponentArrows;
 
-      // Keep the side buckets separate. Concatenation is only the explicit
-      // render payload; no cross-side dedupe or filtering is performed.
-      const autoShapes = combineEngineArrows(
-        primaryArrowsRef.current[i],
-        opponentArrowsRef.current[i]
-      );
-      captureAutoShapes(i, autoShapes);
-      ground.setAutoShapes(autoShapes);
+        shapes = combineEngineArrows(primaryArrowsRef.current[i], opponentArrowsRef.current[i]);
+      }
+
+      setAdminAutoShapes(ground, i, shapes);
     }
   }, [grounds, games, multiPvPrimaryState, multiPvOtherState]);
 

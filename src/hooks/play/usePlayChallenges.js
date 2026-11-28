@@ -45,11 +45,13 @@ export function usePlayChallenges(deps) {
           let roomExpiresAt = 0;
 
           try {
-            const roomSnap = await get(ref(db, `rooms/${item.roomId}`));
-            if (!roomSnap.exists()) return;
-            const room = roomSnap.val() || {};
-            roomStatus = room.status || "pending";
-            roomExpiresAt = Number(room?.meta?.inviteExpiresAt || 0);
+            const [statusSnap, metaSnap] = await Promise.all([
+              get(ref(db, `rooms/${item.roomId}/status`)),
+              get(ref(db, `rooms/${item.roomId}/meta`))
+            ]);
+            if (!statusSnap.exists()) return;
+            roomStatus = statusSnap.val() || "pending";
+            roomExpiresAt = Number(metaSnap.val()?.inviteExpiresAt || 0);
           } catch {
             return;
           }
@@ -65,12 +67,12 @@ export function usePlayChallenges(deps) {
           }
 
           if (effectiveExpiresAt && now >= effectiveExpiresAt) {
+            await transitionRoomStatus(item.roomId, ["pending"], "expired").catch(() => {});
             await set(ref(db, `challenges/${user.uid}/${item.id}`), {
               ...item,
               status: "expired",
               expiredAt: now
             }).catch(() => {});
-            await transitionRoomStatus(item.roomId, ["pending"], "expired").catch(() => {});
             return;
           }
 

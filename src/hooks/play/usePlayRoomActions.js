@@ -29,6 +29,7 @@ import {
   DEFAULT_CLOCK_MINUTES,
   INVITE_EXPIRY_MS
 } from "../../constants/playConstants.js";
+import { configurePlayInvite as configurePlayInviteRequest } from "../../services/authorizationClient.js";
 
 export function usePlayRoomActions(deps) {
   const sendChallenge = async (targetUid, roomId = null, expiresAt = Date.now() + INVITE_EXPIRY_MS) => {
@@ -180,12 +181,6 @@ export function usePlayRoomActions(deps) {
       const roomId = await ensureSharedInviteRoom();
       if (!roomId) throw new Error("Could not create an invite room.");
 
-      const configRef = ref(db, `rooms/${roomId}/gameConfig`);
-      const existingConfigSnap = await get(configRef);
-      if (existingConfigSnap.exists() && existingConfigSnap.val()?.locked) {
-        throw new Error("This room already has a locked game configuration. Reset the room before sending a new invite.");
-      }
-
       const whiteUid = deps.inviteSetupColor === "white" ? deps.user.uid : deps.inviteSetupTargetUid;
       const blackUid = deps.inviteSetupColor === "white" ? deps.inviteSetupTargetUid : deps.user.uid;
       const gameConfig = {
@@ -196,12 +191,17 @@ export function usePlayRoomActions(deps) {
         ms: deps.inviteSetupClockMode === "minutes" ? Math.floor(minutes) * 60000 : null,
         configuredBy: deps.user.uid,
         locked: true,
-        configuredAt: serverTimestamp()
+        configuredAt: Date.now()
       };
-
-      await set(configRef, gameConfig);
-      const expiresAt = Date.now() + INVITE_EXPIRY_MS;
-      await update(ref(db, `rooms/${roomId}/meta`), { inviteExpiresAt: expiresAt });
+      const configured = await configurePlayInviteRequest({
+        roomId,
+        targetUid: deps.inviteSetupTargetUid,
+        whiteUid,
+        blackUid,
+        clockMode: deps.inviteSetupClockMode,
+        minutes: deps.inviteSetupClockMode === "minutes" ? Math.floor(minutes) : null
+      });
+      const expiresAt = Number(configured?.expiresAt || Date.now() + INVITE_EXPIRY_MS);
       await sendChallenge(deps.inviteSetupTargetUid, roomId, expiresAt);
 
       // Keep the event-handler refs aligned with the room we just created.

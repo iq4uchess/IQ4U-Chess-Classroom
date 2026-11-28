@@ -1,4 +1,5 @@
 import { Chess } from "chess.js";
+import { adminL1Cache } from "../utils/adminL1Cache.js";
 
 const DEFAULT_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -96,11 +97,40 @@ export function normalizeMoveEntries(entries) {
   }));
 }
 
+/**
+ * Simple stable string hash for cache keying of history normalization results.
+ * Not cryptographic; used only to create deterministic cache keys from input data.
+ */
+function hashInput(raw) {
+  let h = 0x811c9dc5;
+  const str = JSON.stringify(raw);
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = (h + (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24)) | 0;
+  }
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * Convert raw room/direct-game history to canonical move entries.
+ * Results are L1-cached by a hash of the raw input so repeated Firebase
+ * callbacks with identical data skip the expensive chess.js reconstruction.
+ * This is a pure function: same input always yields same output, so no
+ * user partitioning is needed beyond the input hash itself.
+ */
 export function normalizeCanonicalHistory(raw) {
   const list = Array.isArray(raw) ? raw : Object.values(raw || {});
   if (!list.length) return [];
+  const inputHash = hashInput(raw);
+  const cacheKey = `history:${inputHash}`;
+
+  const cached = adminL1Cache.get("__system", "history", cacheKey);
+  if (cached !== null) return cached;
+
   const hasInitialSnapshot = list.length > 1 && list[0]?.san == null;
-  return hasInitialSnapshot ? rebuildMoveEntries(list) : normalizeMoveEntries(list);
+  const result = hasInitialSnapshot ? rebuildMoveEntries(list) : normalizeMoveEntries(list);
+  adminL1Cache.set("__system", "history", cacheKey, result);
+  return result;
 }
 
 export function appendMove(entries, entry, currentIndex = entries.length - 1) {

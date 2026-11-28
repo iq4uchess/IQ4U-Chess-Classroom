@@ -1,22 +1,23 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { login, logout } from "../auth/authService";
-import { getUserProgress, db } from "../services/firebase";
-import { ref, get } from "firebase/database";
+import { getUserProgress } from "../services/firebase";
+import { completeMyAccountReactivation } from "../services/authorizationClient.js";
 import { lessonTitleById } from "../lessons/metadata";
 import logoImage from "../assets/android-chrome-512x512.png";
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const { user, loading } = useAuth();
+  const { user, loading, roles, accountStatus, authorizationReady, authorizationError } = useAuth();
 
   /* ================= UI STATE ================= */
   const [showLogin, setShowLogin] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
+  const [reactivationBusy, setReactivationBusy] = useState(false);
+  const [reactivationMessage, setReactivationMessage] = useState("");
 
   /* ================= ROLE ================= */
   const [roleChecked, setRoleChecked] = useState(false);
@@ -40,50 +41,15 @@ export default function Dashboard() {
     return merged;
   };
 
-  /* ================= ROLE REDIRECT ================= */
+  /* ================= AUTHORIZATION READY ================= */
   useEffect(() => {
-    if (loading) return;
-
-    if (!user) {
-      setRoleChecked(true);
-      return;
-    }
-
-    const TEACHER_UIDS = new Set([
-      "XIcVG0Na0xXKUN5OYQNdk9p2xIB3",
-      "1Iwx1WFcebX0QKTROGCKpKGbTfz2",
-      "EKdPGwr8qLcuiCeytE7Ut0wXPlD2"
-    ]);
-
-    let teacherViewAllowed = false;
-    try {
-      const qs = new URLSearchParams(location.search || "");
-      teacherViewAllowed = qs.get("teacherView") === "1";
-    } catch {}
-
-    const checkRole = async () => {
-      const isHardcodedTeacher = TEACHER_UIDS.has(user.uid);
-      let role = "student";
-
-      if (!isHardcodedTeacher) {
-        const snap = await get(ref(db, `profiles/${user.uid}/role`));
-        role = snap.exists() ? snap.val() : "student";
-      }
-
-      if ((isHardcodedTeacher || role === "teacher") && !teacherViewAllowed) {
-        navigate("/admin", { replace: true });
-        return;
-      }
-
-      setRoleChecked(true);
-    };
-
-    checkRole();
-  }, [user, loading, navigate, location.search]);
+    if (loading || !authorizationReady) return;
+    setRoleChecked(true);
+  }, [user, loading, authorizationReady, accountStatus, roles]);
 
   /* ================= PROGRESS LOAD ================= */
   useEffect(() => {
-    if (!roleChecked) return;
+    if (!roleChecked || accountStatus !== "active") return;
 
     if (!user) {
       setProgress({});
@@ -116,7 +82,7 @@ export default function Dashboard() {
       .finally(() => {
         setLoadingProgress(false);
       });
-  }, [user, roleChecked]);
+  }, [user, roleChecked, accountStatus]);
 
   const assessmentProgress = Object.fromEntries(
     Object.entries(progress || {}).map(([levelId, levelLessons]) => {
@@ -154,15 +120,32 @@ export default function Dashboard() {
   };
 
   const handleProtectedClick = (cb) => {
-    if (!user) {
+    const hasDashboardRole = roles?.student || roles?.teacher || roles?.platformAdmin;
+    if (!user || accountStatus !== "active" || !hasDashboardRole) {
       setShowLogin(true);
       return;
     }
     cb();
   };
 
+  const handleReactivate = async () => {
+    if (!user || accountStatus !== "disabled") return;
+    setReactivationBusy(true);
+    setReactivationMessage("");
+    try {
+      await user.getIdToken(true);
+      await completeMyAccountReactivation(user.uid);
+      setReactivationMessage("Account reactivated. Reloading authorization status…");
+      window.location.reload();
+    } catch (err) {
+      setReactivationMessage(err?.message || "Reactivation could not be completed. Sign in again after the account is enabled.");
+    } finally {
+      setReactivationBusy(false);
+    }
+  };
+
   /* ================= GUARD ================= */
-  if (loading || !roleChecked) {
+  if (loading || !authorizationReady || !roleChecked) {
     return (
       <div className="page">
         <div className="card" style={{ textAlign: "center" }}>
@@ -209,9 +192,34 @@ export default function Dashboard() {
             Logout
           </button>
         )}
+        {user && accountStatus === "active" && (roles?.teacher || roles?.platformAdmin) && (
+          <button className="btn" onClick={() => navigate("/admin")} style={{ marginLeft: 8 }}>
+            Teacher Panel
+          </button>
+        )}
       </div>
 
       {/* ===== MAIN ===== */}
+      {user && accountStatus !== "active" && (
+        <div className="card" role="status" style={{ marginTop: "16px" }}>
+          {accountStatus === "disabled" ? (
+            <>
+              <strong>This account is disabled.</strong>
+              <p>After the Platform Admin enables your Firebase Auth account, sign in again and complete reactivation here.</p>
+              <button className="btn" disabled={reactivationBusy} onClick={handleReactivate}>
+                {reactivationBusy ? "Reactivating…" : "Complete account reactivation"}
+              </button>
+              {reactivationMessage && <p>{reactivationMessage}</p>}
+            </>
+          ) : (
+            <>
+              <strong>Account authorization is not active.</strong>
+              <p>{authorizationError ? "Authorization could not be loaded. Protected features are unavailable." : "Ask the Platform Admin to complete account provisioning."}</p>
+            </>
+          )}
+        </div>
+      )}
+
       <div
         style={{
           display: "grid",

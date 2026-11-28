@@ -1,7 +1,8 @@
 import { initializeApp } from "firebase/app";
 import {
   getAuth,
-  onAuthStateChanged
+  onAuthStateChanged,
+  connectAuthEmulator
 } from "firebase/auth";
 import {
   getDatabase,
@@ -14,14 +15,17 @@ import {
   onDisconnect,
   push,
   onValue,
-  runTransaction
+  runTransaction,
+  connectDatabaseEmulator
 } from "firebase/database";
+import { getFunctions, connectFunctionsEmulator, httpsCallable } from "firebase/functions";
 import {
   applyMoveOnFen,
   deriveMoveMetadata,
   inferLastMoveBetweenFens
 } from "../domain/chessMoves.js";
 import { measurePlayFirebaseRead } from "./playFirebaseMetrics.js";
+import { recordAdminFirebase } from "../utils/adminPerformanceMetrics.js";
 
 /* ================= FIREBASE INIT ================= */
 
@@ -36,10 +40,40 @@ const firebaseConfig = {
   appId: "1:1060489675743:web:a46bd459cad56b6508fa6a"
 };
 
-const app = initializeApp(firebaseConfig);
+export const useFirebaseEmulators = import.meta.env.DEV
+  && import.meta.env.VITE_USE_FIREBASE_EMULATOR === "true";
+const activeFirebaseConfig = useFirebaseEmulators
+  ? {
+      ...firebaseConfig,
+      projectId: "demo-iq4u-admin",
+      authDomain: "demo-iq4u-admin.firebaseapp.com",
+      databaseURL: "https://demo-iq4u-admin-default-rtdb.firebaseio.com"
+    }
+  : firebaseConfig;
+
+const app = initializeApp(activeFirebaseConfig);
 
 export const auth = getAuth(app);
 export const db = getDatabase(app);
+const configuredFunctionsRegion = useFirebaseEmulators
+  ? "us-central1"
+  : String(import.meta.env.VITE_FUNCTIONS_REGION || "").trim();
+if (import.meta.env.PROD && !configuredFunctionsRegion) {
+  throw new Error("Set VITE_FUNCTIONS_REGION after verifying the deployed Realtime Database region.");
+}
+// Local dev uses the deployed project region unless Firebase emulators were
+// explicitly enabled above. Production still requires VITE_FUNCTIONS_REGION.
+const functionsRegion = configuredFunctionsRegion
+  || (import.meta.env.DEV ? "asia-southeast1" : "us-central1");
+export const callableFunctions = getFunctions(app, functionsRegion);
+if (useFirebaseEmulators) {
+  // Opt-in development mode uses a demo project and localhost-only endpoints.
+  // The SDK cannot fall back to the production project when these emulators are down.
+  connectAuthEmulator(auth, "http://127.0.0.1:9099");
+  connectDatabaseEmulator(db, "127.0.0.1", 9000);
+  connectFunctionsEmulator(callableFunctions, "127.0.0.1", 5001);
+  console.info("[Firebase] Local Auth and Realtime Database emulators enabled.");
+}
 const roomMoveSideEffectQueues = new Map();
 const DEFAULT_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 export const DEFAULT_START_FEN = DEFAULT_FEN;
@@ -66,7 +100,7 @@ export function listenToAuth(callback) {
 
 /**
  * Ensure user profile exists.
- * Role defaults to "student".
+ * This is display/profile data only. Trusted roles live under authorization/users/{uid}.
  */
 export async function ensureUserProfile(uid, email) {
   if (!uid) return;
@@ -76,9 +110,8 @@ export async function ensureUserProfile(uid, email) {
     const snapshot = await get(profileRef);
 
     if (!snapshot.exists()) {
-      await set(profileRef, {
+      await update(profileRef, {
         email,
-        role: "student",
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         puzzleStats: {
@@ -100,9 +133,6 @@ export async function ensureUserProfile(uid, email) {
     }
     if (!profile.createdAt) {
       updates.createdAt = serverTimestamp();
-    }
-    if (!profile.role) {
-      updates.role = "student";
     }
     if (!profile.puzzleStats) {
       updates.puzzleStats = {
@@ -201,6 +231,11 @@ export async function updateLastActive(uid, email) {
   await update(pRef, payload);
 }
 
+export async function setPresencePage(uid, page) {
+  if (!uid) return;
+  await update(ref(db, `presence/${uid}`), { page: String(page || "/").slice(0, 120) });
+}
+
 export async function getOnlineUsers() {
   const snap = await get(ref(db, "presence"));
   return snap.exists() ? snap.val() : {};
@@ -284,14 +319,16 @@ export async function leaveRoom(roomId, uid) {
 
 export async function addSpectator(roomId, uid) {
   if (!roomId || !uid) return;
-  await update(ref(db, `rooms/${roomId}/spectators`), {
-    [uid]: true
-  });
+  if (auth.currentUser?.uid !== uid) throw new Error("Spectator identity must match the signed-in account.");
+  const operationId = globalThis.crypto?.randomUUID?.() || `op_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
+  await httpsCallable(callableFunctions, "setRoomSpectatorCallable")({ roomId, joined: true, operationId });
 }
 
 export async function removeSpectator(roomId, uid) {
   if (!roomId || !uid) return;
-  await remove(ref(db, `rooms/${roomId}/spectators/${uid}`));
+  if (auth.currentUser?.uid !== uid) throw new Error("Spectator identity must match the signed-in account.");
+  const operationId = globalThis.crypto?.randomUUID?.() || `op_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
+  await httpsCallable(callableFunctions, "setRoomSpectatorCallable")({ roomId, joined: false, operationId });
 }
 
 
@@ -301,6 +338,20 @@ export async function removeSpectator(roomId, uid) {
  * WATCHERS (spectators) must not write; they only listen.
  */
 export async function updateRoomBoard(roomId, fen, by = null, drawings = null, expectedRev = null, lastMove = null, options = {}) {
+  if (!roomId) return null;
+  const authUid = auth.currentUser?.uid || null;
+  if (authUid && by && authUid !== by) throw createMoveError("MOVE_ACTOR_MISMATCH", "Board actor does not match the signed-in player.");
+  const operationId = globalThis.crypto?.randomUUID?.()
+    || `op_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
+  const result = await httpsCallable(callableFunctions, "setRoomBoardCallable")({
+    roomId, fen, drawings: Array.isArray(drawings) ? drawings : [], lastMove: Array.isArray(lastMove) ? lastMove : [],
+    operationId, expectedRevision: expectedRev == null ? null : (Number.isSafeInteger(Number(expectedRev)) ? Number(expectedRev) : null),
+    adminAction: options?.adminAction || null
+  });
+  return Number(result.data?.rev || 0);
+}
+
+async function updateRoomBoardLegacy(roomId, fen, by = null, drawings = null, expectedRev = null, lastMove = null, options = {}) {
   if (!roomId) return;
   console.debug(`[firebase] updateRoomBoard room=${roomId} fen=${fen} by=${by} lastMove=${JSON.stringify(lastMove)} expectedRev=${expectedRev}`);
 
@@ -397,6 +448,30 @@ export function normalizeFen(fen) {
  * This avoids stale full-FEN overwrites when two clients move close together.
  */
 export async function applyRoomMove(roomId, move, by = null, drawings = null, options = {}) {
+  if (!roomId || !move?.from || !move?.to) return null;
+  const authUid = auth.currentUser?.uid || null;
+  if (authUid && by && authUid !== by) throw createMoveError("MOVE_ACTOR_MISMATCH", "Move actor does not match the signed-in player.");
+  const operationId = globalThis.crypto?.randomUUID?.()
+    || `op_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
+  try {
+    const result = await httpsCallable(callableFunctions, "applyRoomMoveCallable")({
+      roomId,
+      move: { from: move.from, to: move.to, promotion: move.promotion || "q" },
+      drawings: Array.isArray(drawings) ? drawings : [],
+      expectedRevision: Number.isSafeInteger(Number(options?.expectedRevision)) ? Number(options.expectedRevision) : 0,
+      operationId
+    });
+    return result.data;
+  } catch (error) {
+    const failure = createMoveError(
+      error?.code === "functions/failed-precondition" ? "MOVE_ILLEGAL_OR_STALE" : (error?.code || "MOVE_COMMIT_FAILED"),
+      error?.message || "Move could not be committed."
+    );
+    throw failure;
+  }
+}
+
+async function applyRoomMoveLegacy(roomId, move, by = null, drawings = null, options = {}) {
   if (!roomId || !move?.from || !move?.to) return null;
   const authUid = auth.currentUser?.uid || null;
   if (authUid && by && authUid !== by) {
@@ -807,12 +882,19 @@ export function listenBoardAnnotations({ scope, id, callback } = {}) {
  */
 export function listenRoomBoard(roomId, callback) {
   const r = ref(db, `rooms/${roomId}/board`);
-  return onValue(r, (snap) => {
+  recordAdminFirebase("subscribe", "room-board-selected");
+  const unsubscribe = onValue(r, (snap) => {
+    const value = snap.exists() ? snap.val() : null;
+    recordAdminFirebase("callback", "room-board-selected", value);
     if (snap.exists()) {
-      try { console.debug(`[firebase] listenRoomBoard room=${roomId} fen=${snap.val()?.fen || ""}`); } catch (e) {}
-      callback(snap.val());
+      try { console.debug(`[firebase] listenRoomBoard room=${roomId} fen=${value?.fen || ""}`); } catch (e) {}
+      callback(value);
     }
   });
+  return () => {
+    recordAdminFirebase("unsubscribe", "room-board-selected");
+    unsubscribe();
+  };
 }
 
 /* ================= LIVE BOARDS ================= */
@@ -851,11 +933,26 @@ export async function updateProfilePuzzleStats(uid, payload = {}) {
 export function listenLiveBoard(uid, callback) {
   if (!uid) return () => {};
   const r = ref(db, `liveBoards/${uid}`);
-  return onValue(r, (snap) => {
+  recordAdminFirebase("subscribe", "liveBoard-selected");
+  const unsubscribe = onValue(r, (snap) => {
+    const value = snap.exists() ? snap.val() : null;
+    recordAdminFirebase("callback", "liveBoard-selected", value);
     if (snap.exists()) {
-      callback(snap.val());
+      callback(value);
     }
   });
+  return () => {
+    recordAdminFirebase("unsubscribe", "liveBoard-selected");
+    unsubscribe();
+  };
+}
+
+export function listenTeacherStudentView(teacherUid, studentUid, generation, callback) {
+  if (!teacherUid || !studentUid || !Number.isSafeInteger(Number(generation)) || typeof callback !== "function") return () => {};
+  const path = `authorization/teacherStudentPairs/${teacherUid}/${studentUid}/teacherView/generations/${Number(generation)}/data`;
+  const viewRef = ref(db, path);
+  const unsubscribe = onValue(viewRef, (snap) => callback(snap.exists() ? snap.val() : null), () => callback(null));
+  return () => unsubscribe();
 }
 
 /* ================= UNDO LOCK ================= */
@@ -868,7 +965,10 @@ export function listenLiveBoard(uid, callback) {
  */
 export async function setUndoLock(uid, locked) {
   if (!uid) return;
-  await set(ref(db, `undoLocks/${uid}`), locked === true);
+  await httpsCallable(callableFunctions, "setTeacherControlCallable")({
+    studentUid: uid, control: "undo", enabled: locked === true,
+    operationId: globalThis.crypto?.randomUUID?.() || `op_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`
+  });
 }
 
 /** Subscribe to a single student's undo lock. */
@@ -904,6 +1004,22 @@ export function listenUndoLocks(callback) {
   );
 }
 
+/** Subscribe only to explicit target UIDs; never read a lock collection parent. */
+export function listenLocksForUids(collection, uids, callback) {
+  const values = {};
+  const clean = [...new Set((uids || []).filter((uid) => typeof uid === "string" && uid))];
+  if (!clean.length) { callback({}); return () => {}; }
+  const unsubscribers = clean.map((uid) => onValue(ref(db, `${collection}/${uid}`), (snap) => {
+    values[uid] = snap.exists() ? snap.val() : false;
+    callback({ ...values });
+  }, () => {
+    // Preserve the existing fail-open lock behavior on read errors.
+    values[uid] = false;
+    callback({ ...values });
+  }));
+  return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+}
+
 /* ================= ANSWER LOCK ================= */
 
 /**
@@ -915,7 +1031,10 @@ export function listenUndoLocks(callback) {
  */
 export async function setAnswerLock(uid, locked) {
   if (!uid) return;
-  await set(ref(db, `answerLocks/${uid}`), locked === true);
+  await httpsCallable(callableFunctions, "setTeacherControlCallable")({
+    studentUid: uid, control: "answer", enabled: locked === true,
+    operationId: globalThis.crypto?.randomUUID?.() || `op_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`
+  });
 }
 
 /** Subscribe to a single student's answer lock. */
@@ -960,7 +1079,10 @@ export function listenAnswerLocks(callback) {
  */
 export async function setBoardControlsLock(uid, locked) {
   if (!uid) return;
-  await set(ref(db, `boardControlsLocks/${uid}`), locked === true);
+  await httpsCallable(callableFunctions, "setTeacherControlCallable")({
+    studentUid: uid, control: "board", enabled: locked === true,
+    operationId: globalThis.crypto?.randomUUID?.() || `op_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`
+  });
 }
 
 /** Subscribe to a single student's Board Controls Lock. */
@@ -1000,9 +1122,16 @@ export function listenBoardControlsLocks(callback) {
  */
 export function listenRoomHistory(roomId, callback) {
   const r = ref(db, `rooms/${roomId}/history`);
-  return onValue(r, (snap) => {
-    callback(snap.exists() ? snap.val() : {});
+  recordAdminFirebase("subscribe", "room-history");
+  const unsubscribe = onValue(r, (snap) => {
+    const value = snap.exists() ? snap.val() : {};
+    recordAdminFirebase("callback", "room-history", value);
+    callback(value);
   });
+  return () => {
+    recordAdminFirebase("unsubscribe", "room-history");
+    unsubscribe();
+  };
 }
 
 /**
@@ -1103,7 +1232,16 @@ export function listenMoveHistory(target, callback) {
   if (target.type === "room") return listenRoomHistory(target.id, callback);
   if (target.type !== "student") return () => {};
   const historyRef = ref(db, `liveBoards/${target.id}/moveHistory`);
-  return onValue(historyRef, (snap) => callback(snap.exists() ? snap.val() : []));
+  recordAdminFirebase("subscribe", "student-history");
+  const unsubscribe = onValue(historyRef, (snap) => {
+    const value = snap.exists() ? snap.val() : [];
+    recordAdminFirebase("callback", "student-history", value);
+    callback(value);
+  }, () => callback([]));
+  return () => {
+    recordAdminFirebase("unsubscribe", "student-history");
+    unsubscribe();
+  };
 }
 
 async function mirrorActionBoardToLiveBoards(roomId, board, by) {
@@ -1287,23 +1425,8 @@ export async function revokePermission(roomId, type, targetUid) {
  * Get all active rooms (for Play Online dropdown)
  */
 export async function getLiveRooms() {
-  const snap = await measurePlayFirebaseRead("/rooms", () => get(ref(db, "rooms")));
-  if (!snap.exists()) return {};
-
-  const data = snap.val();
-  // normalize to simple view: roomId, participants (array), participantsMap, spectators
-  return Object.entries(data).reduce((acc, [roomId, room]) => {
-    acc[roomId] = {
-      roomId,
-      status: room.status || (room.meta?.closedAt ? "cancelled" : "active"),
-      meta: room.meta || {},
-      participants: Object.keys(room.participants || {}),
-      participantsMap: room.participants || {},
-      spectators: room.spectators || {},
-      board: room.board || {}
-    };
-    return acc;
-  }, {});
+  const result = await httpsCallable(callableFunctions, "listDiscoverablePlayRoomsCallable")({});
+  return result.data?.rooms || {};
 }
 
 /* ================= INVITE LINKS ================= */

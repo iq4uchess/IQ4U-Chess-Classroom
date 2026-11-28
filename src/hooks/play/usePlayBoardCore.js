@@ -618,7 +618,9 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
 
     const drawings = deps.drawingsRef.current || [];
     deps.setLastWrite({ roomId, ok: "pending", at: Date.now() });
-    return applyRoomMove(roomId, { from: orig, to: dest, promotion }, by, drawings)
+    return applyRoomMove(roomId, { from: orig, to: dest, promotion }, by, drawings, {
+      expectedRevision: Number(deps.boardRevRef.current || 0)
+    })
       .then((nextState) => {
         if (deps.roomMoveEpochRef.current !== requestEpoch) return { ok: false, reason: "superseded-by-reset" };
         if (deps.currentRoomRef.current !== roomId) return { ok: false, reason: 'room-changed' };

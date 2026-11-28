@@ -280,19 +280,6 @@ export default function Play() {
     if (cached) return cached;
 
     let email = roomParticipants.find((p) => p.uid === uid)?.email || profilesMap?.[uid] || "";
-    if (!email) {
-      try {
-        const profileEmailSnap = await get(ref(db, `profiles/${uid}/email`));
-        if (profileEmailSnap.exists()) email = profileEmailSnap.val() || "";
-      } catch {}
-    }
-    if (!email) {
-      try {
-        const presenceEmailSnap = await get(ref(db, `presence/${uid}/email`));
-        if (presenceEmailSnap.exists()) email = presenceEmailSnap.val() || "";
-      } catch {}
-    }
-
     const name = email
       ? (email.includes("@") ? email.split("@")[0] : email)
       : getPlayerDisplayName(uid, roomParticipants, profilesMap);

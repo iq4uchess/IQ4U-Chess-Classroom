@@ -5,7 +5,7 @@ npm run dev
 
 npm run build
 firebase deploy --only hosting
-
+npm.cmd run deploy:hosting
 npx playwright test
 
 ________________________________________________________________________________________

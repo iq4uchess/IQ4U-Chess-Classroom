@@ -2,8 +2,6 @@ import { useRef, useState, useEffect } from "react";
 import {
   listenRoomBoard,
   listenLiveBoard,
-  addSpectator,
-  removeSpectator,
   normalizeFen
 } from "../services/firebase.js";
 import { getAdminRoomBoardSnapshot } from "../services/adminRealtime.js";
@@ -41,7 +39,8 @@ export function useAdminWatch({
   updatePuzzleStatsForUid,
   studentPageRef,
   user,
-  liveBoardsMap
+  liveBoardsMap,
+  profileMap
 }) {
   const [watches, setWatches] = useState(
     Array.from({ length: ADMIN_MAX_BOARDS }, () => "")
@@ -117,11 +116,6 @@ export function useAdminWatch({
     // The domain hook owns canonical history subscription and normalization.
     subscribeMoveHistory(i, { type: "room", id: roomId });
 
-    // add current user as spectator in room (automatic spectating)
-    try {
-      if (user?.uid) addSpectator(roomId, user.uid);
-    } catch {}
-
     // persist selection
     try {
       localStorage.setItem(`admin_watch_board_${i}`, `room:${roomId}`);
@@ -136,45 +130,20 @@ export function useAdminWatch({
       watchUnsubs.current[i] = null;
     }
     watchTargets.current[i] = { type: "student", id: uid };
-    applyWatchedBoard(i, savedPlay ? (initialBoard?.savedPlay || initialBoard) : initialBoard);
-
+    if (!user?.uid) return;
+    if (initialBoard?.fen) applyWatchedBoard(i, savedPlay ? (initialBoard?.savedPlay || initialBoard) : initialBoard);
     const unsub = listenLiveBoard(uid, (board) => {
+      if (!board) {
+        unsubscribeWatch(i);
+        return;
+      }
       const visibleBoard = savedPlay ? (board?.savedPlay || board) : board;
       const fen = visibleBoard?.fen;
       // DEBUG: log incoming live board updates
       try {
         console.debug(`[admin.subscribeToStudent] uid=${uid} fen=${String(fen)} source=${board?.source} updatedAt=${board?.updatedAt}`);
       } catch {}
-      // If the student's live board indicates they are in a room, switch
-      // the admin watch to the room so we get both players' moves. This keeps
-      // Admin in sync with authoritative room state when available.
-      const roomId = visibleBoard?.roomId || null;
-      if (roomId) {
-        try {
-          // only auto-switch if the admin currently selected this student
-          if (watchTargets.current[i]?.type === "student" && watchTargets.current[i]?.id === uid) {
-            setWatches((prev) => {
-              const next = [...prev];
-              next[i] = `room:${roomId}`;
-              return next;
-            });
-            const canonicalBoard = getAdminRoomBoardSnapshot(roomId) || visibleBoard;
-            applyWatchedBoard(i, canonicalBoard);
-            subscribeToRoom(i, roomId, canonicalBoard);
-            return;
-          }
-        } catch {}
-      }
-
-      // When watching a student's live board we only want to ignore updates
-      // originated from this admin client to avoid echoing our own writes.
-      if (visibleBoard?.source === "admin") return;
-
-      // Auto-detect the student's current page and reflect it on the board.
-      // When the student is on the Tactic Trainer, automatically load puzzle
-      // statistics. On any other page (e.g. Play), stay in normal board
-      // analysis and do not load/display puzzle progress. Runs on every
-      // update (independent of fen) so stats toggle without a board refresh.
+      // Auto-detect the board source page and reflect tactic stats when present.
       try {
         const page = visibleBoard?.page || null;
         studentPageRef.current[i] = page;
@@ -199,13 +168,12 @@ export function useAdminWatch({
           updatePuzzleStatsForUid(uid, null);
         }
       } catch {}
-
       if (fen) applyWatchedBoard(i, visibleBoard);
     });
-
     watchUnsubs.current[i] = unsub;
 
-    // Direct games publish their canonical history alongside the live board.
+    // Direct live-board data is the source for all online accounts; no pairing
+    // or teacher-session record is required for a watch subscription.
     subscribeMoveHistory(i, { type: "student", id: uid });
 
     try {
@@ -214,6 +182,7 @@ export function useAdminWatch({
   };
 
   const unsubscribeWatch = (i, { preserveSelection = false } = {}) => {
+    const previousTarget = watchTargets.current[i];
     if (watchUnsubs.current[i]) {
       try {
         watchUnsubs.current[i]();
@@ -232,15 +201,6 @@ export function useAdminWatch({
     });
 
     unsubscribeMoveHistory(i);
-
-    // remove spectator flag (if we were watching a room)
-    try {
-      const saved = localStorage.getItem(`admin_watch_board_${i}`);
-      if (saved && saved.startsWith("room:") && user?.uid) {
-        const roomIdToRemove = saved.split(":")[1];
-        removeSpectator(roomIdToRemove, user.uid);
-      }
-    } catch {}
 
     if (!preserveSelection) {
       try {

@@ -10,13 +10,11 @@ import {
   set,
   update,
   get,
-  push,
-  serverTimestamp,
-  runTransaction
+  serverTimestamp
 } from "firebase/database";
-import { db, addSpectator, resetRoomClock } from "./firebase";
+import { db, addSpectator } from "./firebase";
 import { DEFAULT_FEN } from "../constants/playConstants.js";
-import { generateRoomId } from "../utils/playUrl.js";
+import { createPlayRoom as createPlayRoomRequest, configurePlayInvite as configurePlayInviteRequest, acceptPlayInvite as acceptPlayInviteRequest, cancelPlayRoom as cancelPlayRoomRequest, transitionPlayRoomStatus as transitionPlayRoomStatusRequest } from "./authorizationClient.js";
 
 export const sendChallenge = async ({ user, chessRef, targetUid, roomId, expiresAt }) => {
   if (!user?.uid) return;
@@ -32,51 +30,12 @@ export const sendChallenge = async ({ user, chessRef, targetUid, roomId, expires
     status: "pending",
     expiresAt
   });
-  // Cleanup legacy duplicate invites from the same sender under push ids.
-  try {
-    const targetChallengesRef = ref(db, `challenges/${targetUid}`);
-    const snap = await get(targetChallengesRef);
-    if (snap.exists()) {
-      const data = snap.val() || {};
-      const removals = Object.entries(data)
-        .filter(([key, value]) => key !== user.uid && value?.from === user.uid)
-        .map(([key]) => set(ref(db, `challenges/${targetUid}/${key}`), null));
-      if (removals.length) await Promise.all(removals);
-    }
-  } catch {}
 };
 
 export const createSharedInviteRoom = async ({ user, initialFen }) => {
   if (!user?.uid) return null;
-  const roomId = generateRoomId();
-  await set(ref(db, `rooms/${roomId}`), {
-    meta: {
-      createdBy: user.uid,
-      createdByEmail: user.email || null,
-      createdAt: serverTimestamp()
-    },
-    status: "pending",
-    participants: {
-      [user.uid]: user.email || null
-    },
-    spectators: {},
-    board: {
-      fen: initialFen || DEFAULT_FEN,
-      lastActionBy: null,
-      updatedAt: serverTimestamp(),
-      rev: 0
-    },
-    history: {}
-  });
-  await push(ref(db, `rooms/${roomId}/history`), {
-    fen: initialFen || DEFAULT_FEN,
-    by: user.uid,
-    ts: serverTimestamp()
-  });
-  try {
-    await set(ref(db, `userRooms/${user.uid}`), { roomId, updatedAt: serverTimestamp() });
-  } catch {}
-  return roomId;
+  const created = await createPlayRoomRequest({ initialFen: initialFen || DEFAULT_FEN });
+  return created?.roomId || null;
 };
 
 export const ensureSharedInviteRoom = async ({ user, currentRoomRef, chessRef }) => {
@@ -84,17 +43,16 @@ export const ensureSharedInviteRoom = async ({ user, currentRoomRef, chessRef })
   const activeRoomId = currentRoomRef.current;
   if (activeRoomId) {
     try {
-      const activeSnap = await get(ref(db, `rooms/${activeRoomId}`));
-      if (activeSnap.exists()) {
-        const activeRoom = activeSnap.val() || {};
-        const isClosed = !!activeRoom?.meta?.closedAt;
-        const amParticipant =
-          !!activeRoom?.participants &&
-          Object.prototype.hasOwnProperty.call(activeRoom.participants, user.uid);
+      const [metaSnap, , participantSnap] = await Promise.all([
+        get(ref(db, `rooms/${activeRoomId}/meta`)),
+        get(ref(db, `rooms/${activeRoomId}/status`)),
+        get(ref(db, `rooms/${activeRoomId}/participants/${user.uid}`))
+      ]);
+      if (metaSnap.exists() && participantSnap.exists()) {
+        const meta = metaSnap.val() || {};
+        const isClosed = !!meta.closedAt;
+        const amParticipant = participantSnap.exists();
         if (!isClosed && amParticipant) {
-          try {
-            await set(ref(db, `userRooms/${user.uid}`), { roomId: activeRoomId, updatedAt: serverTimestamp() });
-          } catch {}
           return activeRoomId;
         }
       }
@@ -106,18 +64,8 @@ export const ensureSharedInviteRoom = async ({ user, currentRoomRef, chessRef })
 
 export const transitionRoomStatus = async (roomId, expectedStatuses, nextStatus) => {
   if (!roomId) return false;
-  const expected = Array.isArray(expectedStatuses) ? expectedStatuses : [expectedStatuses];
-  const statusRef = ref(db, `rooms/${roomId}/status`);
-  const tx = await runTransaction(
-    statusRef,
-    (current) => {
-      const status = current || "pending";
-      if (!expected.includes(status)) return;
-      return nextStatus;
-    },
-    { applyLocally: false }
-  );
-  return !!tx.committed;
+  const result = await transitionPlayRoomStatusRequest({ roomId, expectedStatuses, nextStatus });
+  return !!result;
 };
 
 export const acceptChallenge = async ({
@@ -137,86 +85,33 @@ export const acceptChallenge = async ({
 }) => {
   if (!user?.uid) return;
   setEditorMode(false);
-  const chRef = ref(db, `challenges/${user.uid}/${challengeId}`);
-  const snap = await get(chRef);
-  if (!snap.exists()) return;
-  const ch = snap.val();
-  if (ch?.status && ch.status !== "pending") return;
-  const roomId = ch?.roomId || null;
-  if (!roomId) {
-    alert("Old invite detected. Ask inviter to send a new invite.");
-    return;
-  }
+  let gameConfig = null;
+  let accepted;
   try {
-    const roomSnap = await get(ref(db, `rooms/${roomId}`));
-    if (!roomSnap.exists()) {
-      alert("Invite room not found. Ask inviter to send a new invite.");
-      return;
-    }
-    const room = roomSnap.val() || {};
-    const isClosed = !!room?.meta?.closedAt;
-    const status = room.status || "pending";
-    const expiresAt = Number(ch.expiresAt || room?.meta?.inviteExpiresAt || 0);
-    if (isClosed || ["rejected", "cancelled", "expired"].includes(status)) {
-      alert("Invite room is closed. Ask inviter to send a new invite.");
-      return;
-    }
-    if (expiresAt && Date.now() >= expiresAt) {
-      await set(chRef, { ...ch, status: "expired", expiredAt: Date.now() });
-      await transitionRoomStatus(roomId, ["pending"], "expired").catch(() => {});
-      alert("This invite has expired. Ask inviter to send a new invite.");
-      return;
-    }
-    if (status !== "pending") {
-      alert("This invite is no longer pending.");
-      return;
-    }
-    const inviterPresent = ch?.from ? !!room?.participants?.[ch.from] : true;
-    if (!inviterPresent) {
-      alert("Inviter is not in this room. Ask inviter to send a new invite.");
-      return;
-    }
-    const updates = {
-      [user.uid]: user.email || null
-    };
-    if (ch.from) updates[ch.from] = ch.fromEmail || null;
-    await update(ref(db, `rooms/${roomId}/participants`), updates);
-
-    const activated = await transitionRoomStatus(roomId, ["pending"], "active");
-    if (!activated) {
-      alert("This invite was already accepted or is no longer available.");
-      return;
-    }
+    accepted = await acceptPlayInviteRequest({ challengeId });
+    const configSnap = await get(ref(db, `rooms/${accepted.roomId}/gameConfig`));
+    gameConfig = configSnap.exists() ? configSnap.val() : null;
   } catch {
-    alert("Invite room unavailable. Ask inviter to send a new invite.");
+    alert("Invite room unavailable, expired, or already accepted. Ask inviter to send a new invite.");
     return;
   }
-
-  await set(chRef, {
-    ...ch,
-    status: "accepted",
-    acceptedBy: user.uid,
-    acceptedAt: Date.now()
-  });
+  const acceptedRoomId = accepted.roomId;
 
   // Seed the refs synchronously before React effects/listeners run. Move
   // handlers read these refs at event time, so accepting an invite must not
   // leave a short window where the room is visible but the move gate still
   // sees the pre-join state.
-  if (currentRoomRef) currentRoomRef.current = roomId;
+  if (currentRoomRef) currentRoomRef.current = acceptedRoomId;
   if (roomStatusRef) roomStatusRef.current = "active";
-  if (roomGameConfigRef) roomGameConfigRef.current = room?.gameConfig?.locked ? room.gameConfig : null;
+  if (roomGameConfigRef) roomGameConfigRef.current = gameConfig?.locked ? gameConfig : null;
   if (roomGameConfigLoadedRef) roomGameConfigLoadedRef.current = true;
   if (isParticipantRef) isParticipantRef.current = true;
   if (spectatingRef) spectatingRef.current = false;
 
   setRoomStatus("active");
-  setCurrentRoom(roomId);
+  setCurrentRoom(acceptedRoomId);
   setIsParticipant(true);
   setSpectating(false);
-  try {
-    await set(ref(db, `userRooms/${user.uid}`), { roomId, updatedAt: serverTimestamp() });
-  } catch {}
 };
 
 export const declineChallenge = async ({ user, challengeId }) => {
@@ -230,15 +125,15 @@ export const declineChallenge = async ({ user, challengeId }) => {
   const roomId = ch.roomId || null;
   const expiresAt = Number(ch.expiresAt || 0);
   const nextStatus = expiresAt && Date.now() >= expiresAt ? "expired" : "rejected";
+  if (roomId) {
+    await transitionRoomStatus(roomId, ["pending"], nextStatus === "expired" ? "expired" : "rejected").catch(() => {});
+  }
   await set(chRef, {
     ...ch,
     status: nextStatus,
     [`${nextStatus}By`]: user.uid,
     [`${nextStatus}At`]: Date.now()
   });
-  if (roomId) {
-    await transitionRoomStatus(roomId, ["pending"], nextStatus === "expired" ? "expired" : "rejected").catch(() => {});
-  }
 };
 
 export const spectateGame = async ({
@@ -268,22 +163,7 @@ export const fetchRoomBoard = async (roomId) => {
 
 // Firebase half of handleReset: closes the room and detaches the user from it.
 export const cancelRoom = async (roomId, uid) => {
-  try {
-    await Promise.all([
-      update(ref(db, `rooms/${roomId}`), {
-        status: "cancelled",
-        "meta/closedAt": serverTimestamp(),
-        "meta/closedBy": uid || null
-      }),
-      set(ref(db, `rooms/${roomId}/participants`), {}),
-      set(ref(db, `rooms/${roomId}/spectators`), {}),
-      set(ref(db, `rooms/${roomId}/requests`), {}),
-      resetRoomClock(roomId),
-      set(ref(db, `rooms/${roomId}/clockResult`), null),
-      set(ref(db, `rooms/${roomId}/voiceCall`), null),
-      uid ? set(ref(db, `userRooms/${uid}`), null) : Promise.resolve()
-    ]);
-  } catch (err) {
-    console.error("[play] failed to reset room", err?.code || err);
-  }
+  if (!roomId) return;
+  try { await cancelPlayRoomRequest({ roomId }); }
+  catch (err) { console.error("[play] failed to reset room", err?.code || err); }
 };

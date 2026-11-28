@@ -99,19 +99,21 @@ export function usePlayAutoAttach(deps) {
         setUserRoomId(null);
         return;
       }
-      get(ref(db, `rooms/${roomId}`))
-        .then((roomSnap) => {
+      Promise.all([
+        get(ref(db, `rooms/${roomId}/meta`)),
+        get(ref(db, `rooms/${roomId}/status`)),
+        get(ref(db, `rooms/${roomId}/participants/${user.uid}`))
+      ])
+        .then(([metaSnap, statusSnap, participantSnap]) => {
           if (aiModeRef.current !== "none") return;
-          if (!roomSnap.exists()) {
+          if (!metaSnap.exists()) {
             setUserRoomId(null);
             return;
           }
-          const room = roomSnap.val() || {};
-          const isClosed = !!room?.meta?.closedAt;
-          const roomStatus = room.status || (isClosed ? "cancelled" : "active");
-          const isParticipantInRoom =
-            !!room?.participants &&
-            Object.prototype.hasOwnProperty.call(room.participants, user.uid);
+          const meta = metaSnap.val() || {};
+          const isClosed = !!meta.closedAt;
+          const roomStatus = statusSnap.exists() ? String(statusSnap.val() || "active") : "active";
+          const isParticipantInRoom = participantSnap.exists();
           if (isClosed || ["rejected", "cancelled", "expired"].includes(roomStatus) || !isParticipantInRoom) {
             setUserRoomId(null);
             if (currentRoom === roomId) {
