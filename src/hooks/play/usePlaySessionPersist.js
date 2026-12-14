@@ -39,6 +39,7 @@ export function usePlaySessionPersist(deps) {
             aiMode: deps.aiMode,
             orientation: deps.orientation,
             showGuides: deps.showGuides,
+            opportunityDetectionEnabled: deps.opportunityDetectionEnabled !== false,
              localFen: deps.currentRoom ? null : (fen || null),
              localStartingFen: deps.currentRoom ? null : (deps.gameStartFenRef.current || fen || null),
              localMoveHistory: deps.currentRoom ? [] : (deps.moveHistoryRef.current || []),
@@ -68,7 +69,7 @@ export function usePlaySessionPersist(deps) {
       };
       window.addEventListener("beforeunload", handler);
       return () => window.removeEventListener("beforeunload", handler);
-    }, [deps.currentRoom, deps.isParticipant, deps.spectating, deps.aiHumanColor, deps.aiLevel, deps.aiMode, deps.orientation, deps.showGuides, deps.moveHistoryLength, deps.clockState, deps.clockMinutesInput, deps.PLAY_SESSION_KEY, deps.playTraining?.localTrainingGameId, deps.playTraining?.trainingEnabled, deps.playTraining?.trainingLevel]);
+    }, [deps.currentRoom, deps.isParticipant, deps.spectating, deps.aiHumanColor, deps.aiLevel, deps.aiMode, deps.orientation, deps.showGuides, deps.opportunityDetectionEnabled, deps.moveHistoryLength, deps.clockState, deps.clockMinutesInput, deps.PLAY_SESSION_KEY, deps.playTraining?.localTrainingGameId, deps.playTraining?.trainingEnabled, deps.playTraining?.trainingLevel]);
   }
 
   if (mode === "persist-restore") {
@@ -86,6 +87,7 @@ export function usePlaySessionPersist(deps) {
         aiMode: deps.aiMode,
         orientation: deps.orientation,
         showGuides: deps.showGuides,
+        opportunityDetectionEnabled: deps.opportunityDetectionEnabled !== false,
          localFen: deps.currentRoom ? null : (chess?.fen?.() || null),
          localStartingFen: deps.currentRoom ? null : (deps.gameStartFenRef.current || chess?.fen?.() || null),
          localMoveHistory: deps.currentRoom ? [] : (deps.moveHistoryRef.current || []),
@@ -120,6 +122,7 @@ export function usePlaySessionPersist(deps) {
       deps.aiMode,
       deps.orientation,
       deps.showGuides,
+      deps.opportunityDetectionEnabled,
       deps.notationLength,
       deps.currentFen,
       deps.clockState,
@@ -191,6 +194,9 @@ export function usePlaySessionPersist(deps) {
       }
       if (typeof payload.showGuides === "boolean") {
         deps.setShowGuides(payload.showGuides);
+      }
+      if (typeof payload.opportunityDetectionEnabled === "boolean") {
+        deps.setOpportunityDetectionEnabled?.(payload.opportunityDetectionEnabled);
       }
        if (typeof payload.clockMinutesInput === "string" && payload.clockMinutesInput.trim()) {
          deps.setClockMinutesInput(payload.clockMinutesInput);

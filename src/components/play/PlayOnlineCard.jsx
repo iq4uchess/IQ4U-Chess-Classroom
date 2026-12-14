@@ -32,17 +32,19 @@
 
 function PlayOnlineCard({
   onlineUsers,
-  selectedPlayers,
+  userUid,
+  outgoingInvite,
+  inviteDisabled,
   playOnlineMode,
   liveGames,
   incomingChallenges,
   emailToName,
-  onTogglePlayer,
-  onInviteSelected,
-  onClearSelection,
+  onInvite,
+  onCancelInvite,
   onModeChange,
   onSpectate
 }) {
+  const opponents = onlineUsers.filter((u) => u.uid !== userUid);
   return (
     <div className="play-card" style={{ order: 2 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between" }}>
@@ -52,36 +54,38 @@ function PlayOnlineCard({
       <div style={{ marginTop: 8 }}>
         <div style={{ border: "1px solid #ccc", borderRadius: 4, padding: 8, maxHeight: 250, overflowY: "auto", backgroundColor: "#fafafa" }}>
           <div style={{ fontSize: 12, color: "#666", marginBottom: 6 }}>
-            <strong>Online Players (select to invite):</strong>
+            <strong>Online Players:</strong>
           </div>
-          {onlineUsers.length === 0 ? (
+          {opponents.length === 0 ? (
             <div style={{ fontSize: 13, color: "#999" }}>— No players online —</div>
           ) : (
             <>
-              {onlineUsers.map((u) => (
-                <div key={u.uid} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                  <input
-                    type="checkbox"
-                    checked={selectedPlayers.has(u.uid)}
-                    onChange={() => onTogglePlayer(u.uid)}
-                  />
+              {opponents.map((u) => (
+                <div key={u.uid} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
                   <span>{emailToName(u.email)}</span>
+                  <button
+                    type="button"
+                    onClick={() => onInvite(u.uid)}
+                    disabled={inviteDisabled || !!outgoingInvite}
+                    style={{ fontWeight: 600, padding: "3px 10px" }}
+                  >
+                    Invite
+                  </button>
                 </div>
               ))}
-              {selectedPlayers.size > 0 && (
-                <div style={{ borderTop: "1px solid #ddd", marginTop: 8, paddingTop: 8, display: "flex", gap: 6, justifyContent: "center", flexWrap: "wrap" }}>
-                  <button onClick={onInviteSelected} style={{ fontWeight: "bold", padding: "4px 10px" }}>
-                    Invite Selected ({selectedPlayers.size})
-                  </button>
-                  <button onClick={onClearSelection} style={{ padding: "4px 10px" }}>
-                    Clear
-                  </button>
-                </div>
-              )}
             </>
           )}
         </div>
       </div>
+
+      {outgoingInvite && (
+        <div style={{ marginTop: 8, border: "1px solid #b9d8ef", borderRadius: 6, padding: 8, background: "#f3f9ff", fontSize: 13 }}>
+          <div>Waiting for {emailToName(outgoingInvite.targetEmail)} to accept your invite.</div>
+          <button type="button" onClick={onCancelInvite} style={{ marginTop: 6, padding: "3px 10px" }}>
+            Cancel Invite
+          </button>
+        </div>
+      )}
 
       <select
         title="Spectate a live game"

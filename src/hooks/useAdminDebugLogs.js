@@ -15,20 +15,25 @@ export function useAdminDebugLogs({
   profileMap,
   liveBoardsMap
 }) {
+  // High-frequency debug serialization is dev-only. `[AL]`/`[DIAG]` test
+  // instrumentation is emitted elsewhere and is never gated here.
+  const debugEnabled = Boolean(import.meta.env?.DEV);
   useEffect(() => {
+    if (!debugEnabled) return;
     console.log("[ROOM DEBUG] REACT STATE", JSON.stringify({
       timestamp: Date.now(),
       liveGamesLength: liveGames.length,
       roomIds: liveGames.map((game) => game.roomId)
     }));
-  }, [liveGames]);
+  }, [liveGames, debugEnabled]);
 
   // Debug: log watchable and profile data to help diagnose missing labels
   useEffect(() => {
+    if (!debugEnabled) return;
     try {
       console.debug("[admin.debug] watchableStudents:", watchableStudents);
       console.debug("[admin.debug] profileMap keys:", Object.keys(profileMap || {}));
       console.debug("[admin.debug] liveBoardsMap keys:", Object.keys(liveBoardsMap || {}));
     } catch (e) {}
-  }, [watchableStudents, profileMap, liveBoardsMap]);
+  }, [watchableStudents, profileMap, liveBoardsMap, debugEnabled]);
 }

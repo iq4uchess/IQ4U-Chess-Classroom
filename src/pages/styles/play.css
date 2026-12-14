@@ -269,3 +269,13 @@
     transform: translateY(0) scale(1);
   }
 }
+.play-page .chessboard-container {
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  .play-page .chessboard-container {
+    touch-action: none;
+  }
+}
+

@@ -56,14 +56,16 @@ export async function loadMyAuthorization(uid, { authTime, generation } = {}) {
 
   // Cache miss: read all three RTDB leaves.
   try {
-    const [statusSnap, rolesSnap, cutoffSnap] = await Promise.all([
+    const [statusSnap, rolesSnap, cutoffSnap, permissionsSnap] = await Promise.all([
       get(ref(db, `authorization/users/${uid}/accountStatus`)),
       get(ref(db, `authorization/users/${uid}/roles`)),
-      get(ref(db, `authorization/users/${uid}/revokedAfterAuthTimeSeconds`))
+      get(ref(db, `authorization/users/${uid}/revokedAfterAuthTimeSeconds`)),
+      get(ref(db, `authorization/users/${uid}/lessonPermissions`))
     ]);
     const result = {
       accountStatus: statusSnap.exists() ? statusSnap.val() : "missing",
       roles: rolesSnap.exists() ? rolesSnap.val() || {} : {},
+      lessonPermissions: permissionsSnap.exists() ? permissionsSnap.val() || {} : {},
       revokedAfterAuthTimeSeconds: Number(cutoffSnap.val() || 0),
       authTime: authTime || 0,
       generation: generation !== undefined ? generation : null,
@@ -106,6 +108,12 @@ export async function listAuthorizationAccounts(pageToken = null) {
   return { users, nextPageToken: null };
 }
 
+export async function backfillAdminWatchIndex({ cursor = null, limit = 50 } = {}) {
+  const call = httpsCallable(functions, "backfillAdminWatchIndexCallable");
+  const result = await call({ cursor, limit });
+  return result.data || { processed: 0, nextCursor: cursor, done: true };
+}
+
 export async function listTeacherAssignments() {
   throw new Error("Permanent Teacher–Student assignments are retired; use the Dynamic Teaching Session workflow.");
 }
@@ -127,6 +135,10 @@ export async function listOnlineTeachingPeers() {
 
 export async function setTrustedRole({ targetUid, role, action }) {
   return callOperation("setTrustedRoleCallable", { targetUid, role, action }, `role:${targetUid}:${role}:${action}`);
+}
+
+export async function setTeacherLessonPermissions({ targetUid, permissions, expectedRevision }) {
+  return callOperation("setTeacherLessonPermissionsCallable", { targetUid, permissions, expectedRevision }, `lesson-permissions:${targetUid}`);
 }
 
 export async function claimTeachingSession({ studentUid }) { return callOperation("claimTeachingSessionCallable", { studentUid }, `session-claim:${studentUid}`); }
@@ -157,8 +169,8 @@ export async function recoverAccountLifecycle({ targetUid, operationId, confirme
   return result.data;
 }
 
-export async function createAdminMatch({ clockMinutes }) {
-  return callOperation("createAdminMatchCallable", { clockMinutes: Number(clockMinutes) }, `create-admin-match:${Date.now()}`);
+export async function createAdminMatch({ clockMinutes, clockMode }) {
+  return callOperation("createAdminMatchCallable", { clockMinutes: Number(clockMinutes), clockMode }, `create-admin-match:${Date.now()}`);
 }
 
 export async function createPlayRoom({ initialFen }) {
@@ -169,8 +181,37 @@ export async function configurePlayInvite(payload) {
   return callOperation("configurePlayInviteCallable", payload, `configure-room:${payload.roomId}`);
 }
 
-export async function acceptPlayInvite({ challengeId }) {
-  return callOperation("acceptPlayInviteCallable", { challengeId }, `accept-invite:${challengeId}`);
+export async function sendPlayInvite(payload) {
+  const targetUid = String(payload?.targetUid || "opponent");
+  return callOperation("createPlayInvitationCallable", payload, `create-play-invitation:${targetUid}`);
+}
+
+export async function writeChallenge(payload) {
+  const targetUid = String(payload?.targetUid || "target");
+  return callOperation("writeChallengeCallable", payload, `write-challenge:${targetUid}`);
+}
+
+export async function transitionChallenge(payload) {
+  const roomId = String(payload?.roomId || "room");
+  return callOperation("transitionChallengeCallable", payload, `challenge-transition:${roomId}:${payload?.nextStatus || "closed"}`);
+}
+
+export async function finishRoomByClock({ roomId }) {
+  const call = httpsCallable(functions, "finishRoomByClockCallable");
+  const result = await call({ roomId });
+  return result.data;
+}
+
+export async function acceptPlayInvite({ inviteId }) {
+  return callOperation("acceptPlayInvitationCallable", { inviteId }, `accept-play-invitation:${inviteId}`);
+}
+
+export async function cancelPlayInvite({ inviteId }) {
+  return callOperation("cancelPlayInvitationCallable", { inviteId }, `cancel-play-invitation:${inviteId}`);
+}
+
+export async function declinePlayInvite({ inviteId }) {
+  return callOperation("declinePlayInvitationCallable", { inviteId }, `decline-play-invitation:${inviteId}`);
 }
 
 export async function joinPlayInviteRoom({ roomId, seat = null }) {
@@ -183,6 +224,10 @@ export async function cancelPlayRoom({ roomId }) {
 
 export async function transitionPlayRoomStatus({ roomId, expectedStatuses, nextStatus }) {
   return callOperation("transitionPlayRoomStatusCallable", { roomId, expectedStatuses, nextStatus }, `room-status:${roomId}:${nextStatus}`);
+}
+
+export async function finishPlayRoomAction({ roomId, action }) {
+  return callOperation("finishPlayRoomActionCallable", { roomId, action }, `room-finish:${roomId}:${action}`);
 }
 
 export async function listDiscoverablePlayRooms() {

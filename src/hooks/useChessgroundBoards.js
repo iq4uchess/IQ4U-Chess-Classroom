@@ -119,9 +119,11 @@ export function useChessgroundBoards(options = {}) {
                 const target = watchTargets.current[i];
                 if (!target) return;
                 if (suppressRemote.current[i]) return;
+                const watchedStudent = target.type === "student" ? deps.liveBoardsMap?.[target.id] : null;
+                const roomId = watchedStudent?.page === "play" ? watchedStudent?.roomId : null;
                 writeBoardAnnotations({
-                  scope: target.type,
-                  id: target.id,
+                  scope: roomId ? "room" : target.type,
+                  id: roomId || target.id,
                   shapes: onlyUserBoardShapes(shapes),
                   by: user?.uid || null,
                 }).catch(() => {});
@@ -195,6 +197,38 @@ export function useChessgroundBoards(options = {}) {
       initBoard(i, 0);
     });
   }, [user, boardCount]); // Initialize added boards and remove only hidden boards
+
+  useLayoutEffect(() => {
+    const syncBoardWidths = () => {
+      for (let i = 0; i < boardCountRef.current; i += 1) {
+        const el = boardRefs.current[i];
+        if (!el) continue;
+        const parentWidth = el.parentElement?.clientWidth;
+        if (!parentWidth) continue;
+        const applied = Math.min(sizesRef.current[i], parentWidth);
+        const dimension = `${applied}px`;
+        if (el.style.width === dimension && el.style.height === dimension) continue;
+        el.style.width = dimension;
+        el.style.height = dimension;
+        grounds.current[i]?.redrawAll();
+      }
+    };
+
+    const observer = typeof ResizeObserver === "function"
+      ? new ResizeObserver(syncBoardWidths)
+      : null;
+    for (let i = 0; i < boardCount; i += 1) {
+      const parent = boardRefs.current[i]?.parentElement;
+      if (parent) observer?.observe(parent);
+    }
+    window.addEventListener("resize", syncBoardWidths);
+    syncBoardWidths();
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", syncBoardWidths);
+    };
+  }, [boardCount]);
 
   useLayoutEffect(() => () => {
     grounds.current.forEach((ground, i) => {

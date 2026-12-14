@@ -1,8 +1,8 @@
 Module: Admin
 Document: Data Flow
-Version: 1.8
-Last Updated: 2026-11-25
-Last Verified: 2026-11-25
+Version: 2.3
+Last Updated: 2026-12-09
+Last Verified: 2026-12-09
 Verified Against: working-tree source
 Lifecycle: Current
 Priority: 3
@@ -26,6 +26,20 @@ Owner: Docs System
   and move history. When the student is offline, Admin lists that snapshot under Live Games and
   watches it without following unrelated later page-board updates. Online room notation still
   comes from `rooms/{id}/history`.
+- Archived/left Play games are read from `liveBoards/{uid}/savedPlayGames` (plus the latest
+  `savedPlay` compatibility snapshot) and mirrored into the compact
+  `adminWatchIndex/savedGames/{uid}/{gameId}` summaries (which now carry `email`/`label`).
+  `usePresenceState` prefers the index `email`/`label` for the offline selector label (email prefix,
+  `Finished`/`Left` state) and only loads the authenticated account directory through
+  `listAuthorizationAccounts` (platform-admin-only) when the index label is absent; it is not called
+  for other Admin roles.
+- Presence child events (`onChildAdded/Changed/Removed` on `/presence`) are coalesced into a single
+  ~50 ms fallback publish (`adminRealtime.js`) so a reconnect burst does not rebuild the online list
+  per event.
+- Selecting a saved game seeds Chessground from the summary FEN, then loads the full record and
+  normalizes notation in the history worker. Late worker output is dropped unless the board's current
+  FEN key still matches the record (`useAdminWatch.js`), so rapid switching cannot paint stale
+  notation. The history worker is terminated on Admin unmount (`useEngineTeardown.js`).
 
 ## Admin → Student (locks)
 
@@ -33,6 +47,18 @@ Owner: Docs System
 - Student pages obey these (Play `listenUndoLock` `:772`; Tactics `listenAnswerLock` `:819`).
 - **Fail open:** a read failure resolves `false` so a student is never trapped
   (`firebase.js:781`, `:828`).
+
+Teacher lock requests go through `setTeacherControlCallable`, which checks the caller's
+teacher/platform-admin role, writes the selected legacy boolean lock projection, and persists an
+idempotency receipt. The student still reads the same lock node; its RTDB rule currently allows
+any authenticated client to write it, so the callable is the intended path but not a security
+boundary. Teaching-session state is separate under `studentTeachingControl/{studentUid}`, with
+session and per-teacher view generations.
+
+Ending a session clears the three lock values, student board annotations, selected active fields
+under `liveBoards/{studentUid}`, and `adminWatchIndex/students/{studentUid}`. Saved-game archives
+remain available. A generation-scoped cleanup marker and durable operation/audit receipts make
+retries recoverable; old receipts are pruned by the authorization-history cleanup job.
 
 ## Engine → UI
 
@@ -62,10 +88,30 @@ Owner: Docs System
 - The Admin `Student Opportunity Moves` section is independent of the Engine ON/OFF analysis
   results and has its own per-board expand/collapse control. Play mirrors both `enabled` and
   `opportunityValidationEnabled`; when both are true, Admin includes the session even before its
-  first turn record exists and automatically expands the section. The teacher can collapse or
-  expand it manually afterward (`src/pages/admin.jsx`; `src/components/admin/EnginePanel.jsx`).
+  first turn record exists. With Training Mode off, Play also mirrors a `scoreOnly` session so the
+  latest independent per-move result appears in Admin. The teacher can collapse or expand the section
+  manually (`src/pages/admin.jsx`; `src/components/admin/EnginePanel.jsx`).
 - Play and Admin both exclude Development and Pawn Spacing from Search Accuracy; Development may
   still appear in the Missed list. See `../play/TRAINING.md`.
+- The shared Admin move notation shows per-move Winning Accuracy as a rounded whole-number
+  percentage and only adds `Mistake` or `Blunder` when that is the score's quality tag. Copy PGN
+  exports the complete SAN line with a PGN comment such as `{79% Mistake}` after the scored move.
+  Offline saved games retain the per-ply score and quality tag, so refresh/reselection preserves
+  both the notation labels and copied PGN annotations.
+
+## Pasted-game analysis
+
+- `GameAnalysisPanel` accepts complete PGN or SAN notation and passes it to
+  `adminGameAnalysisService`. Analysis begins only after Submit; the service creates one Stockfish
+  Lite worker for that request, searches each position to depth 22 or up to 4 seconds per position,
+  and enforces a 5-minute total ceiling. It terminates the worker after completion, cancellation,
+  or failure.
+- The panel reports per-side accuracy, average CPL, and counts of inaccuracies, mistakes, and
+  blunders, plus per-move depth/CPL/accuracy/category. Move accuracy reuses Play's
+  `lichessMoveAccuracy`; game accuracy combines the volatility-weighted mean and harmonic mean.
+  Categories use win-percentage loss thresholds of 5/10/20 points.
+- Input, progress, and results live only in hook state. They are not written to Firebase or browser
+  storage and are cleared when the panel is cleared or the component unloads.
 
 ## Local vs remote truth
 

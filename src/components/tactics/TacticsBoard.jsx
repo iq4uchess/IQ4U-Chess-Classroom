@@ -57,8 +57,8 @@ function TacticsBoard({
         <button onClick={handleShowAnswer} disabled={!currentPuzzle || answerLocked} title={answerLocked ? "Answer is locked by your coach" : undefined}>Answer</button>
         {!boardControlsLocked && !boardClickLocked && (
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <button onClick={() => setShowSettings((v) => !v)} title="Settings">
-              {"\u2699"}
+            <button onClick={() => setShowSettings((v) => !v)} title="Settings" aria-label="Settings">
+              Settings
             </button>
             {showSettings && (
               <div style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6, padding: "6px 8px", border: "1px solid #ddd", borderRadius: 6, background: "#fafafa" }}>

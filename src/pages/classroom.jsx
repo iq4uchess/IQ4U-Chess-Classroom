@@ -1,20 +1,59 @@
 import { useEffect, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import { Chessground } from "chessground";
+import { usePlayTouchAnnotations } from "../hooks/play/usePlayTouchAnnotations.js";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { lessonManifest } from "../lessons/manifest.js";
 import { saveLessonProgress } from "../services/firebase";
+import { validateLessonForLevel } from "../utils/lessonAccess.js";
+import { useLanguage } from "../i18n/LanguageProvider";
+import { useTranslation } from "../i18n/useTranslation";
+import {
+  resolveTeachingPage,
+  resolveAssessmentQuestion,
+  isMcqCorrectById,
+  normalizeBaseOptions,
+  mapLegacyTextToOptionId,
+} from "../i18n/resolver";
+import { getUiStrings } from "../i18n/languages";
+import LanguageControl from "../i18n/LanguageControl";
 
 export default function Classroom() {
   const { levelId = "beginner-1", lessonId } = useParams();
   const [lesson, setLesson] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [denyReason, setDenyReason] = useState("");
+  const { user, loading, canAccessLesson, permissionsVersion, authorizationReady } = useAuth();
+  const navigate = useNavigate();
+
+  // Fail closed: never render lesson content while authorization is unresolved.
+  if (!authorizationReady) {
+    return <div className="page"><div className="card" style={{ marginTop: "24px", textAlign: "center" }}><p>Loading authorization…</p></div></div>;
+  }
 
   useEffect(() => {
     let active = true;
     setLesson(null);
     setLoadFailed(false);
+    setAccessDenied(false);
+
+    // Fail-closed authorization check before touching any lesson content.
+    const access = canAccessLesson(levelId);
+    if (!access.allowed) {
+      setAccessDenied(true);
+      setDenyReason(access.reason);
+      return () => { active = false; };
+    }
+
+    // Validate lessonId genuinely belongs to the requested level (URL manipulation guard).
+    if (!validateLessonForLevel(lessonId, levelId)) {
+      setAccessDenied(true);
+      setDenyReason("invalid-level");
+      return () => { active = false; };
+    }
+
     const entry = lessonManifest.find((item) => item.id === lessonId);
     if (!entry) {
       setLoadFailed(true);
@@ -24,7 +63,41 @@ export default function Classroom() {
       .then((module) => { if (active) setLesson(module.default); })
       .catch(() => { if (active) setLoadFailed(true); });
     return () => { active = false; };
-  }, [lessonId]);
+  }, [lessonId, levelId, permissionsVersion, canAccessLesson]);
+
+  // Revocation: stop rendering, cancel pending loads, clear only the affected
+  // temporary lesson session state, preserve permanent progress, show denial.
+  useEffect(() => {
+    if (!accessDenied) return;
+    const teachingKey = `iq4u_teaching_${levelId}_${lessonId}`;
+    const assessmentKey = `iq4u_assessment_${levelId}_${lessonId}`;
+    const passcodeKey = `iq4u_passcode_${levelId}_${lessonId}`;
+    try {
+      sessionStorage.removeItem(teachingKey);
+      sessionStorage.removeItem(assessmentKey);
+      sessionStorage.removeItem(passcodeKey);
+    } catch {}
+  }, [accessDenied, levelId, lessonId]);
+
+  if (accessDenied) {
+    const message =
+      denyReason === "permission-denied"
+        ? "You are not authorized to access this lesson level."
+        : denyReason === "invalid-level"
+          ? "This lesson does not belong to the requested level."
+          : "Lesson access is not available for your account.";
+    return (
+      <div className="page">
+        <div className="card" style={{ marginTop: "24px", textAlign: "center" }}>
+          <h3>Lesson access denied</h3>
+          <p>{message}</p>
+          <button className="btn" onClick={() => navigate("/", { replace: true })}>
+            Return to dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!lesson && !loadFailed) {
     return <div className="page"><div className="card" style={{ marginTop: "24px", textAlign: "center" }}><p>Loading lesson...</p></div></div>;
@@ -37,6 +110,17 @@ export default function Classroom() {
 
 function ClassroomContent({ lesson, lessonId, levelId }) {
   const { user, loading } = useAuth();
+
+  /* ===== Multilingual (hooks must precede the auth early-return) ===== */
+  const { preferredLang } = useLanguage();
+  const { override: translation } = useTranslation(lesson?.meta?.id, preferredLang);
+  /* Only user-supplied lesson content is localized. Shared Classroom UI
+   * (navigation, labels, feedback, dialogs) always stays English. */
+  const ui = getUiStrings("en");
+  const lessonTitle =
+    preferredLang !== "en" && translation?.meta?.title
+      ? translation.meta.title
+      : lesson?.meta?.title;
 
   /* ================= AUTH GUARD ================= */
   if (!loading && !user) {
@@ -97,7 +181,15 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
     return 0;
   });
   const teachingPages = lesson.teaching;
-  const page = teachingPages[pageIndex];
+  const basePage = teachingPages[pageIndex];
+  const resolvedPage = basePage
+    ? resolveTeachingPage(basePage, translation?.teaching?.[basePage.id], preferredLang)
+    : null;
+  const page = resolvedPage?.page || basePage;
+  const pageEffectiveLang = resolvedPage?.effectiveLang || "en";
+  const pageIsFallback = resolvedPage?.isFallback || false;
+  /* Teaching MCQ correctness feedback is shared UI → always English. */
+  const pageUi = getUiStrings("en");
 
   const teachingQuestion = page?.teachingQuestion;
   const [selectedSquares, setSelectedSquares] = useState(() => {
@@ -127,7 +219,11 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
   const [pageInput, setPageInput] = useState("");
 
   /* ================= ASSESSMENT ================= */
-  const assessmentQuestions = lesson.assessment || [];
+  const baseAssessmentQuestions = lesson.assessment || [];
+  const resolvedAssessment = baseAssessmentQuestions.map((q) =>
+    resolveAssessmentQuestion(q, translation?.assessment?.[q.id], preferredLang),
+  );
+  const assessmentQuestions = resolvedAssessment.map((r) => r.question);
   const totalQuestions = assessmentQuestions.length;
   const createEmptyAssessmentAnswer = () => ({
     answered: false,
@@ -137,12 +233,19 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
     isCorrect: null
   });
   const normalizeAssessmentAnswers = (answers) =>
-    assessmentQuestions.map((_, idx) => ({
-      ...createEmptyAssessmentAnswer(),
-      ...(answers?.[idx] && typeof answers[idx] === "object"
-        ? answers[idx]
-        : {})
-    }));
+    assessmentQuestions.map((q, idx) => {
+      const stored =
+        answers?.[idx] && typeof answers[idx] === "object" ? answers[idx] : {};
+      const merged = { ...createEmptyAssessmentAnswer(), ...stored };
+      /* Migrate legacy text answers to stable option ids (unambiguous only). */
+      if (q && q.type === "mcq" && normalizeBaseOptions(q.options).idBased) {
+        if (merged.optionId == null && typeof merged.answer === "string") {
+          const mapped = mapLegacyTextToOptionId(merged.answer, q.options);
+          if (mapped != null) merged.optionId = mapped;
+        }
+      }
+      return merged;
+    });
 
   const getSavedAssessment = () => {
     try {
@@ -190,6 +293,11 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
   const [passcodeOk, setPasscodeOk] = useState(false);
 
   const currentQuestion = assessmentQuestions[assessmentIndex];
+  const currentResolved = resolvedAssessment[assessmentIndex];
+  const currentEffectiveLang = currentResolved?.effectiveLang || "en";
+  const currentIsFallback = currentResolved?.isFallback || false;
+  /* Assessment correctness feedback / correct-answer label is shared UI → English. */
+  const currentUi = getUiStrings("en");
   const currentAnswer =
     assessmentAnswers[assessmentIndex] || createEmptyAssessmentAnswer();
 
@@ -325,6 +433,7 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
       sessionStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
+          schemaVersion: 2,
           status: assessmentStatus,
           assessmentIndex,
           assessmentAnswers
@@ -383,7 +492,19 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
         savedTeachingRef.current = true;
       }
       if (typeof saved.teachingMcqAnswer === "string") {
-        setTeachingMcqAnswer(saved.teachingMcqAnswer);
+        let value = saved.teachingMcqAnswer;
+        const savedPage =
+          typeof saved.pageIndex === "number"
+            ? lesson.teaching[
+                Math.min(Math.max(saved.pageIndex, 0), lesson.teaching.length - 1)
+              ]
+            : null;
+        const tq = savedPage?.teachingQuestion;
+        if (tq && tq.type === "mcq" && normalizeBaseOptions(tq.options).idBased) {
+          const mapped = mapLegacyTextToOptionId(value, tq.options);
+          if (mapped != null) value = mapped;
+        }
+        setTeachingMcqAnswer(value);
         savedTeachingRef.current = true;
       }
       if (typeof saved.teachingPgnIndex === "number") {
@@ -443,6 +564,11 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
   const initBoard = (fen, lastMove = null) => {
     groundRef.current?.destroy?.();
 
+    const safeFen =
+      typeof fen === "string" && fen.trim()
+        ? fen
+        : "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
     const isTeachingSquareSelection =
       assessmentStatus === "idle" &&
       teachingQuestion?.type === "square-selection";
@@ -456,7 +582,7 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
       assessmentStatus === "in_progress" && currentQuestion?.type === "pgn";
     const disableMoves =
       isTeachingSquareSelection || isTeachingPgnSequence || isAssessmentSquareSelection;
-    const chess = isAssessmentPgn ? getChessInstanceForFen(fen) : null;
+    const chess = isAssessmentPgn ? getChessInstanceForFen(safeFen) : null;
     const legalDests = new Map();
     if (chess) {
       chess.moves({ verbose: true }).forEach((move) => {
@@ -465,14 +591,14 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
         legalDests.set(move.from, destinations);
       });
     }
-    const sideToMove = fen.split(/\s+/)[1] === "b" ? "black" : "white";
+    const sideToMove = safeFen.split(/\s+/)[1] === "b" ? "black" : "white";
     const boardShapes =
       assessmentStatus === "idle"
         ? page?.shapes || getDefaultShapesForQuestion(currentQuestion)
         : currentQuestion?.shapes || getDefaultShapesForQuestion(currentQuestion);
 
     groundRef.current = Chessground(boardRef.current, {
-      fen,
+      fen: safeFen,
       turnColor: sideToMove,
       lastMove: Array.isArray(lastMove) ? lastMove : undefined,
       draggable: { enabled: true },
@@ -684,7 +810,11 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
     }
     if (teachingQuestion.type === "mcq") {
       if (!teachingMcqAnswer) return;
-      setTeachingValidation(teachingMcqAnswer === teachingQuestion.correctAnswer);
+      if (normalizeBaseOptions(teachingQuestion.options).idBased) {
+        setTeachingValidation(isMcqCorrectById(teachingMcqAnswer, teachingQuestion.correctOptionId));
+      } else {
+        setTeachingValidation(teachingMcqAnswer === teachingQuestion.correctAnswer);
+      }
     }
   };
 
@@ -695,7 +825,11 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
     let isCorrect = false;
 
     if (currentQuestion.type === "mcq") {
-      isCorrect = currentAnswer.answer === currentQuestion.correctAnswer;
+      if (normalizeBaseOptions(currentQuestion.options).idBased) {
+        isCorrect = isMcqCorrectById(currentAnswer.optionId, currentQuestion.correctOptionId);
+      } else {
+        isCorrect = currentAnswer.answer === currentQuestion.correctAnswer;
+      }
     }
 
     if (currentQuestion.type === "square-selection") {
@@ -802,7 +936,15 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
 
   const getAssessmentCorrectAnswerText = (question) => {
     if (!question) return "-";
-    if (question.type === "mcq") return question.correctAnswer || "-";
+    if (question.type === "mcq") {
+      if (normalizeBaseOptions(question.options).idBased) {
+        const correct = (question.options || []).find(
+          (o) => String(o.id) === String(question.correctOptionId),
+        );
+        return correct?.label || "-";
+      }
+      return question.correctAnswer || "-";
+    }
     if (question.type === "square-selection") {
       return Array.isArray(question.correctSquares)
         ? question.correctSquares.join(", ")
@@ -844,12 +986,12 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
     <div className="page classroom-page">
       {lesson?.meta?.passcode && !passcodeOk && (
         <div className="card" style={{ marginTop: "24px", textAlign: "center" }}>
-          <h3>Enter Lesson Passcode</h3>
-          <p>This lesson is locked. Please enter the passcode to continue.</p>
+          <h3>{ui.enterPasscodeTitle}</h3>
+          <p>{ui.passcodeLockedBody}</p>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
             <input
               type="password"
-              placeholder="Passcode"
+              placeholder={ui.passcodePlaceholder}
               value={passcodeInput}
               onChange={(e) => {
                 setPasscodeInput(e.target.value);
@@ -867,11 +1009,11 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
                   setPasscodeOk(true);
                   setPasscodeError("");
                 } else {
-                  setPasscodeError("Incorrect passcode");
+                  setPasscodeError(ui.incorrectPasscode);
                 }
               }}
             >
-              Unlock
+              {ui.unlock}
             </button>
           </div>
           {passcodeError && (
@@ -881,42 +1023,42 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
       )}
 
       <div className="classroom-header">
-        {assessmentStatus === "idle" && lesson.meta.title}
-        {assessmentStatus === "confirm_start" && "Practice"}
+        {assessmentStatus === "idle" && lessonTitle}
+        {assessmentStatus === "confirm_start" && ui.practice}
         {assessmentStatus === "in_progress" &&
-          `Question ${assessmentIndex + 1} of ${totalQuestions}`}
-        {assessmentStatus === "completed" && "Result"}
+          ui.questionProgress
+            .replace("{current}", String(assessmentIndex + 1))
+            .replace("{total}", String(totalQuestions))}
+        {assessmentStatus === "completed" && ui.result}
       </div>
 
       <div className="classroom-body">
         <div className="card board-panel" style={{ paddingBottom: 24 }}>
-          <div ref={boardRef} className="chessboard-container" />
+      <ClassroomTouchAnnotations boardRef={boardRef} groundRef={groundRef} />
+      <div ref={boardRef} className="chessboard-container" />
         </div>
 
         <div className="card content-panel" style={{ paddingBottom: 24 }}>
           {lesson?.meta?.passcode && !passcodeOk ? (
-            <p>Please unlock the lesson to view content.</p>
+            <p>{ui.pleaseUnlock}</p>
           ) : (
             <>
               {assessmentStatus === "confirm_start" && (
                 <>
-                  <h3>Practice is about to begin</h3>
-                  <p>
-                    You are about to start the practice session. You cannot retry
-                    individual questions. Make sure you are ready.
-                  </p>
+                  <h3>{ui.practiceAboutTitle}</h3>
+                  <p>{ui.practiceAboutBody}</p>
                   <div style={{ display: "flex", gap: 12 }}>
                     <button
                       className="btn"
                       onClick={() => setAssessmentStatus("idle")}
                     >
-                      Cancel
+                      {ui.cancel}
                     </button>
                     <button
                       className="btn"
                       onClick={() => setAssessmentStatus("in_progress")}
                     >
-                      Start Practice
+                      {ui.startPractice}
                     </button>
                   </div>
                 </>
@@ -955,24 +1097,29 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
                       <p className="teaching-question-text">
                         {teachingQuestion.question}
                       </p>
-                      {(teachingQuestion.options || []).map((opt, idx) => (
-                        <label
-                          key={opt}
-                          className="teaching-option"
-                          style={{ display: "block" }}
-                        >
-                          <input
-                            type="radio"
-                            name={`teaching-mcq-${page.id}`}
-                            checked={teachingMcqAnswer === opt}
-                            onChange={() => {
-                              setTeachingMcqAnswer(opt);
-                              setTeachingValidation(null);
-                            }}
-                          />
-                          {`${idx + 1}. ${opt}`}
-                        </label>
-                      ))}
+                      {(teachingQuestion.options || []).map((opt, idx) => {
+                        const idBased = normalizeBaseOptions(teachingQuestion.options).idBased;
+                        const value = idBased ? String(opt.id) : opt;
+                        const label = idBased ? opt.label : opt;
+                        return (
+                          <label
+                            key={value}
+                            className="teaching-option"
+                            style={{ display: "block" }}
+                          >
+                            <input
+                              type="radio"
+                              name={`teaching-mcq-${page.id}`}
+                              checked={teachingMcqAnswer === value}
+                              onChange={() => {
+                                setTeachingMcqAnswer(value);
+                                setTeachingValidation(null);
+                              }}
+                            />
+                            {`${idx + 1}. ${label}`}
+                          </label>
+                        );
+                      })}
 
                       {teachingValidation !== null && (
                         <p
@@ -981,7 +1128,7 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
                             color: teachingValidation ? "#27ae60" : "#c0392b"
                           }}
                         >
-                          {teachingValidation ? "Correct" : "Incorrect"}
+                          {teachingValidation ? pageUi.correct : pageUi.incorrect}
                         </p>
                       )}
                     </div>
@@ -995,8 +1142,8 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
                         </p>
                       )}
                       <p>
-                        <strong>Selected Squares:</strong>{" "}
-                        {selectedSquares.join(", ") || "None"}
+                        <strong>{pageUi.selectedSquares}</strong>{" "}
+                        {selectedSquares.join(", ") || pageUi.none}
                       </p>
 
                       {teachingValidation !== null && (
@@ -1007,11 +1154,11 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
                               color: teachingValidation ? "#27ae60" : "#c0392b"
                             }}
                           >
-                            {teachingValidation ? "Correct" : "Incorrect"}
+                            {teachingValidation ? pageUi.correct : pageUi.incorrect}
                           </p>
                           {Array.isArray(teachingQuestion.correctSquares) && (
                             <p>
-                              <strong>Correct Squares:</strong>{" "}
+                              <strong>{pageUi.correctSquares}</strong>{" "}
                               {teachingQuestion.correctSquares.join(", ")}
                             </p>
                           )}
@@ -1028,14 +1175,14 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
                         </p>
                       )}
                       <p>
-                        Use keyboard arrows: Left/Right.
+                        {pageUi.useKeyboardArrows}
                       </p>
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                         <button
                           className="btn"
                           onClick={() => setTeachingPgnIndex((prev) => Math.max(prev - 1, 0))}
                         >
-                          Prev move
+                          {pageUi.prevMove}
                         </button>
                         <button
                           className="btn"
@@ -1050,17 +1197,17 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
                             )
                           }
                         >
-                          Next move
+                          {pageUi.nextMove}
                         </button>
                         <button
                           className="btn"
                           onClick={() => setTeachingPgnIndex(0)}
                         >
-                          Reset
+                          {pageUi.reset}
                         </button>
                       </div>
                       <p>
-                        <strong>Move:</strong>{" "}
+                        <strong>{pageUi.move}</strong>{" "}
                         {Math.min(
                           Math.max(teachingPgnIndex, 0),
                           Array.isArray(teachingQuestion.moves)
@@ -1082,41 +1229,52 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
                   <h3>{currentQuestion.question}</h3>
 
                   {currentQuestion.type === "mcq" &&
-                    currentQuestion.options.map((opt) => (
-                      <label key={opt} style={{ display: "block" }}>
-                        <input
-                          type="radio"
-                          disabled={currentAnswer.locked}
-                          checked={currentAnswer.answer === opt}
-                          onChange={() =>
-                            setAssessmentAnswers((prev) => {
-                              const next = [...prev];
-                              next[assessmentIndex] = {
-                                ...next[assessmentIndex],
-                                answered: true,
-                                answer: opt
-                              };
-                              return next;
-                            })
-                          }
-                        />
-                        {opt}
-                      </label>
-                    ))}
+                    currentQuestion.options.map((opt, idx) => {
+                      const idBased = normalizeBaseOptions(currentQuestion.options).idBased;
+                      const value = idBased ? String(opt.id) : opt;
+                      const label = idBased ? opt.label : opt;
+                      const checked = idBased
+                        ? currentAnswer.optionId != null
+                          ? String(currentAnswer.optionId) === value
+                          : currentAnswer.answer === label
+                        : currentAnswer.answer === opt;
+                      return (
+                        <label key={value} style={{ display: "block" }}>
+                          <input
+                            type="radio"
+                            disabled={currentAnswer.locked}
+                            checked={checked}
+                            onChange={() =>
+                              setAssessmentAnswers((prev) => {
+                                const next = [...prev];
+                                next[assessmentIndex] = {
+                                  ...next[assessmentIndex],
+                                  answered: true,
+                                  answer: idBased ? label : opt,
+                                  ...(idBased ? { optionId: value } : {})
+                                };
+                                return next;
+                              })
+                            }
+                          />
+                          {label}
+                        </label>
+                      );
+                    })}
 
                   {currentQuestion.type === "square-selection" && (
                     <>
                       <p>
-                        <strong>Selected Squares:</strong>{" "}
-                        {(currentAnswer.answer || []).join(", ") || "None"}
+                        <strong>{currentUi.selectedSquares}</strong>{" "}
+                        {(currentAnswer.answer || []).join(", ") || currentUi.none}
                       </p>
                     </>
                   )}
 
                   {currentQuestion.type === "pgn" && (
                     <p>
-                      <strong>Move played:</strong>{" "}
-                      {normalizeSanMove(currentAnswer.answer, currentQuestion.fen) || "None"}
+                      <strong>{currentUi.movePlayed}</strong>{" "}
+                      {normalizeSanMove(currentAnswer.answer, currentQuestion.fen) || currentUi.none}
                     </p>
                   )}
 
@@ -1131,10 +1289,10 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
                             : "#c0392b"
                         }}
                       >
-                        {currentAnswer.isCorrect ? "Correct" : "Incorrect"}
+                        {currentAnswer.isCorrect ? currentUi.correct : currentUi.incorrect}
                       </p>
                       <p>
-                        <strong>Correct Answer:</strong>{" "}
+                        <strong>{currentUi.correctAnswer}</strong>{" "}
                         {getAssessmentCorrectAnswerText(currentQuestion)}
                       </p>
                     </>
@@ -1144,25 +1302,25 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
 
               {assessmentStatus === "completed" && showResult && (
                 <>
-                  <h2>🎉 Congratulations!</h2>
+                  <h2>{ui.resultTitle}</h2>
                   <p>
-                    Score: <strong>{finalScore}%</strong>
+                    {ui.score} <strong>{finalScore}%</strong>
                   </p>
                   <p>
-                    Status: <strong>{passed ? "Pass" : "Fail"}</strong>
+                    {ui.status} <strong>{passed ? ui.pass : ui.fail}</strong>
                   </p>
                   <button
                     className="btn"
                     onClick={() => navigate("/")}
                   >
-                    Back to Lessons
+                    {ui.backToLessons}
                   </button>
                 </>
               )}
 
               {assessmentStatus === "completed" && !showResult && (
                 <h3>
-                  Final Score: {finalScore}% ({passed ? "Pass" : "Fail"})
+                  {ui.finalScore} {finalScore}% ({passed ? ui.pass : ui.fail})
                 </h3>
               )}
             </>
@@ -1176,7 +1334,7 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
           disabled={assessmentStatus === "completed"}
           onClick={handlePrevious}
         >
-          Previous
+          {ui.previous}
         </button>
 
         <button
@@ -1194,7 +1352,7 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
               : submitAssessment
           }
         >
-          Submit
+          {ui.submit}
         </button>
 
         <button
@@ -1219,13 +1377,13 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
               : nextAssessment
           }
         >
-          Next
+          {ui.next}
         </button>
 
         {assessmentStatus === "idle" && (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 12 }}>
-              Page {pageIndex + 1} / {teachingPages.length}
+              {ui.page} {pageIndex + 1} / {teachingPages.length}
             </span>
             <input
               type="number"
@@ -1233,7 +1391,7 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
               max={teachingPages.length}
               value={pageInput}
               onChange={(e) => setPageInput(e.target.value)}
-              placeholder="Go to"
+              placeholder={ui.goToPlaceholder}
               style={{ width: 80, padding: "6px 8px", borderRadius: 6, border: "1px solid #cbd5e1" }}
             />
             <button
@@ -1246,11 +1404,22 @@ function ClassroomContent({ lesson, lessonId, levelId }) {
                 setPageInput("");
               }}
             >
-              Go
+              {ui.go}
             </button>
           </div>
         )}
+
+        <LanguageControl
+          effectiveLang={assessmentStatus === "idle" ? pageEffectiveLang : currentEffectiveLang}
+          isFallback={assessmentStatus === "idle" ? pageIsFallback : currentIsFallback}
+        />
       </div>
     </div>
   );
+}
+
+function ClassroomTouchAnnotations({ boardRef, groundRef }) {
+  const drawingsRef = useRef([]);
+  usePlayTouchAnnotations({ boardRef, groundRef, drawingsRef, userUid: "classroom-local" });
+  return null;
 }

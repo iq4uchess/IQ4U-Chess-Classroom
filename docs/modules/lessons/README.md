@@ -6,7 +6,7 @@ Last Verified: 2026-08-08
 Verified Against: 0e8f75aa307fe38c5b6ac90a4a9d74c8133cacfe
 Lifecycle: Current
 Priority: 1
-Related Documents: ARCHITECTURE.md, FILE-MAP.md, WIRING.md, DEBUG-GUIDE.md, DATA-FLOW.md, STATE-OWNERSHIP.md, REF-OWNERSHIP.md, EVENT-FLOW.md, RENDER-TREE.md, CHANGE-IMPACT.md, BUG-HISTORY.md, GLOSSARY.md, ../README.md, ../ARCHITECTURE.md, ../INDEX.md, ../classroom/README.md
+Related Documents: ARCHITECTURE.md, FILE-MAP.md, WIRING.md, DEBUG-GUIDE.md, DATA-FLOW.md, STATE-OWNERSHIP.md, REF-OWNERSHIP.md, EVENT-FLOW.md, RENDER-TREE.md, CHANGE-IMPACT.md, BUG-HISTORY.md, GLOSSARY.md, MULTILINGUAL.md, ../README.md, ../ARCHITECTURE.md, ../INDEX.md, ../classroom/README.md
 Owner: Docs System
 
 # Lessons Module
@@ -27,6 +27,8 @@ Note: `src/lessons/beginnerLevel1.js` exists but is **orphaned** (see DEBUG-GUID
 
 - Provide a stable registry so Classroom can resolve a lesson by `meta.id`.
 - Keep lesson content declarative and separate from rendering logic (Classroom owns UI).
+- Support multilingual Teaching/Assessment content via the centralized language system
+  (see `MULTILINGUAL.md`); English is the default and mandatory fallback.
 
 ## Entry Point
 

@@ -105,6 +105,89 @@ export function moveGivesCheckToOpponent(fen, verboseMove) {
   }
 }
 
+function kingSquare(chess, color) {
+  const board = chess?.board?.() || [];
+  for (let rank = 0; rank < 8; rank += 1) {
+    for (let file = 0; file < 8; file += 1) {
+      const piece = board[rank]?.[file];
+      if (piece?.type === 'k' && piece.color === color) {
+        return `${'abcdefgh'[file]}${8 - rank}`;
+      }
+    }
+  }
+  return null;
+}
+
+function isPinnedToKing(chess, square) {
+  const piece = chess?.get?.(square);
+  if (!piece || piece.type === 'k') return false;
+  const king = kingSquare(chess, piece.color);
+  if (!king) return false;
+  const directions = [
+    [1, 0], [-1, 0], [0, 1], [0, -1],
+    [1, 1], [1, -1], [-1, 1], [-1, -1],
+  ];
+  const kingFile = 'abcdefgh'.indexOf(king[0]);
+  const kingRank = Number(king[1]) - 1;
+  for (const [df, dr] of directions) {
+    let file = kingFile + df;
+    let rank = kingRank + dr;
+    let candidate = null;
+    while (file >= 0 && file < 8 && rank >= 0 && rank < 8) {
+      const at = `${'abcdefgh'[file]}${rank + 1}`;
+      const occupant = chess.get(at);
+      if (occupant) {
+        if (!candidate && occupant.color === piece.color) {
+          candidate = at;
+        } else {
+          if (candidate === square && occupant.color !== piece.color) {
+            const orthogonal = df === 0 || dr === 0;
+            if (occupant.type === 'q' || (orthogonal && occupant.type === 'r') || (!orthogonal && occupant.type === 'b')) return true;
+          }
+          break;
+        }
+      }
+      file += df;
+      rank += dr;
+    }
+  }
+  return false;
+}
+
+/** Pinned pieces do not create ordinary opportunities, except when moving
+ * them reveals a new attack or creates a double check. Chess.js legal moves
+ * already enforces the king-safety part of the pin. */
+export function allowsPinnedPieceOpportunity(chess, move) {
+  if (!move || !isPinnedToKing(chess, move.from)) return true;
+  const movingColor = chess.get(move.from)?.color;
+  const opponentColor = movingColor === 'w' ? 'b' : 'w';
+  const before = cloneFromFen(chess.fen());
+  const after = cloneFromFen(chess.fen());
+  if (!before || !after) return false;
+  let played;
+  try {
+    played = after.move({ from: move.from, to: move.to, promotion: move.promotion || undefined });
+  } catch {
+    return false;
+  }
+  if (!played) return false;
+  const enemyKing = kingSquare(after, opponentColor);
+  if (enemyKing && after.isCheck() && after.attackers(enemyKing, movingColor).length > 1) return true;
+
+  const enemyTargets = [];
+  after.board().forEach((row, rank) => row.forEach((piece, file) => {
+    if (piece && piece.color === opponentColor) enemyTargets.push(`${'abcdefgh'[file]}${8 - rank}`);
+  }));
+  return enemyTargets.some((target) => {
+    const priorAttackers = new Set(before.attackers(target, movingColor));
+    return after.attackers(target, movingColor).some((attackerSquare) => (
+      attackerSquare !== move.to
+      && attackerSquare !== move.from
+      && !priorAttackers.has(attackerSquare)
+    ));
+  });
+}
+
 export function topicMeta(topic) {
   return {
     topicId: topic?.id || null,

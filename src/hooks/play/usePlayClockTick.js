@@ -21,7 +21,6 @@ export function usePlayClockTick(deps) {
     currentRoom,
     user,
     clockServerOffsetRef,
-    roomGameConfigRef,
     setClockState,
     setGameEnded
   } = deps;
@@ -46,7 +45,7 @@ export function usePlayClockTick(deps) {
       setClockState((prev) => {
         if (!prev || prev.status !== "running" || prev.revision !== anchor.revision || prev.startedAt !== anchor.startedAt) return prev;
         if (remaining <= 0) {
-          if (isRoom) recordClockResult(currentRoom, user?.uid, activeColor === "white" ? "black" : "white");
+          if (isRoom) recordClockResult(currentRoom, user?.uid);
           setGameEnded(true);
           return { ...prev, [key]: 0, status: "ended" };
         }

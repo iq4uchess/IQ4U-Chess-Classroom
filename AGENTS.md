@@ -6,3 +6,9 @@ Before modifying production code:
 
 This file is intentionally minimal. All project knowledge lives under docs/.
 Do NOT duplicate documentation here.
+
+For the active Stockfish Lite migration, read `docs/engine/STOCKFISH-LITE-MIGRATION-PLAN.md` and resume from its phase ledger.
+
+For the Maia-2 Rapid INT8-FP16 migration, read `docs/modules/play/MAIA-INT8-FP16-MIGRATION-PLAN.md` and resume from its phase ledger.
+
+For the AI Match Lab (`/games`), read `docs/engine/AI-MATCH-LAB-PLAN.md` and resume from its phase ledger.

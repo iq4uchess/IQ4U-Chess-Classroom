@@ -70,7 +70,8 @@ export function useTacticsBoardInit({
   setDrawings,
   suppressLiveWriteRef,
   boardSize,
-  handlePlayerMove
+  handlePlayerMove,
+  onEngineError
 }) {
   // E05 — chess.js + Chessground mount, drawable/live-board sync and move wiring.
   useEffect(() => {
@@ -157,7 +158,9 @@ updateLiveBoard(user.uid, { roomId: null,
         engine = created;
         tacticsEngineRef.current = created;
       })
-      .catch(() => {});
+      .catch((error) => {
+        if (!cancelled) onEngineError?.(error);
+      });
     return () => {
       cancelled = true;
       if (engine) engine.destroy();

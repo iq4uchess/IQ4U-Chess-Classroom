@@ -1,9 +1,9 @@
 Module: Play
 Document: Data Flow
-Version: 1.12
-Last Updated: 2026-11-25
-Last Verified: 2026-11-25
-Verified Against: working-tree source at a5a04d048745750261aa543cb3f588f7fa245ffb
+Version: 1.14
+Last Updated: 2026-11-29
+Last Verified: 2026-11-29
+Verified Against: current working-tree source
 Lifecycle: Current
 Priority: 3
 Related Documents: README.md, ARCHITECTURE.md, WIRING.md, STATE-OWNERSHIP.md, EVENT-FLOW.md, TRAINING.md, ../ARCHITECTURE.md, firebase/SCHEMA.md
@@ -61,6 +61,8 @@ Owner: Docs System
 
 Levels 3-10 use the dedicated Stockfish opening worker for the first five moves made by the AI side; Levels 0-2 use Maia throughout. The hook counts the AI color's moves in current chess.js history. The local opening-book lookup code has been removed. The opening adapter applies Stockfish Skill Level equal to the selected Play level and sends `go depth <cap> movetime <cap>` using `playOpeningConfig.js`: L3 `1/50 ms`, L4 `1/100 ms`, L5 `2/100 ms`, L6 `3/200 ms`, L7 `4/300 ms`, L8 `10/1000 ms`, L9 `15/1500 ms`, L10 `20/2000 ms`. Search ends at whichever cap is reached first. After the AI's fifth move, its worker is disposed and subsequent turns use Maia. Init/search failure falls back to Maia and disables repeated failed opening attempts for that AI session. Both providers use the existing turn/FEN guards and `applyMove`; neither writes Firebase or changes room sync.
 
+The Play Maia strength profile maps Levels 0-10 to equal self/opponent Elo from 1100 through 2100 in 100-point steps. Temperatures are `[10.0, 8.0, 5.0, 1.3, 0.6, 1.5, 1.0, 0.8, 0.5, 0.25, 0.0]`; minimum probability is 0.01, all legal moves are eligible, and sampling uses the package's random default. The Level 3/4 temperatures (1.3/0.6) are Play-only profile values and do not alter Games Match Lab settings or the Stockfish opening route (`src/engine/maia/handlers/playStrengthProfile.js`, `src/engine/maia/consumers/playWithAiAdapter.js`).
+
 For retained Stockfish consumers (Admin, Tactics, and Play training):
 
 - `requestBestMove` → `bestmove` → `applyMove` → notation + `groundRef` update.
@@ -73,6 +75,8 @@ For retained Stockfish consumers (Admin, Tactics, and Play training):
 - `src/services/opportunityRuleEngine.js` dispatches topic analysis to `src/utils/opportunityRules/*`. Search Accuracy excludes Development and Pawn Spacing; the Missed list excludes only Pawn Spacing.
 - A depth-18 Stockfish root search starts for the student's captured `originalFen`; choosing a legal move executes it immediately without waiting for scoring. The root result is reused. Play Winning Accuracy compares the best move with a restricted `searchmoves <studentUCI>` search on the same FEN/depth when the student move is not the best move. The existing after-move search remains for Decision Making Quality. A 60-second failure watchdog covers each handshake/search without imposing a UCI movetime limit; a timed-out or incomplete result becomes unavailable and releases the worker/queue. Results update the completed turn and existing Admin mirror asynchronously; request id, FEN, depth, legality, and completed search are validated (`src/pages/play.jsx`, `src/hooks/play/usePlayTraining.js`, `src/services/playTrainingEvaluationService.js`, `src/engine/stockfish/consumers/trainingAdapter.js`).
 - Play calculates training locally and mirrors its score snapshot to Admin. Admin displays that score data and separately derives the current board's opportunity/missed-list breakdown (`src/components/admin/EnginePanel.jsx`).
+- Completed move scores are indexed by ply in `scoresByPly`, including CPL and the quality tag. The same data feeds Play/Admin notation, and local-game score updates are merged into `liveBoards/{uid}/savedPlayGames/{gameId}` so offline game selection after refresh can restore the score annotations (`src/hooks/play/usePlayTraining.js`; `src/services/playTrainingService.js`).
+- Copy PGN is generated on demand from the canonical SAN move history. It adds `{<rounded percent>}` comments after scored moves and appends `Mistake` or `Blunder` only for those quality tags; it does not persist a separate PGN copy (`src/utils/gamePgn.js`; `src/components/chess/CopyPgnButton.jsx`).
 - Capture rules inspect immediate legal opponent replies for captures on any target square, including discovered attacks.
 
 See `TRAINING.md` for exact topic rules, formulas and score exclusions.

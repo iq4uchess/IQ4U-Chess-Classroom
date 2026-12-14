@@ -56,6 +56,9 @@ export async function validatePuzzleMove({
         ALT_MOVE_MULTIPV,
         ALT_MOVE_ANALYSIS_TIME_MS
       );
+      if (analysis?.error) {
+        return { accepted: false, reason: "engine_unavailable", error: analysis.error };
+      }
       const topMoveUcis = analysis.lines
         .map((l) => (l.pv || "").split(" ")[0])
         .filter((m) => m.length >= 4);

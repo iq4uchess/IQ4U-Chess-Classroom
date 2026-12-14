@@ -1,8 +1,8 @@
 Module: Admin
 Document: README
-Version: 1.2
-Last Updated: 2026-11-25
-Last Verified: 2026-11-25
+Version: 1.4
+Last Updated: 2026-12-03
+Last Verified: 2026-12-03
 Verified Against: working-tree source
 Lifecycle: Current
 Priority: 1
@@ -24,6 +24,12 @@ and 3 presentational components. All substantial behavior lives in the hooks und
 - Engine settings (depth/time/MultiPV), arrows, puzzle stats.
 - Answer Lock `[AL]` and Undo Lock administration.
 - Room/match link creation, presence, notation sync.
+- Watch online students/teachers and saved offline student games; offline game labels prefer the
+  `email`/`label` carried by the compact saved-game index (`adminWatchIndex/savedGames/{uid}`) and
+  fall back to the student's email prefix from the platform-admin account directory only when the
+  index label is absent.
+- Analyze pasted PGN/SAN game notation on demand with Stockfish Lite; analysis results are
+  session-only and are not persisted.
 - Match setup includes a clock duration in minutes (1–180, default 10). Generating a match
   creates separate White and Black seat links and copies both. The room starts pending and
   becomes active after two distinct users claim the seats. The room clock starts ready at the
@@ -37,6 +43,10 @@ and 3 presentational components. All substantial behavior lives in the hooks und
 - Lazy-loaded at `src/App.jsx:12`, routed at `src/App.jsx:31` (`/admin`).
 - Board count is edited independently in `HeaderBar` beside Grid/List and applied on Enter or blur. It is saved in `localStorage` (`admin_board_count_v2`). Clearing the field selects 1. Shared capacity is `ADMIN_MAX_BOARDS` in `src/constants/adminConstants.js`; shrinking the count clears hidden boards so expanding creates fresh boards. Every Admin visit starts with “Watch: Select game”; teachers manually choose students or games.
 - Each Watch selector is capped to its board’s current size and the available parent width (`BoardCard.jsx:69`; `WatchSelector.jsx:1-9`).
+- Offline game records are selected from `liveBoards/{uid}/savedPlayGames` and labeled by email
+  prefix rather than UID for platform admins (`usePresenceState.js`; `WatchSelector.jsx`).
+- `Game Analysis` accepts PGN or SAN, runs only after Submit, and presents per-side and per-move
+  metrics. Its worker and results are transient to the current Admin page session.
 
 ## Public API
 

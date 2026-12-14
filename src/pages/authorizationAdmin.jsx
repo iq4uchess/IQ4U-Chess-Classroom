@@ -5,8 +5,10 @@ import {
   disableAccount,
   listAuthorizationAccounts,
   recoverAccountLifecycle,
+  setTeacherLessonPermissions,
   setTrustedRole
 } from "../services/authorizationClient.js";
+import RtdbManagementSection from "../components/admin/RtdbManagementSection.jsx";
 
 export default function AuthorizationAdmin() {
   const { user, roles, accountStatus, authorizationReady } = useAuth();
@@ -17,6 +19,11 @@ export default function AuthorizationAdmin() {
   const [loading, setLoading] = useState(true);
   const [selectedUid, setSelectedUid] = useState("");
   const [assignedRole, setAssignedRole] = useState("teacher");
+  const [selectedPermTeacher, setSelectedPermTeacher] = useState("");
+  const [permissionForm, setPermissionForm] = useState({});
+  const [savedForm, setSavedForm] = useState({});
+  const [savedRevision, setSavedRevision] = useState(0);
+  const [permCollapsed, setPermCollapsed] = useState(false);
 
   const refresh = async () => {
     setLoading(true);
@@ -46,6 +53,61 @@ export default function AuthorizationAdmin() {
       setMessage("Authorization operation completed.");
     } catch (error) {
       setMessage(error?.message || "Authorization operation failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const LESSON_LEVELS = [
+    { id: "beginner-1", label: "Beginner Level 1" },
+    { id: "beginner-2", label: "Beginner Level 2" },
+    { id: "intermediate-1", label: "Intermediate Level 1" },
+    { id: "intermediate-2", label: "Intermediate Level 2" },
+    { id: "advanced", label: "Advanced Level" }
+  ];
+
+  const teacherOptions = accounts.filter(
+    (account) => account.roles?.teacher === true && account.accountStatus === "active" && !account.disabled && !account.anonymous
+  );
+
+  const savedLevels = (form) => LESSON_LEVELS.filter((l) => form[l.id] === true).map((l) => l.label);
+
+  const permDirty = JSON.stringify(permissionForm) !== JSON.stringify(savedForm);
+
+  const grantedKeys = (form) =>
+    Object.fromEntries(LESSON_LEVELS.filter((l) => form[l.id] === true).map((l) => [l.id, true]));
+
+  // Sync the permission form to the selected teacher's saved permissions.
+  useEffect(() => {
+    const account = accounts.find((a) => a.uid === selectedPermTeacher) || null;
+    const saved = account?.lessonPermissions || {};
+    const next = {};
+    LESSON_LEVELS.forEach((l) => { next[l.id] = !!saved[l.id]; });
+    setPermissionForm(next);
+    setSavedForm(next);
+    setSavedRevision(Number(account?.lessonPermissionRevision || 0));
+  }, [selectedPermTeacher, accounts]);
+
+  const handleSavePermissions = async () => {
+    if (!selectedPermTeacher) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await setTeacherLessonPermissions({
+        targetUid: selectedPermTeacher,
+        permissions: grantedKeys(permissionForm),
+        expectedRevision: String(savedRevision)
+      });
+      setSavedForm(grantedKeys(permissionForm));
+      setSavedRevision((prev) => prev + 1);
+      setMessage("Lesson permissions saved.");
+      await refresh();
+    } catch (error) {
+      if (error?.code === "aborted") {
+        setMessage("Permissions were changed by another administrator. Reload and retry.");
+      } else {
+        setMessage("Failed to save lesson permissions.");
+      }
     } finally {
       setBusy(false);
     }
@@ -164,6 +226,91 @@ export default function AuthorizationAdmin() {
             </button>
           )}
       </section>
+
+      <section className="card" style={{ marginTop: 24 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+          <h2 style={{ margin: 0 }}>Teacher Lesson Access Permissions</h2>
+          <button
+            type="button"
+            onClick={() => setPermCollapsed((p) => !p)}
+            style={{ padding: "2px 8px", fontSize: 12 }}
+          >
+            {permCollapsed ? "Expand" : "Collapse"}
+          </button>
+        </div>
+        {!permCollapsed && (
+          <>
+            <p>Grant or revoke individual lesson levels for a Teacher. Missing permission means access denied.</p>
+            {loadError && <p role="alert" style={{ color: "#991b1b", fontWeight: 600 }}>{loadError}</p>}
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 1fr) auto", gap: 12, alignItems: "end", margin: "12px 0 16px" }}>
+              <label style={{ display: "grid", gap: 6 }}>
+                <span>Select teacher</span>
+                <select
+                  value={selectedPermTeacher}
+                  onChange={(event) => setSelectedPermTeacher(event.target.value)}
+                  disabled={busy || teacherOptions.length === 0}
+                >
+                  <option value="">Choose a teacher</option>
+                  {teacherOptions.length === 0 && <option value="" disabled>No teacher accounts found</option>}
+                  {teacherOptions.map((account) => (
+                    <option key={account.uid} value={account.uid}>
+                      {account.email || account.uid} ({account.accountStatus})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="btn"
+                type="button"
+                disabled={busy || !selectedPermTeacher}
+                onClick={handleSavePermissions}
+              >
+                {busy && selectedPermTeacher ? "Saving…" : "Save Permissions"}
+              </button>
+            </div>
+            {selectedPermTeacher && (
+              <>
+                <div style={{ margin: "12px 0", display: "flex", gap: 12, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() => setPermissionForm(LESSON_LEVELS.reduce((acc, l) => ({ ...acc, [l.id]: true }), {}))}
+                    disabled={busy || permDirty === false}
+                  >
+                    Select All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPermissionForm(LESSON_LEVELS.reduce((acc, l) => ({ ...acc, [l.id]: false }), {}))}
+                    disabled={busy || permDirty === false}
+                  >
+                    Clear All
+                  </button>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10, marginBottom: 12 }}>
+                  {LESSON_LEVELS.map((level) => (
+                    <label key={level.id} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={permissionForm[level.id] === true}
+                        onChange={() => setPermissionForm((prev) => ({ ...prev, [level.id]: !prev[level.id] }))}
+                        disabled={busy}
+                      />
+                      {level.label}
+                    </label>
+                  ))}
+                </div>
+                <p role="status" style={{ margin: "8px 0 4px 0", fontSize: 13 }}>
+                  Saved: {savedLevels(savedForm).length ? savedLevels(savedForm).join(", ") : "No lesson levels authorized"}
+                  {permDirty ? " · Unsaved changes" : ""}
+                </p>
+                {message && <p role="status">{message}</p>}
+              </>
+            )}
+          </>
+        )}
+      </section>
+
+      <RtdbManagementSection />
     </main>
   );
 }

@@ -1,5 +1,4 @@
 // Play page — board controls row (presentational only).
-import settingsIcon from "../../assets/icons/Settings_30027.png";
 // Extracted verbatim from src/pages/play.jsx (phase S1.6 of
 // .kilo/plans/play-refactor-plan.md, component §6.6). Zero logic: DOM, `className`,
 // inline `style`, `title`, text and element ordering are byte-identical to the original
@@ -25,6 +24,7 @@ function BoardControls({
   showSettings,
   showGuides,
   clockEnabled,
+  opportunityDetectionEnabled,
   opportunityValidationEnabled,
   editorMode,
   gameEnded,
@@ -37,6 +37,7 @@ function BoardControls({
   onToggleSettings,
   onGuidesChange,
   onClockEnabledChange,
+  onOpportunityDetectionChange,
   onOpportunityValidationChange,
   onToggleEditorMode
 }) {
@@ -56,8 +57,8 @@ function BoardControls({
       <button onClick={onClear}>Clear</button>
       </>}
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <button onClick={onToggleSettings} title="Settings" aria-label="Settings" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 4 }}>
-          <img src={settingsIcon} alt="" aria-hidden="true" style={{ width: 22, height: 22, objectFit: "contain", display: "block" }} />
+        <button onClick={onToggleSettings} title="Settings" aria-label="Settings">
+          Settings
         </button>
         {showSettings && (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6, padding: "6px 8px", border: "1px solid #ddd", borderRadius: 6, background: "#fafafa" }}>
@@ -80,7 +81,20 @@ function BoardControls({
               </label>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 12, minWidth: 110 }}>Training Validation</span>
+              <span style={{ fontSize: 12, minWidth: 110 }}>Opportunity Detection</span>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12 }}>
+                <input
+                  type="checkbox"
+                  aria-label="Enable Opportunity Detection"
+                  data-testid="board-opportunity-detection-toggle"
+                  checked={opportunityDetectionEnabled}
+                  onChange={onOpportunityDetectionChange}
+                />
+                {opportunityDetectionEnabled ? "On" : "Off"}
+              </label>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ fontSize: 12, minWidth: 110 }}>Move Scoring &amp; Validation</span>
               <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12 }}>
                 <input
                   type="checkbox"

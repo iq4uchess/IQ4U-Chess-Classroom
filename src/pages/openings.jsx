@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import { Chessground } from "chessground";
+import { usePlayTouchAnnotations } from "../hooks/play/usePlayTouchAnnotations.js";
 import "./styles/play.css";
 
 function getDests(chess) {
@@ -25,8 +26,10 @@ export default function Openings() {
   const chessRef = useRef(null);
   const groundRef = useRef(null);
   const redoRef = useRef([]);
+  const drawingsRef = useRef([]);
   const [boardSize, setBoardSize] = useState(420);
   const [orientation, setOrientation] = useState("white");
+  usePlayTouchAnnotations({ boardRef, groundRef, drawingsRef, userUid: "openings-local" });
 
   useEffect(() => {
     const chess = new Chess();
@@ -49,6 +52,7 @@ export default function Openings() {
       selectable: {
         enabled: true
       },
+      drawable: { enabled: true, visible: true, shapes: [] },
       events: {
         move: (orig, dest) => {
           const move = chess.move({ from: orig, to: dest, promotion: "q" });

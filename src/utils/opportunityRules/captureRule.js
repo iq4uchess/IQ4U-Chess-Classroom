@@ -1,5 +1,5 @@
 import { SUBMISSION_STATUS, okResult, randomIncorrectResult } from './ruleContract.js';
-import { assessSubmissionLegality, cloneFromFen, makeOpportunityId, topicMeta } from './chessHelpers.js';
+import { allowsPinnedPieceOpportunity, assessSubmissionLegality, cloneFromFen, makeOpportunityId, topicMeta } from './chessHelpers.js';
 
 const PIECE_VALUES = Object.freeze({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 });
 
@@ -110,6 +110,9 @@ function classifyCapture(fen, move) {
   if (!chess || !move) return null;
   const legalMove = findMatchingMove(chess, move);
   if (!legalMove || !legalMove.captured) return null;
+  if (!allowsPinnedPieceOpportunity(chess, legalMove)) {
+    return { qualifies: false, reason: 'pinned-piece-without-discovered-attack' };
+  }
 
   const capturedSquare = captureSquare(legalMove);
   const movingColor = chess.turn();
@@ -248,9 +251,11 @@ export function createCaptureRule(topicId) {
         return randomIncorrectResult({
           ...meta,
           reason: classification?.reason || 'unsafe-after-opponent-reply',
-          message: classification?.immediateMate
-            ? 'This capture allows an immediate checkmate.'
-            : 'This capture loses material to the opponent’s best immediate reply.',
+          message: classification?.reason === 'pinned-piece-without-discovered-attack'
+            ? 'A pinned piece only qualifies here when its move reveals a discovered attack or gives double check.'
+            : classification?.immediateMate
+              ? 'This capture allows an immediate checkmate.'
+              : 'This capture loses material to the opponent’s best immediate reply.',
           see: classification?.see ?? null,
           netSee: classification?.netSee ?? null,
           opponentReplyGain: classification?.opponentReplyGain ?? null,

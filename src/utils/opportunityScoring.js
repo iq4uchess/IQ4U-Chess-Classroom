@@ -125,8 +125,7 @@ export function calculateSearchAccuracyForBatch(batch) {
     const to = String(submission.to || '').toLowerCase();
     const promotion = String(submission.promotion || '').toLowerCase();
     const san = String(submission.san || '').trim();
-    const matchedOpportunity = scoredOpportunities.find((opportunity) => {
-      if (opportunity.topicId !== submission.topicId) return false;
+    const matchesSubmittedMove = (opportunity) => {
       const acceptedMoves = Array.isArray(opportunity.acceptableMoves) && opportunity.acceptableMoves.length
         ? opportunity.acceptableMoves
         : [opportunity];
@@ -137,9 +136,16 @@ export function calculateSearchAccuracyForBatch(batch) {
           && String(move.promotion || '').toLowerCase() === promotion)
         || (san && String(move.san || '').trim() === san)
       ));
-    });
+    };
+    const matchingOpportunities = scoredOpportunities.filter(matchesSubmittedMove);
+    const matchedOpportunity = matchingOpportunities.find((opportunity) => opportunity.topicId === submission.topicId);
     if (matchedOpportunity) {
-      uniqueCorrectIds.add(matchedOpportunity.opportunityId || `${matchedOpportunity.topicId}:${matchedOpportunity.from}${matchedOpportunity.to}`);
+      // One legal board move can satisfy separate topic opportunities. Credit
+      // every scored opportunity for that move once the submitted topic itself
+      // validates, instead of requiring the student to enter the same move twice.
+      matchingOpportunities.forEach((opportunity) => {
+        uniqueCorrectIds.add(opportunity.opportunityId || `${opportunity.topicId}:${opportunity.from}${opportunity.to}`);
+      });
     } else {
       randomWrongAttempts += 1;
     }

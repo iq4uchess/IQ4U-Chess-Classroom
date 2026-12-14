@@ -1,32 +1,98 @@
-import { ref, onValue } from "firebase/database";
-import { db, listenLiveBoard } from "./firebase.js";
+import { ref, onValue, onChildAdded, onChildChanged, onChildRemoved } from "firebase/database";
+import { db } from "./firebase.js";
 import { listOnlineTeachingPeers } from "./authorizationClient.js";
 import { recordAdminFirebase } from "../utils/adminPerformanceMetrics.js";
+import { PRESENCE_ONLINE_FRESH_MS } from "../constants/adminConstants.js";
+
+const ONLINE_CACHE_TTL_MS = 60_000;
+const onlineCacheKey = (uid) => `admin-online-peers-v1:${uid}`;
+
+function presenceMillis(value) {
+  if (typeof value === "number") return value;
+  if (value && Number.isFinite(Number(value.seconds))) return Number(value.seconds) * 1000;
+  return 0;
+}
+
+function readOnlineCache(uid) {
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(onlineCacheKey(uid)) || "null");
+    if (!cached || Date.now() - Number(cached.savedAt || 0) > ONLINE_CACHE_TTL_MS) return null;
+    return cached;
+  } catch { return null; }
+}
+
+function saveOnlineCache(uid, value) {
+  try { sessionStorage.setItem(onlineCacheKey(uid), JSON.stringify({ ...value, savedAt: Date.now() })); } catch {}
+}
 
 export const listenAdminPresence = ({ user, setOnlineUsers, setOnlineTeachers, setProfileMap }) => {
   if (!user?.uid) return () => {};
   let disposed = false;
   let refreshing = false;
+  let directoryLoaded = false;
+  const presenceRows = new Map();
+  const cached = readOnlineCache(user.uid);
+  if (cached) {
+    setOnlineUsers(cached.students || []);
+    setOnlineTeachers(cached.teachers || []);
+    setProfileMap(cached.profiles || {});
+    directoryLoaded = true;
+  }
+  const publishPresenceFallback = () => {
+    if (disposed || directoryLoaded) return;
+    const online = [...presenceRows.entries()]
+      .filter(([, row]) => row?.online !== false && (!presenceMillis(row?.lastActive) || Date.now() - presenceMillis(row.lastActive) <= PRESENCE_ONLINE_FRESH_MS))
+      .map(([uid, row]) => ({ uid, email: row.email || "", displayName: row.displayName || "", page: row.page || "" }))
+      .filter((row) => row.uid !== user.uid);
+    setOnlineUsers(online);
+    setProfileMap(Object.fromEntries(online.map((row) => [row.uid, {
+      email: row.email, displayName: row.displayName, page: row.page, status: "online"
+    }])));
+  };
+  // Coalesce presence child events into a single fallback publish. A reconnect
+  // can fan out hundreds of onChildAdded callbacks in separate ticks; rebuilding
+  // the full online list on each one is O(n^2). Batch them on a short timer.
+  let fallbackTimer = null;
+  const schedulePresenceFallback = () => {
+    if (disposed || directoryLoaded || fallbackTimer != null) return;
+    fallbackTimer = setTimeout(() => {
+      fallbackTimer = null;
+      publishPresenceFallback();
+    }, 50);
+  };
+  const presenceRef = ref(db, "presence");
+  const upsertPresence = (snapshot) => {
+    const value = snapshot.val();
+    if (value) presenceRows.set(snapshot.key, value);
+    else presenceRows.delete(snapshot.key);
+    schedulePresenceFallback();
+  };
+  const presenceUnsubs = [
+    onChildAdded(presenceRef, upsertPresence),
+    onChildChanged(presenceRef, upsertPresence),
+    onChildRemoved(presenceRef, (snapshot) => { presenceRows.delete(snapshot.key); schedulePresenceFallback(); })
+  ];
   const refresh = async () => {
     if (refreshing || disposed) return;
     refreshing = true;
     try {
       const { students, teachers } = await listOnlineTeachingPeers();
       if (disposed) return;
+      directoryLoaded = true;
       setOnlineUsers(students);
       setOnlineTeachers(teachers);
-      setProfileMap(Object.fromEntries(students.map((row) => [row.uid, {
+      const profiles = Object.fromEntries(students.map((row) => [row.uid, {
         email: row.email || "",
         displayName: row.displayName || "",
         page: row.page || "",
         status: "online"
-      }])));
+      }]));
+      setProfileMap(profiles);
+      saveOnlineCache(user.uid, { students, teachers, profiles });
     } catch (error) {
       if (!disposed) {
         console.warn("[admin] Online teaching directory refresh failed", error?.code || error?.message || error);
-        setOnlineUsers([]);
-        setOnlineTeachers([]);
-        setProfileMap({});
+        publishPresenceFallback();
       }
     } finally {
       refreshing = false;
@@ -34,10 +100,12 @@ export const listenAdminPresence = ({ user, setOnlineUsers, setOnlineTeachers, s
   };
   recordAdminFirebase("subscribe", "online-teaching-directory");
   refresh();
-  const interval = setInterval(refresh, 15_000);
+  const interval = setInterval(() => { if (document.visibilityState !== "hidden") refresh(); }, 30_000);
   return () => {
     disposed = true;
+    if (fallbackTimer != null) { clearTimeout(fallbackTimer); fallbackTimer = null; }
     clearInterval(interval);
+    presenceUnsubs.forEach((unsubscribe) => unsubscribe());
     recordAdminFirebase("unsubscribe", "online-teaching-directory");
     setOnlineUsers([]);
     setOnlineTeachers([]);
@@ -71,33 +139,33 @@ export const listenAdminRooms = ({ user, setLiveGames }) => {
 
 export const getAdminRoomBoardSnapshot = () => null;
 
-export const listenAdminLiveBoards = ({ user, setLiveBoardsMap, peerUids = [] }) => {
+function currentlyReviewableGames(source) {
+  const now = Date.now();
+  return Object.fromEntries(Object.entries(source || {}).filter(([, game]) =>
+    !Number.isSafeInteger(Number(game?.reviewExpiresAt)) || Number(game.reviewExpiresAt) > now));
+}
+
+export const listenAdminLiveBoards = ({ user, setLiveBoardsMap, setSavedGamesMap }) => {
   if (!user?.uid) return () => {};
-  const subscriptions = new Map();
   setLiveBoardsMap({});
-  const wanted = new Set([user.uid, ...peerUids].filter(Boolean));
-  recordAdminFirebase("subscribe", "online-live-boards");
-  for (const [uid, unsubscribe] of subscriptions) {
-    if (wanted.has(uid)) continue;
-    unsubscribe();
-    subscriptions.delete(uid);
-    setLiveBoardsMap((current) => {
-      if (!(uid in current)) return current;
-      const next = { ...current };
-      delete next[uid];
-      return next;
-    });
-  }
-  for (const uid of wanted) {
-    if (subscriptions.has(uid)) continue;
-    subscriptions.set(uid, listenLiveBoard(uid, (board) => {
-      setLiveBoardsMap((current) => ({ ...current, [uid]: board }));
-    }));
-  }
+  setSavedGamesMap?.({});
+  const summariesRef = ref(db, "adminWatchIndex/students");
+  const savedGamesRef = ref(db, "adminWatchIndex/savedGames");
+  recordAdminFirebase("subscribe", "admin-watch-index");
+  const currentUnsubs = [
+    onChildAdded(summariesRef, (snap) => setLiveBoardsMap((previous) => ({ ...previous, [snap.key]: snap.val() || {} }))),
+    onChildChanged(summariesRef, (snap) => setLiveBoardsMap((previous) => ({ ...previous, [snap.key]: snap.val() || {} }))),
+    onChildRemoved(summariesRef, (snap) => setLiveBoardsMap((previous) => { const next = { ...previous }; delete next[snap.key]; return next; }))
+  ];
+  const savedUnsubs = setSavedGamesMap ? [
+    onChildAdded(savedGamesRef, (snap) => setSavedGamesMap((previous) => ({ ...previous, [snap.key]: currentlyReviewableGames(snap.val()) }))),
+    onChildChanged(savedGamesRef, (snap) => setSavedGamesMap((previous) => ({ ...previous, [snap.key]: currentlyReviewableGames(snap.val()) }))),
+    onChildRemoved(savedGamesRef, (snap) => setSavedGamesMap((previous) => { const next = { ...previous }; delete next[snap.key]; return next; }))
+  ] : [];
   return () => {
-    recordAdminFirebase("unsubscribe", "online-live-boards");
-    subscriptions.forEach((unsubscribe) => unsubscribe());
-    subscriptions.clear();
+    recordAdminFirebase("unsubscribe", "admin-watch-index");
+    currentUnsubs.concat(savedUnsubs).forEach((unsubscribe) => unsubscribe());
     setLiveBoardsMap({});
+    setSavedGamesMap?.({});
   };
 };

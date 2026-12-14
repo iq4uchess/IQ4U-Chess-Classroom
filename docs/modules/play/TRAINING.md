@@ -1,9 +1,9 @@
 Module: Play
 Document: Training
-Version: 2.1
-Last Updated: 2026-11-25
-Last Verified: 2026-11-25
-Verified Against: working-tree source at a5a04d048745750261aa543cb3f588f7fa245ffb
+Version: 2.3
+Last Updated: 2026-11-29
+Last Verified: 2026-11-29
+Verified Against: current working-tree source
 Lifecycle: Current
 Priority: 2
 Related Documents: README.md, ARCHITECTURE.md, FILE-MAP.md, DATA-FLOW.md, WIRING.md, DEBUG-GUIDE.md, ../admin/DATA-FLOW.md, ../../engine/UCI-PROTOCOL.md
@@ -42,6 +42,7 @@ Opportunity submissions and engine decision scoring are separate results. Search
 - Each UCI request has a 60-second failure watchdog across engine readiness and search. This watchdog does not send `go movetime` and never accepts an incomplete depth-18 result. On timeout, the adapter reports `DM_EVAL_TIMEOUT` with phase `handshake` or `search`, sends `stop`, and terminates an undrained worker so later requests do not remain queued (`trainingAdapter.js:5-8, 49-57, 124-198, 206-240`).
 - While a request is running, the Training panel shows the latest completed depth and whether Stockfish is searching the root, the student's restricted move, or the after-move position (`trainingAdapter.js`, `usePlayTraining.js`, `TrainingPanel.jsx`).
 - Play Winning Accuracy calculates `CPL = max(0, BestEval - StudentEval)` using raw student-perspective CP values, without a CP clamp or Win% conversion, then `100 * exp(-CPL / 250)`. The percentage remains full precision internally and the existing UI formats it to one decimal. Expected display values: CPL 0 → 100.0%; 20 → 92.3%; 50 → 81.9%; 100 → 67.0%; 200 → 44.9%; 250 → 36.8%; 500 → 13.5%; 1000 → 1.8%. This is a custom CPL formula, not a claim to reproduce Lichess's algorithm (`playTrainingEvaluationService.js:137-185, 436-475`).
+- Move notation uses the same CPL accuracy formula and displays a rounded whole-number percentage beside the move. Only `Mistake` and `Blunder` appear as accompanying quality labels; other quality tags stay hidden. Play and Admin use the same annotation display. Their Copy PGN action exports complete SAN movetext, adding a standard PGN comment such as `{79% Mistake}` after a scored move. The existing per-ply score mirror carries the quality tag to Admin and offline saved games (`src/components/chess/MoveNotation.jsx`; `src/components/play/MoveList.jsx`; `src/hooks/play/usePlayTraining.js`; `src/services/playTrainingService.js`; `src/utils/gamePgn.js`). This notation display is separate from the one-decimal Winning Accuracy summary described above.
 - Mate scores are not converted to ordinary CP. The dedicated comparison uses `mateDistanceCplPerMove = 100` and `mateOutcomeLossCpl = 1000`; unresolved CP/mate transitions or invalid mate values make Winning Accuracy unavailable rather than fabricating a score (`playTrainingEvaluationService.js:137-181`).
 - `PlayOnline` does not opt into CPL mode and retains the legacy Win-Probability calculation. The shared evaluator branches by explicit mode so this Play-only change does not alter PlayOnline (`usePlayTraining.js:186`; `src/pages/playOnline.jsx:114-127`).
 - Decision Making Quality remains independent of Winning Accuracy. It uses the existing root/after-move shared analysis. Priority is: one legal move → `Forced`; exact canonical student UCI equals Stockfish best UCI → `Best`; otherwise classify raw CP CPL as 0–20 `Excellent`, 21–50 `Good`, 51–100 `Inaccuracy`, 101–200 `Mistake`, and above 200 `Blunder`. Mate scores are compared separately (`playTrainingEvaluationService.js:129-153, 225-258, 460-480`).

@@ -6,7 +6,7 @@ import { logout } from "../auth/authService";
 import {
   listenMoveHistory,
   updateRoomBoard,
-  updateLiveBoard,
+  updateAdminLiveBoard,
   setUndoLock,
   setAnswerLock,
   setBoardControlsLock,
@@ -44,7 +44,10 @@ import {
 import { getActionTarget as getActionTargetPure } from "../utils/lockTargets.js";
 import { AL, AL_BUILD_ID } from "../utils/alLogger.js";
 import { requestPlayTrainingSubmissionRemoval } from "../services/playTrainingService.js";
+import { backfillAdminWatchIndex } from "../services/authorizationClient.js";
 import { ADMIN_MAX_BOARDS } from "../constants/adminConstants.js";
+import { useAdminGameAnalysis } from "../hooks/useAdminGameAnalysis.js";
+import GameAnalysisPanel from "../components/admin/GameAnalysisPanel.jsx";
 
 /* ===== [AL] ANSWER LOCK RUNTIME INSTRUMENTATION (admin page only) ===== */
 AL("MODULE_LOADED", {
@@ -71,8 +74,10 @@ function getDests(chess) {
 }
 
 export default function Admin() {
+  const gameAnalysis = useAdminGameAnalysis();
   const { user, roles } = useAuth();
   const navigate = useNavigate();
+  const [watchIndexBackfill, setWatchIndexBackfill] = useState({ running: false, processed: 0, message: "" });
 
   const [boardCount, setBoardCount] = useState(() => {
     try {
@@ -185,13 +190,15 @@ export default function Admin() {
     setProfileMap,
     liveBoardsMap,
     setLiveBoardsMap,
+    savedGamesMap,
+    setSavedGamesMap,
     liveGames,
     setLiveGames,
     watchableStudents,
     savedPlayGames,
     teacherName,
     resolveStudentName
-  } = usePresenceState({ user });
+  } = usePresenceState({ user, roles });
 
   // Puzzle-stats slot.
   const {
@@ -211,6 +218,7 @@ export default function Admin() {
     watchTargets,
     lastFensRef,
     lastMovesRef,
+    selectedSavedGames,
     setLastMoveHighlight,
     subscribeToRoom,
     subscribeToStudent,
@@ -223,6 +231,7 @@ export default function Admin() {
     scheduleAnalyze,
     syncNotationToFenRef,
     subscribeMoveHistory,
+    setMoveHistory,
     resetMoveHistory,
     unsubscribeMoveHistory,
     setStudentPage,
@@ -230,6 +239,7 @@ export default function Admin() {
     studentPageRef,
     user,
     liveBoardsMap,
+    savedGamesMap,
     profileMap
   });
 
@@ -317,7 +327,8 @@ export default function Admin() {
     setOnlineTeachers,
     setLiveGames,
     setProfileMap,
-    setLiveBoardsMap
+    setLiveBoardsMap,
+    setSavedGamesMap
   });
 
   // E4 slot.
@@ -399,6 +410,31 @@ export default function Admin() {
   // Last in Admin (no effects) — reset owns nothing else.
   const getActionTarget = (i) => getActionTargetPure(i, watchTargets, watches);
 
+  const runWatchIndexBackfill = async () => {
+    const cursorKey = `admin-watch-index-backfill:${user?.uid}`;
+    setWatchIndexBackfill((current) => ({ ...current, running: true, message: "Building student summaries…" }));
+    let cursor = null;
+    let processed = 0;
+    try {
+      try { cursor = sessionStorage.getItem(cursorKey) || null; } catch {}
+      let done = false;
+      while (!done) {
+        const page = await backfillAdminWatchIndex({ cursor, limit: 40 });
+        processed += Number(page.processed || 0);
+        cursor = page.nextCursor || null;
+        done = page.done === true;
+        try {
+          if (done) sessionStorage.removeItem(cursorKey);
+          else if (cursor) sessionStorage.setItem(cursorKey, cursor);
+        } catch {}
+        setWatchIndexBackfill({ running: true, processed, message: `Indexed ${processed} students…` });
+      }
+      setWatchIndexBackfill({ running: false, processed, message: `Ready · ${processed} students indexed` });
+    } catch (error) {
+      setWatchIndexBackfill({ running: false, processed, message: `Backfill paused · ${error?.message || "try again"}` });
+    }
+  };
+
   const { reset } = useBoardActions({
     gamesRef: games,
     groundsRef: grounds,
@@ -408,7 +444,7 @@ export default function Admin() {
     getHistoryState,
     resetMoveHistory,
     updateRoomBoard,
-    updateLiveBoard: (payload) => updateLiveBoard(payload.studentUid, {
+    updateLiveBoard: (payload) => updateAdminLiveBoard(payload.studentUid, {
       fen: payload.fen,
       drawings: payload.drawings,
       lastMove: payload.lastMove,
@@ -481,9 +517,15 @@ export default function Admin() {
             Back
           </button>
           {roles?.platformAdmin && (
-            <button onClick={() => navigate("/authorization-admin")} style={{ marginLeft: 8, padding: "6px 14px", borderRadius: 8 }}>
-              Authorization Admin
-            </button>
+            <>
+              <button onClick={() => navigate("/authorization-admin")} style={{ marginLeft: 8, padding: "6px 14px", borderRadius: 8 }}>
+                Authorization Admin
+              </button>
+              <button type="button" disabled={watchIndexBackfill.running} onClick={runWatchIndexBackfill} title="Build or resume the compact Admin watch index from existing student boards" style={{ marginLeft: 8, padding: "6px 10px", borderRadius: 8 }}>
+                {watchIndexBackfill.running ? "Indexing…" : "Build Watch Index"}
+              </button>
+              {watchIndexBackfill.message && <span role="status" style={{ alignSelf: "center", marginLeft: 8, color: "#475569", fontSize: 12 }}>{watchIndexBackfill.message}</span>}
+            </>
           )}
         </div>
       </div>
@@ -528,7 +570,7 @@ export default function Admin() {
       <div
         style={{
           display: viewMode === "grid" ? "grid" : "block",
-          gridTemplateColumns: viewMode === "grid" ? "1fr 1fr" : undefined,
+          gridTemplateColumns: viewMode === "grid" ? "repeat(2, minmax(0, 1fr))" : undefined,
           gap: 12,
           padding: "8px 0"
         }}
@@ -551,7 +593,7 @@ export default function Admin() {
             const opportunityAnalysisOn = session?.enabled && session?.opportunityValidationEnabled;
             const hasScore = session?.scores?.searchAccuracy?.available
               || Number.isFinite(session?.scores?.decisionMakingAccuracy);
-            return (session?.enabled || hasScore) && (opportunityAnalysisOn || session.turnKey || session.currentOpportunity || session.decisionMove || session.decisionCandidate || hasScore)
+            return (session?.enabled || session?.scoreOnly || hasScore) && (opportunityAnalysisOn || session.turnKey || session.currentOpportunity || session.decisionMove || session.decisionCandidate || hasScore)
               ? { uid, studentName: resolveStudentName(uid) || uid, session }
               : null;
           }).filter(Boolean);
@@ -566,6 +608,8 @@ export default function Admin() {
             onlineTeachers={onlineTeachers}
             onlineUsers={onlineUsers}
             savedPlayGames={savedPlayGames}
+            savedGamesMap={savedGamesMap}
+            selectedSavedGame={selectedSavedGames[i]}
             liveGames={liveGames}
             liveBoardsMap={liveBoardsMap}
             resolveStudentName={resolveStudentName}
@@ -614,6 +658,7 @@ export default function Admin() {
           );
         })}
       </div>
+      <GameAnalysisPanel analysis={gameAnalysis} />
     </div>
   );
 }

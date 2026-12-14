@@ -1,5 +1,5 @@
 import { appendEngineLog } from "../../../utils/playEngineLog.js";
-import { createStockfishWorker } from "../workerFactory.js";
+import { createStockfishWorker, terminateStockfishWorker } from "../workerFactory.js";
 
 const INIT_TIMEOUT_MS = 30000;
 const SEARCH_GRACE_MS = 3000;
@@ -41,7 +41,7 @@ export function createPlayOpeningAdapter({ workerFactory = createStockfishWorker
     disposed = true;
     if (activeSearch) finishSearch(null);
     if (worker) {
-      try { worker.terminate(); } catch {}
+      try { terminateStockfishWorker(worker); } catch {}
     }
     worker = null;
     if (rejectReady) rejectReady(error || new Error("Opening Stockfish worker was disposed"));
@@ -96,6 +96,7 @@ export function createPlayOpeningAdapter({ workerFactory = createStockfishWorker
       };
       worker.onerror = (event) => {
         const error = new Error(event?.message || "Opening Stockfish worker failed");
+        log("worker-error", error.message);
         clearTimeout(initTimer);
         teardownWorker(error);
       };

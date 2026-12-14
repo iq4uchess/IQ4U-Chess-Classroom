@@ -47,8 +47,8 @@ export default function TrainingPanel({ playTraining, open, onClose }) {
   const [confirmOff, setConfirmOff] = useState(false);
   const [recoveryMove, setRecoveryMove] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [levelDraft, setLevelDraft] = useState(String(t.trainingLevel ?? 3));
   const [opportunityIndex, setOpportunityIndex] = useState(0);
+  const [levelDraft, setLevelDraft] = useState(String(t.trainingLevel ?? 3));
   const [expandedOpportunityId, setExpandedOpportunityId] = useState(null);
   const [viewportSize, setViewportSize] = useState(() => ({
     width: typeof window === 'undefined' ? 1024 : window.innerWidth,
@@ -137,11 +137,17 @@ export default function TrainingPanel({ playTraining, open, onClose }) {
 
   const activeTurn = t.activeTurn;
   const phase = t.phase || activeTurn?.phase || 'idle';
+  const studentOpportunityDetectionEnabled = typeof activeTurn?.studentOpportunityDetectionEnabled === 'boolean'
+    ? activeTurn.studentOpportunityDetectionEnabled
+    : !!activeTurn?.opportunityValidationEnabled;
   const topics = t.levelTopics?.topics || [];
   const currentOpportunity = topics[opportunityIndex];
   const selectedTopicId = activeTurn?.draft?.selectedTopicId || topics[0]?.id || null;
   const submissions = activeTurn?.draft?.submissions || [];
-  const currentOpportunitySubmissions = submissions.filter((submission) => submission.topicId === currentOpportunity?.id);
+  const hasLegalSubmission = submissions.some((submission) => submission?.chessLegal === true);
+  const currentOpportunitySubmissions = studentOpportunityDetectionEnabled
+    ? submissions.filter((submission) => submission.topicId === currentOpportunity?.id)
+    : submissions;
   const positionSearchAccuracy = activeTurn?.searchAccuracy || activeTurn?.completedTurn?.searchAccuracy || null;
   const results = t.searchBatch?.results || [];
   const directAnalysisTopics = Array.isArray(t.searchBatch?.analysis?.topics) ? t.searchBatch.analysis.topics : [];
@@ -150,9 +156,9 @@ export default function TrainingPanel({ playTraining, open, onClose }) {
     : Object.values(t.searchBatch?.analysis?.opportunitiesByTopic || {});
   const hasMissedAnalysis = activeTurn?.missedAnalysisAvailable === true
     || t.searchBatch?.analysis?.ok === true
-    || (Array.isArray(activeTurn?.missedOpportunities) && activeTurn?.missedAnalysisAvailable !== false && activeTurn?.opportunityValidationEnabled);
+    || (Array.isArray(activeTurn?.missedOpportunities) && activeTurn?.missedAnalysisAvailable !== false && studentOpportunityDetectionEnabled);
   const decisionOpportunities = useMemo(() => {
-    if (!activeTurn?.opportunityValidationEnabled) return [];
+    if (!studentOpportunityDetectionEnabled) return [];
     const submittedMoveKeys = new Set();
     for (const submission of submissions) {
       const topicId = submission.topicId || '';
@@ -194,7 +200,7 @@ export default function TrainingPanel({ playTraining, open, onClose }) {
         })
         .filter((opportunity) => !opportunity.matched);
     });
-  }, [activeTurn?.opportunityValidationEnabled, activeTurn?.missedOpportunities, activeTurn?.completedTurn?.missedOpportunities, analysisTopics, results, submissions, t.searchBatch, topics]);
+  }, [studentOpportunityDetectionEnabled, activeTurn?.missedOpportunities, activeTurn?.completedTurn?.missedOpportunities, analysisTopics, results, submissions, t.searchBatch, topics]);
   const recoveryMoves = useMemo(() => legalityOptions(activeTurn?.originalFen), [activeTurn?.originalFen]);
 
   useEffect(() => { setRecoveryMove(''); }, [activeTurn?.turnKey, phase]);
@@ -345,27 +351,27 @@ export default function TrainingPanel({ playTraining, open, onClose }) {
             {t.trainingEnabled && !activeTurn && (
               <div>
                 <div>Waiting for {t.trainingColor === 'black' ? 'Black' : 'White'} to move.</div>
-                {topics[0] ? <div style={{ marginTop: 8 }}><strong>First opportunity:</strong> {topics[0].label}</div> : null}
+                {t.opportunityDetectionEnabled !== false && topics[0] ? <div style={{ marginTop: 8 }}><strong>First opportunity:</strong> {topics[0].label}</div> : null}
                 {t.lastCompletedTurn ? <div style={{ marginTop: 8 }}><strong>Last completed turn saved.</strong></div> : null}
               </div>
             )}
 
             {t.trainingEnabled && activeTurn && phase === 'search' && (
               <div>
-                <div style={{ fontWeight: 700, marginBottom: 6 }}>Opportunity {opportunityIndex + 1} of {topics.length}</div>
-                {activeTurn.opportunityValidationEnabled && (
+                <div style={{ fontWeight: 700, marginBottom: 6 }}>{studentOpportunityDetectionEnabled ? `Opportunity ${opportunityIndex + 1} of ${topics.length}` : 'Move Submission'}</div>
+                {studentOpportunityDetectionEnabled ? (
                   <div data-testid="training-position-search-counter" aria-live="polite" style={{ marginBottom: 8, padding: '6px 8px', border: '1px solid #bfdbfe', borderRadius: 6, background: '#eff6ff', color: '#123b75', fontSize: 12, fontWeight: 600 }}>
                     Position Search · Found {Number(positionSearchAccuracy?.uniqueCorrectFound) || 0}/{Number.isFinite(positionSearchAccuracy?.actualOpportunityCount) ? positionSearchAccuracy.actualOpportunityCount : '—'}
                     {' · '}Wrong {Number(positionSearchAccuracy?.randomWrongAttempts) || 0}
                     {' · '}Illegal {Number(positionSearchAccuracy?.illegalAttempts) || 0}
                     {Number.isFinite(positionSearchAccuracy?.accuracy) ? ` · ${positionSearchAccuracy.accuracy}%` : ''}
                   </div>
-                )}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                ) : <div style={{ marginBottom: 8 }}>Submit any legal move from this position.</div>}
+                {studentOpportunityDetectionEnabled && <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                   <strong style={{ color: '#15803d', fontSize: prefs.opportunityFontSize }}>{currentOpportunity?.label || 'No configured opportunity'}</strong>
                   {currentOpportunity && <button type="button" aria-label={`${expandedOpportunityId === currentOpportunity.id ? 'Hide' : 'Show'} ${currentOpportunity.label} instructions`} aria-expanded={expandedOpportunityId === currentOpportunity.id} onClick={() => setExpandedOpportunityId((id) => id === currentOpportunity.id ? null : currentOpportunity.id)} style={{ border: 0, background: 'transparent', color: '#15803d', fontSize: 18, fontWeight: 700, cursor: 'pointer', padding: '0 4px' }}>{expandedOpportunityId === currentOpportunity.id ? '⌃' : '⌄'}</button>}
-                </div>
-                {expandedOpportunityId === currentOpportunity?.id && (
+                </div>}
+                {studentOpportunityDetectionEnabled && expandedOpportunityId === currentOpportunity?.id && (
                   <div style={{ margin: '0 0 8px', padding: 8, borderRadius: 6, background: '#f0fdf4', color: '#166534', fontSize: 12 }}>
                     {Array.isArray(currentOpportunity?.instructions) ? <ul style={{ margin: '0 0 0 18px', padding: 0 }}>{currentOpportunity.instructions.map((instruction, i) => <li key={i}>{instruction}</li>)}</ul>
                       : typeof currentOpportunity?.instructions === 'string' ? currentOpportunity.instructions
@@ -388,11 +394,11 @@ export default function TrainingPanel({ playTraining, open, onClose }) {
                   </ul>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <button type="button" onClick={() => goToOpportunity(opportunityIndex - 1)} disabled={opportunityIndex === 0} style={opportunityIndex === 0 ? { ...NAV_BUTTON_STYLE, background: '#94a3b8', cursor: 'not-allowed' } : NAV_BUTTON_STYLE} data-testid="training-previous-opportunity">Previous</button>
-                  {opportunityIndex < topics.length - 1 ? (
+                  {studentOpportunityDetectionEnabled && <button type="button" onClick={() => goToOpportunity(opportunityIndex - 1)} disabled={opportunityIndex === 0} style={opportunityIndex === 0 ? { ...NAV_BUTTON_STYLE, background: '#94a3b8', cursor: 'not-allowed' } : NAV_BUTTON_STYLE} data-testid="training-previous-opportunity">Previous</button>}
+                  {studentOpportunityDetectionEnabled && opportunityIndex < topics.length - 1 ? (
                     <button type="button" onClick={() => goToOpportunity(opportunityIndex + 1)} style={NAV_BUTTON_STYLE} data-testid="training-next-opportunity">Next</button>
                   ) : (
-                    <button type="button" onClick={() => t.finishAnalysis?.()} style={NAV_BUTTON_STYLE} data-testid="training-finish-analysis">Finish Analysis</button>
+                    <button type="button" onClick={() => t.finishAnalysis?.()} disabled={!hasLegalSubmission} title={!hasLegalSubmission ? 'Add at least one legal move to continue.' : undefined} style={!hasLegalSubmission ? { ...NAV_BUTTON_STYLE, background: '#94a3b8', cursor: 'not-allowed' } : NAV_BUTTON_STYLE} data-testid="training-finish-analysis">Finish Analysis</button>
                   )}
                 </div>
               </div>
@@ -405,8 +411,8 @@ export default function TrainingPanel({ playTraining, open, onClose }) {
                   {results.map((r, i) => {
                     const sub = r.submission || {};
                     const topicId = r.topicId || sub.topicId;
-                    const label = topics.find((x) => x.id === topicId)?.label || topicId;
-                    const status = activeTurn?.opportunityValidationEnabled
+                    const label = studentOpportunityDetectionEnabled ? (topics.find((x) => x.id === topicId)?.label || topicId) : 'Student move';
+                    const status = studentOpportunityDetectionEnabled
                       ? (r.status === 'correct' ? 'Good find' : r.status === 'illegal' ? '' : r.status === 'pending-definition' ? 'Not checked yet' : '')
                       : (r.status === 'legal' ? 'Legal move' : 'Illegal Move');
                     return (
@@ -421,22 +427,22 @@ export default function TrainingPanel({ playTraining, open, onClose }) {
                   {!results.length && <li>No submitted moves to review.</li>}
                 </ul>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <button type="button" onClick={() => { goToOpportunity(topics.length - 1); t.returnToSearch?.(); }} style={NAV_BUTTON_STYLE} data-testid="training-review-previous">Previous</button>
-                  <button type="button" onClick={() => t.startDecisionMaking?.()} style={NAV_BUTTON_STYLE} data-testid="training-start-dm">Review Moves</button>
+                  <button type="button" onClick={() => { if (studentOpportunityDetectionEnabled) goToOpportunity(topics.length - 1); t.returnToSearch?.(); }} style={NAV_BUTTON_STYLE} data-testid="training-review-previous">Previous</button>
+                  <button type="button" onClick={() => t.startDecisionMaking?.()} disabled={!hasLegalSubmission} title={!hasLegalSubmission ? 'Add at least one legal move to continue.' : undefined} style={!hasLegalSubmission ? { ...NAV_BUTTON_STYLE, background: '#94a3b8', cursor: 'not-allowed' } : NAV_BUTTON_STYLE} data-testid="training-start-dm">Review Moves</button>
                 </div>
               </div>
             )}
 
             {t.trainingEnabled && activeTurn && (phase === 'decision' || phase === 'evaluating' || phase === 'dm-recovery') && (
               <div>
-                <div style={{ fontWeight: 700, fontSize: 26, marginBottom: 8 }}>{activeTurn?.opportunityValidationEnabled ? 'Decision Making' : 'Move Selection'}</div>
+                <div style={{ fontWeight: 700, fontSize: 26, marginBottom: 8 }}>{studentOpportunityDetectionEnabled ? 'Decision Making' : 'Move Selection'}</div>
                 <div style={{ fontSize: 12, marginBottom: 8 }}>Choose a legal submitted move to play. Illegal moves do not move the board.</div>
                 <ul style={{ margin: '0 0 10px 18px', padding: 0 }}>
                   {submissions.map((s) => {
                     const result = results.find((r) => r.submission?.submissionId === s.submissionId);
-                    const label = topics.find((x) => x.id === s.topicId)?.label || s.topicId;
+                    const label = studentOpportunityDetectionEnabled ? (topics.find((x) => x.id === s.topicId)?.label || s.topicId) : 'Student move';
                     const isLegal = s.chessLegal === true;
-                    const status = !isLegal ? 'Illegal Move' : (activeTurn?.opportunityValidationEnabled ? (result?.status === 'correct' ? 'Good find' : result?.status === 'pending-definition' ? 'Not checked yet' : '') : 'Legal move');
+                    const status = !isLegal ? 'Illegal Move' : (studentOpportunityDetectionEnabled ? (result?.status === 'correct' ? 'Good find' : result?.status === 'pending-definition' ? 'Not checked yet' : '') : 'Legal move');
                     return (
                       <li key={s.submissionId} style={{ marginBottom: 6, padding: isLegal ? '2px 4px' : '5px 7px', border: isLegal ? '1px solid transparent' : '1px solid #fca5a5', borderRadius: 6, background: isLegal ? 'transparent' : '#fef2f2' }}>
                         <button type="button" onClick={() => t.chooseDecisionSubmission?.(s)} style={{ marginRight: 6, opacity: isLegal ? 1 : 0.55, cursor: isLegal ? 'pointer' : 'not-allowed' }} disabled={!isLegal || t.dmStatus?.state === 'evaluating'} title={isLegal ? 'Choose this legal move' : 'Illegal moves cannot be selected'}>
@@ -448,7 +454,7 @@ export default function TrainingPanel({ playTraining, open, onClose }) {
                   })}
                   {!submissions.length && <li>No moves were submitted. Use recovery only if needed to continue.</li>}
                 </ul>
-                {activeTurn?.opportunityValidationEnabled ? (
+                {studentOpportunityDetectionEnabled ? (
                   <div style={{ margin: '0 0 10px', padding: '8px 10px', border: '1px solid #fecaca', borderRadius: 6, background: '#fff1f2' }}>
                     <div style={{ color: '#b91c1c', fontWeight: 800, fontSize: 12, marginBottom: 4 }}>Missed opportunities</div>
                     {decisionOpportunities.length ? (
@@ -476,7 +482,7 @@ export default function TrainingPanel({ playTraining, open, onClose }) {
               <div>
                 <div style={{ fontWeight: 700, marginBottom: 6 }}>Turn Complete</div>
                 <div>Your move was played. Waiting for the opponent to move.</div>
-                {topics[0] ? <div style={{ marginTop: 8 }}><strong>Next opportunity:</strong> {topics[0].label}</div> : null}
+                {studentOpportunityDetectionEnabled && topics[0] ? <div style={{ marginTop: 8 }}><strong>Next opportunity:</strong> {topics[0].label}</div> : null}
                 <div style={{ marginTop: 8, fontSize: 12, color: '#64748b' }}>Completed training turns: {t.completedTurnRecords?.length || 0}.</div>
               </div>
             )}

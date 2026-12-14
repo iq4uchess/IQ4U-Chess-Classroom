@@ -17,7 +17,7 @@
 // from `src/constants/playConstants.js`. All effect bodies, dep arrays and closure captures are
 // relocated byte-for-byte. No runtime behavior is changed.
 import { useEffect } from "react";
-import { updateLiveBoard, listenLiveBoard, normalizeFen } from "../../services/firebase";
+import { updateLiveBoard, listenLiveBoard, listenAdminPlayReset, normalizeFen } from "../../services/firebase";
 import { ADMIN_LIVE_SYNC_MAX_AGE_MS } from "../../constants/playConstants.js";
 
 export function usePlayAdminMirror(deps) {
@@ -42,7 +42,7 @@ export function usePlayAdminMirror(deps) {
         try { deps.liveBoardUnsubRef.current(); } catch {}
         deps.liveBoardUnsubRef.current = null;
       }
-      deps.liveBoardUnsubRef.current = listenLiveBoard(deps.user.uid, (data) => {
+      const handleAdminBoardUpdate = (data) => {
         if (!data) return;
         if (data.source !== "admin") return;
         const isAdminReset = data.adminAction === "reset";
@@ -101,23 +101,20 @@ export function usePlayAdminMirror(deps) {
             source: "student",
             page: "play",
             ...(!deps.currentRoomRef.current ? {
-              moveHistory: [],
               roomId: null,
               lastMove: null,
               lastSan: null,
               lastUci: null,
-              savedPlay: {
-                fen: data.fen || chess.fen(),
-                source: "student",
-                page: "play",
-                roomId: null,
-                moveHistory: [],
-                lastMove: [],
-                updatedAt: Date.now()
-              }
             } : {})
           }).catch(() => {});
         }
+      };
+      const unsubs = [
+        listenLiveBoard(deps.user.uid, handleAdminBoardUpdate),
+        listenAdminPlayReset(deps.user.uid, handleAdminBoardUpdate)
+      ];
+      deps.liveBoardUnsubRef.current = () => unsubs.forEach((unsubscribe) => {
+        try { unsubscribe(); } catch {}
       });
 
       return () => {

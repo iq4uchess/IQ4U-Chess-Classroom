@@ -12,8 +12,10 @@ const SYNTHETIC_ADMIN_REALTIME = path.resolve(ROOT, "src/test/adminOfflineAdminR
 const SYNTHETIC_USE_ANSWER_LOCK = path.resolve(ROOT, "src/test/adminOfflineUseAnswerLock.js");
 
 const offlineAliases = [
-  { find: /^\.\.\/services\/firebase(\.js)?$/, replacement: SYNTHETIC_FIREBASE },
-  { find: /^\.\.\/services\/authorizationClient\.js$/, replacement: SYNTHETIC_AUTHORIZATION },
+  { find: /^(?:\.\/|(?:\.\.\/)+)services\/firebase(\.js)?$/, replacement: SYNTHETIC_FIREBASE },
+  { find: /^\.\/firebase(\.js)?$/, replacement: SYNTHETIC_FIREBASE },
+  { find: /^(?:\.\/|(?:\.\.\/)+)services\/authorizationClient\.js$/, replacement: SYNTHETIC_AUTHORIZATION },
+  { find: /^\.\/authorizationClient\.js$/, replacement: SYNTHETIC_AUTHORIZATION },
   { find: /^(?:\.\/|\.\.\/)auth\/AuthProvider(\.jsx)?$/, replacement: SYNTHETIC_AUTH },
   { find: /^(?:\.\/|\.\.\/)auth\/authService(\.js)?$/, replacement: SYNTHETIC_AUTH_SERVICE },
   { find: /^\.\/authService(\.js)?$/, replacement: SYNTHETIC_AUTH_SERVICE },
@@ -22,7 +24,8 @@ const offlineAliases = [
 ];
 
 export default defineConfig(({ mode }) => {
-  const isOffline = process.env.VITE_ADMIN_OFFLINE_PROFILING === "true" && mode === "development";
+  const isOffline = process.env.VITE_ADMIN_OFFLINE_PROFILING === "true"
+    && (mode === "development" || process.env.VITE_ADMIN_OFFLINE_PROFILING_BUILD === "true");
 
   return {
     plugins: [react()],

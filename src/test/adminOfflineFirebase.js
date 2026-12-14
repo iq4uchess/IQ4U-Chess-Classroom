@@ -11,9 +11,16 @@ export const auth = {
   onAuthStateChanged: () => () => {}
 };
 
+export const app = {};
 export const db = {};
+export const callableFunctions = {};
+export const functionsRegion = "us-central1";
+export const useFirebaseEmulators = false;
 
 export const DEFAULT_START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+export const studentSummaries = {};
+export const legacyStudentBoards = {};
 
 export const serverTimestamp = () => ({ __server_timestamp__: true });
 
@@ -26,6 +33,9 @@ export async function ensureUserProfile(uid, email) {}
 export async function setUserOnline(uid, email) {}
 
 export async function updateLastActive(uid, email) {}
+export async function disconnectUserPresence(uid) {}
+
+export async function setPresencePage(uid, page) {}
 
 export async function getOnlineUsers() {
   return {};
@@ -76,6 +86,12 @@ export async function saveMoveHistory() {}
 export async function updateProfilePuzzleStats() {}
 
 export function listenLiveBoard() {
+  return () => {};
+}
+
+export async function getSavedPlayGame() { return null; }
+export function listenSavedPlayGameScores(_uid, _gameId, callback) {
+  callback?.({});
   return () => {};
 }
 

@@ -34,6 +34,7 @@ export function usePlayAiEngine() {
   const [aiHumanColor, setAiHumanColor] = useState("white");
   const [aiLevel, setAiLevel] = useState(DEFAULT_AI_VS_LEVEL);
   const [maiaPreloadState, setMaiaPreloadState] = useState(INITIAL_MAIA_PRELOAD_STATE);
+  const [stockfishStatus, setStockfishStatus] = useState(null);
   const aiSettingsTouchedRef = useRef(false);
   const aiThinkingRef = useRef(false);
   const aiMoveRequestSeqRef = useRef(0);
@@ -127,6 +128,7 @@ export function usePlayAiEngine() {
     aiModeRef.current = mode;
     ++maiaPreloadGenerationRef.current;
     if (mode === "vs") {
+      setStockfishStatus(null);
       maiaSelectionStartedAtRef.current = performance.now();
       firstMaiaMoveRecordedRef.current = false;
       updateMaiaPreloadState({ ...INITIAL_MAIA_PRELOAD_STATE, status: "idle" });
@@ -160,6 +162,7 @@ export function usePlayAiEngine() {
 
     if (openingConfig) {
       let engineFailed = false;
+      let failureMessage = "";
       try {
         if (!openingStockfishAdapterRef.current) {
           openingStockfishAdapterRef.current = createPlayOpeningAdapter();
@@ -172,12 +175,23 @@ export function usePlayAiEngine() {
           }
         } else {
           engineFailed = true;
+          failureMessage = "Stockfish did not return a move.";
         }
-      } catch {
+      } catch (error) {
         // If the local Stockfish asset fails to load or search, keep Play usable with Maia.
         engineFailed = true;
+        failureMessage = error?.message || String(error);
       }
-      if (engineFailed) openingStockfishFailedRef.current = true;
+      if (engineFailed) {
+        openingStockfishFailedRef.current = true;
+        const memoryFailure = /allocat|memory/i.test(failureMessage);
+        setStockfishStatus({
+          state: "error",
+          message: memoryFailure
+            ? "Stockfish Lite could not allocate the selected engine memory. Play continued with Maia for this move."
+            : "Stockfish Lite opening analysis failed. Play continued with Maia for this move.",
+        });
+      }
       openingStockfishAdapterRef.current?.dispose();
       openingStockfishAdapterRef.current = null;
       if (requestSeq !== aiMoveRequestSeqRef.current || !aiThinkingRef.current) return null;
@@ -308,6 +322,7 @@ export function usePlayAiEngine() {
     aiMode,
     setAiMode,
     maiaPreloadState,
+    stockfishStatus,
     retryMaiaPreload,
     preloadMaiaModel: startMaiaPreload,
     aiHumanColor,

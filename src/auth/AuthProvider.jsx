@@ -1,8 +1,16 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { subscribeToAuth } from "./authService";
-import { ensureUserProfile, setUserOnline, updateLastActive } from "../services/firebase";
+import {
+  ensureUserProfile,
+  setUserOnline,
+  updateLastActive,
+  disconnectUserPresence,
+  db
+} from "../services/firebase";
+import { ref, onValue } from "firebase/database";
 import { loadMyAuthorization } from "../services/authorizationClient.js";
 import { adminSessionCache } from "../utils/adminSessionCache.js";
+import { authorizeLessonAccess } from "../utils/lessonAccess.js";
 
 const AuthContext = createContext({
   user: null,
@@ -15,22 +23,30 @@ const AuthContext = createContext({
 });
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [role, setRole] = useState(null);
-  const [roles, setRoles] = useState({});
-  const [accountStatus, setAccountStatus] = useState("missing");
-  const [authorizationReady, setAuthorizationReady] = useState(false);
-  const [authorizationError, setAuthorizationError] = useState(null);
-  const [loading, setLoading] = useState(true);
+const [user, setUser] = useState(null);
+const [role, setRole] = useState(null);
+const [roles, setRoles] = useState({});
+const [accountStatus, setAccountStatus] = useState("missing");
+const [authorizationReady, setAuthorizationReady] = useState(false);
+const [authorizationError, setAuthorizationError] = useState(null);
+const [loading, setLoading] = useState(true);
+const [lessonPermissions, setLessonPermissions] = useState({});
+const [permissionsVersion, setPermissionsVersion] = useState(0);
+const permissionsListenerRef = useRef(null);
 
   useEffect(() => {
     let heartbeat = null;
     let authGeneration = 0;
+    let activePresenceUid = null;
     const unsubscribe = subscribeToAuth(async (u) => {
       const generation = ++authGeneration;
       if (heartbeat) {
         clearInterval(heartbeat);
         heartbeat = null;
+      }
+      if (activePresenceUid && activePresenceUid !== (u?.uid || null)) {
+        disconnectUserPresence(activePresenceUid).catch(() => {});
+        activePresenceUid = null;
       }
       setAuthorizationReady(false);
       setAuthorizationError(null);
@@ -61,15 +77,27 @@ export function AuthProvider({ children }) {
             setAccountStatus(effectiveAccountStatus);
             setRoles(effectiveRoles);
             setRole(effectiveRoles.platformAdmin ? "platformAdmin" : effectiveRoles.teacher ? "teacher" : effectiveRoles.student ? "student" : null);
+            setLessonPermissions(authorization.lessonPermissions || {});
+            // Centralized authorization subscription: listen to the current user's
+            // lessonPermissions leaf so revocation is reflected across tabs without
+            // separate per-page RTDB listeners.
+            const permissionsRef = ref(db, `authorization/users/${u.uid}/lessonPermissions`);
+            const unsubscribePermissions = onValue(permissionsRef, (snap) => {
+              if (generation !== authGeneration) return;
+              setLessonPermissions(snap.exists() ? snap.val() || {} : {});
+              setPermissionsVersion((v) => v + 1);
+            });
+            permissionsListenerRef.current = unsubscribePermissions;
             setAuthorizationReady(true);
 
             if (effectiveAccountStatus === "active") {
               await ensureUserProfile(u.uid, u.email);
               if (generation !== authGeneration) return;
-              setUserOnline(u.uid, u.email).catch(() => {});
+              activePresenceUid = u.uid;
+              setUserOnline(u.uid).catch(() => {});
               heartbeat = setInterval(() => {
                 if (generation !== authGeneration) return;
-                updateLastActive(u.uid, u.email).catch(() => {});
+                updateLastActive(u.uid).catch(() => {});
               }, 30_000);
             }
           } catch (err) {
@@ -87,6 +115,8 @@ export function AuthProvider({ children }) {
         setRole(null);
         setRoles({});
         setAccountStatus("missing");
+        setLessonPermissions({});
+        setPermissionsVersion(0);
         setAuthorizationReady(true);
       }
       if (generation === authGeneration) setLoading(false);
@@ -94,12 +124,41 @@ export function AuthProvider({ children }) {
 
     return () => {
       if (heartbeat) clearInterval(heartbeat);
+      if (activePresenceUid) disconnectUserPresence(activePresenceUid).catch(() => {});
+      if (permissionsListenerRef.current) {
+        permissionsListenerRef.current();
+        permissionsListenerRef.current = null;
+      }
       unsubscribe();
     };
-  }, []);
+    }, []);
+
+  const canAccessLesson = useCallback(
+    (levelId) =>
+      authorizeLessonAccess({
+        accountStatus,
+        roles,
+        permissions: lessonPermissions,
+        levelId
+      }),
+    [accountStatus, roles, lessonPermissions]
+  );
 
   return (
-    <AuthContext.Provider value={{ user, role, roles, accountStatus, authorizationReady, authorizationError, loading }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        role,
+        roles,
+        accountStatus,
+        authorizationReady,
+        authorizationError,
+        loading,
+        lessonPermissions,
+        permissionsVersion,
+        canAccessLesson
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

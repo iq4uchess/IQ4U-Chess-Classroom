@@ -15,7 +15,7 @@
 // All effect bodies, dep arrays and closure captures are relocated byte-for-byte. No runtime
 // behavior is changed.
 import { useEffect } from "react";
-import { ref, onValue, get } from "firebase/database";
+import { ref, onValue, get, runTransaction } from "firebase/database";
 import { db } from "../../services/firebase";
 import { DEFAULT_FEN } from "../../constants/playConstants.js";
 
@@ -28,7 +28,10 @@ export function usePlayRoomListeners(deps) {
     roomStatusRef,
     roomGameConfigRef,
     roomGameConfigLoadedRef,
+    isParticipantRef,
+    spectatingRef,
     promptedActionRef,
+    chessRef,
     gameEndedRef,
     clockServerOffsetRef,
     setRoomStatus,
@@ -57,6 +60,8 @@ export function usePlayRoomListeners(deps) {
     deriveMoveBetweenFens
   } = deps;
 
+  const isAttachedRoom = () => currentRoomRef.current === currentRoom;
+
   // Room listeners
   useEffect(() => {
     if (!currentRoom) return;
@@ -69,31 +74,64 @@ export function usePlayRoomListeners(deps) {
     const gameConfigR = ref(db, `rooms/${currentRoom}/gameConfig`);
     const partR = ref(db, `rooms/${currentRoom}/participants`);
     const reqR = ref(db, `rooms/${currentRoom}/requests`);
+    const resultR = ref(db, `rooms/${currentRoom}/result`);
     const metaR = ref(db, `rooms/${currentRoom}/meta`);
     const histR = ref(db, `rooms/${currentRoom}/history`);
       const clockResultR = ref(db, `rooms/${currentRoom}/clockResult`);
       const clockStateR = ref(db, `rooms/${currentRoom}/clockState`);
+    const requestExpiryTimers = new Map();
+    let authoritativeResult = null;
 
     const unsubBoard = onValue(boardR, (snap) => {
       if (!snap.exists()) return;
+      if (!isAttachedRoom()) return;
       const board = snap.val();
       applyRemoteBoardState(currentRoom, board);
     });
 
+    const unsubResult = onValue(resultR, (snap) => {
+      if (!isAttachedRoom()) return;
+      authoritativeResult = snap.exists() ? snap.val() || null : null;
+      setRoomRequests((current) => ({ ...(current || {}), gameResult: authoritativeResult }));
+    });
+
     const unsubStatus = onValue(statusR, (snap) => {
+      if (currentRoomRef.current !== currentRoom) return;
       const status = snap.exists() ? String(snap.val() || "active") : "active";
       roomStatusRef.current = status;
       setRoomStatus(status);
       updateGround();
       if (["rejected", "cancelled", "expired"].includes(status)) {
+        currentRoomRef.current = null;
+        roomStatusRef.current = "";
+        roomGameConfigRef.current = null;
+        roomGameConfigLoadedRef.current = false;
+        isParticipantRef.current = false;
+        spectatingRef.current = false;
         setCurrentRoom(null);
+        setRoomStatus("");
         setIsParticipant(false);
         setPaired(false);
         setSpectating(false);
+        setRoomParticipants([]);
+        setRoomRequests({});
+        setPendingActionPrompt(null);
+        setClockState(null);
+        setClockStartedByUid("");
+        setGameEnded(false);
+        gameEndedRef.current = false;
+        moveHistoryRef.current = [];
+        gameStartFenRef.current = DEFAULT_FEN;
+        chessRef.current?.reset();
+        setMoveHistory([]);
+        setNotation([]);
+        setSelectedMoveIndex(-1);
+        updateGround();
       }
     });
 
     const unsubGameConfig = onValue(gameConfigR, (snap) => {
+      if (!isAttachedRoom()) return;
       const config = snap.exists() ? snap.val() || null : null;
       roomGameConfigRef.current = config?.locked ? config : null;
       roomGameConfigLoadedRef.current = true;
@@ -101,6 +139,7 @@ export function usePlayRoomListeners(deps) {
     });
 
     const unsubParts = onValue(partR, (snap) => {
+      if (!isAttachedRoom()) return;
       if (!snap.exists()) {
         // Keep last-known participant state on transient empty snapshots.
         return;
@@ -114,6 +153,7 @@ export function usePlayRoomListeners(deps) {
     });
 
     const unsubReq = onValue(reqR, (snap) => {
+      if (!isAttachedRoom()) return;
       if (!snap.exists()) {
         setRoomRequests({});
         promptedActionRef.current = { undo: null, redo: null };
@@ -121,7 +161,30 @@ export function usePlayRoomListeners(deps) {
         return;
       }
       const reqs = snap.val();
-      setRoomRequests(reqs || {});
+      setRoomRequests({ ...(reqs || {}), gameResult: authoritativeResult });
+
+      for (const [type, timer] of requestExpiryTimers) {
+        if (!reqs?.[type] || String(reqs[type]?.ts || "") !== timer.ts) {
+          clearTimeout(timer.id);
+          requestExpiryTimers.delete(type);
+        }
+      }
+      for (const type of ["undo", "redo", "draw", "rematch"]) {
+        const request = reqs?.[type];
+        const timestamp = Number(request?.ts || 0);
+        if (!Number.isFinite(timestamp) || timestamp <= 0 || requestExpiryTimers.get(type)?.ts === String(request.ts)) continue;
+        const delay = Math.max(0, 60_000 - (Date.now() - timestamp));
+        const expectedTs = String(request.ts);
+        const id = setTimeout(() => {
+          runTransaction(ref(db, `rooms/${currentRoom}/requests/${type}`), (current) => {
+            if (!current || String(current.ts || "") !== expectedTs
+              || Date.now() - Number(current.ts || 0) < 60_000) return;
+            return null;
+          }, { applyLocally: false }).catch(() => {});
+          requestExpiryTimers.delete(type);
+        }, delay);
+        requestExpiryTimers.set(type, { id, ts: expectedTs });
+      }
 
       const maybePromptApproval = async (type) => {
         const req = reqs?.[type];
@@ -129,12 +192,14 @@ export function usePlayRoomListeners(deps) {
           promptedActionRef.current[type] = null;
           return;
         }
+        if (Date.now() - Number(req.ts || 0) >= 60_000) return;
         if (!user?.uid) return;
         if (req.by === user.uid) return;
         const approvals = req.approvals || {};
         if (approvals[user.uid]) return;
 
         const partsSnap = await get(partR);
+        if (!isAttachedRoom()) return;
         const parts = partsSnap.exists() ? Object.keys(partsSnap.val()) : [];
         if (!parts.includes(user.uid)) return;
 
@@ -153,9 +218,12 @@ export function usePlayRoomListeners(deps) {
       };
 
       const maybePerform = async (type) => {
+        if (!isAttachedRoom()) return;
         const req = reqs?.[type];
         if (!req) return;
+        if (Date.now() - Number(req.ts || 0) >= 60_000) return;
         const partsSnap = await get(partR);
+        if (!isAttachedRoom()) return;
         const parts = partsSnap.exists() ? Object.keys(partsSnap.val()) : [];
         const approvals = req.approvals || {};
         if (parts.length > 0 && Object.keys(approvals).length >= parts.length) {
@@ -171,6 +239,7 @@ export function usePlayRoomListeners(deps) {
     });
 
     const unsubMeta = onValue(metaR, (snap) => {
+      if (!isAttachedRoom()) return;
       if (!snap.exists()) return;
       const meta = snap.val();
       if (meta?.closedAt) {
@@ -187,6 +256,7 @@ export function usePlayRoomListeners(deps) {
     });
 
     const unsubHist = onValue(histR, (snap) => {
+      if (!isAttachedRoom()) return;
       // Empty snapshots can be transient while a room is initializing or reconnecting.
       // E04 clears the line on a real room switch, so preserve the last confirmed history here.
       if (!snap.exists()) return;
@@ -225,6 +295,7 @@ export function usePlayRoomListeners(deps) {
     });
 
       const unsubClockState = onValue(clockStateR, (snap) => {
+       if (!isAttachedRoom()) return;
        if (!snap.exists()) {
          setClockState(null);
          setClockStartedByUid("");
@@ -242,9 +313,12 @@ export function usePlayRoomListeners(deps) {
         if (typeof unsubGameConfig === "function") unsubGameConfig();
         if (typeof unsubParts === "function") unsubParts();
         if (typeof unsubReq === "function") unsubReq();
+        if (typeof unsubResult === "function") unsubResult();
         if (typeof unsubMeta === "function") unsubMeta();
         if (typeof unsubHist === "function") unsubHist();
          if (typeof unsubClockState === "function") unsubClockState();
+       for (const timer of requestExpiryTimers.values()) clearTimeout(timer.id);
+       requestExpiryTimers.clear();
        };
   }, [currentRoom, user?.uid, aiMode]);
 

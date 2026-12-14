@@ -3,28 +3,31 @@ import { useNavigate } from "react-router-dom";
 import { Chess } from "chess.js";
 import { Chessground } from "chessground";
 import { signInAnonymously } from "firebase/auth";
-import { get, onDisconnect, onValue, ref, remove, runTransaction, serverTimestamp, set, update } from "firebase/database";
+import { get, onDisconnect, onValue, ref, remove, runTransaction, serverTimestamp, set } from "firebase/database";
 import { useAuth } from "../auth/AuthProvider.jsx";
-import { auth, db, applyRoomMove, approveAction, clearRequest, normalizeFen, performUndo, rejectAction, requestAction } from "../services/firebase.js";
+import { auth, db, applyRoomMove, claimRoomDraw, approveAction, clearRequest, normalizeFen, performUndo, rejectAction, requestAction } from "../services/firebase.js";
 import { joinAdminMatchSeat } from "../services/adminMatchService.js";
 import { recordClockResult } from "../services/playClockService.js";
 import { getDests, deriveMoveBetweenFens } from "../utils/playChess.js";
 import { getPlayJoinParams } from "../utils/playUrl.js";
 import { DEFAULT_FEN } from "../constants/adminConstants.js";
 import { formatClock } from "../utils/playClock.js";
+import { shouldApplyAuthoritativeBoard } from "../utils/playOnlineBoardState.js";
+import { resolvePlayOnlineClock } from "../utils/playOnlineClock.js";
+import { finishPlayRoomAction } from "../services/authorizationClient.js";
 import { usePlayTraining } from "../hooks/play/usePlayTraining.js";
 import { acceptRoomVoiceCall, cleanupVoicePeer, endRoomVoiceCall, startRoomVoiceCall, toggleVoiceMic } from "../services/playVoiceService.js";
 import IdentityPill from "../components/play/IdentityPill.jsx";
-import TrainingPanel from "../components/play/TrainingPanel.jsx";
+import LazyTrainingPanel from "../components/play/LazyTrainingPanel.jsx";
 import TrainingScoreResult from "../components/shared/TrainingScoreResult.jsx";
+import GameResultOverlay from "../components/play/GameResultOverlay.jsx";
+import { usePlayTouchAnnotations } from "../hooks/play/usePlayTouchAnnotations.js";
 
 const CONNECTION_LABELS = {
   signingIn: "Signing in...", joining: "Joining match...", waiting: "Waiting for opponent",
   connected: "Connected", reconnecting: "Reconnecting...", error: "Connection failed"
 };
 const BUTTON_STYLE = { border: "1px solid #cbd5e1", borderRadius: 6, background: "white", padding: "7px 10px", cursor: "pointer" };
-const DEFAULT_CLOCK = { whiteMs: 300000, blackMs: 300000, status: "ready", activeColor: "white", clockMode: "minutes" };
-
 function requesterLabel(uid, participants, seats) {
   const participant = participants?.[uid];
   if (participant && participant !== true) return String(participant).split("@")[0];
@@ -36,6 +39,7 @@ export default function PlayOnline() {
   const navigate = useNavigate();
   const boardElementRef = useRef(null);
   const groundRef = useRef(null);
+  const drawingsRef = useRef([]);
   const chessRef = useRef(new Chess());
   const matchRef = useRef({ roomId: "", uid: "", seat: "", status: "pending", firebaseConnected: false });
   const joinedKeyRef = useRef("");
@@ -43,6 +47,9 @@ export default function PlayOnline() {
   const historyRef = useRef([]);
   const boardRevRef = useRef(-1);
   const authoritativeBoardRef = useRef({ fen: DEFAULT_FEN, rev: -1 });
+  const participantsRef = useRef({});
+  const seatsRef = useRef({});
+  const refreshBoardControlsRef = useRef(null);
   const dismissedNoticeRef = useRef(0);
   const clockFlagRef = useRef("");
   const movePendingRef = useRef(null);
@@ -75,6 +82,11 @@ export default function PlayOnline() {
   const [boardSize, setBoardSize] = useState(480);
   const [boardFen, setBoardFen] = useState(DEFAULT_FEN);
   const [clockState, setClockState] = useState(null);
+  const [clockLoaded, setClockLoaded] = useState(false);
+  const [roomGameConfig, setRoomGameConfig] = useState(null);
+  const [gameConfigLoaded, setGameConfigLoaded] = useState(false);
+  const [gameResult, setGameResult] = useState(null);
+  const [claimReason, setClaimReason] = useState(null);
   const [clockNow, setClockNow] = useState(Date.now());
   const [serverOffset, setServerOffset] = useState(0);
   const [moveHistory, setMoveHistory] = useState([]);
@@ -87,7 +99,10 @@ export default function PlayOnline() {
   const [voiceCallState, setVoiceCallState] = useState("idle");
   const [voiceMicEnabled, setVoiceMicEnabled] = useState(true);
   const [voiceError, setVoiceError] = useState("");
+  usePlayTouchAnnotations({ boardRef: boardElementRef, groundRef, drawingsRef, userUid: user?.uid });
 
+  participantsRef.current = participants;
+  seatsRef.current = seats;
   matchRef.current = { roomId, uid: user?.uid || "", seat, status: roomStatus, firebaseConnected };
   currentRoomRef.current = roomId;
   voiceSessionsRef.current = voiceSessions;
@@ -110,6 +125,7 @@ export default function PlayOnline() {
       drawable: { enabled: true, visible: showGuides, defaultSnapToValidMove: true }
     });
   }, [showGuides]);
+  refreshBoardControlsRef.current = refreshBoardControls;
 
   const training = usePlayTraining({
     user,
@@ -184,17 +200,23 @@ export default function PlayOnline() {
       movePendingRef.current = { roomId: match.roomId, uid: match.uid, from, to, baseFen: before, optimisticFen };
       setBoardFen(optimisticFen);
       refreshBoardControls();
-      const result = await applyRoomMove(match.roomId, { from, to, promotion }, match.uid, [], { awaitSideEffects: false });
+      const result = await applyRoomMove(match.roomId, { from, to, promotion }, match.uid, drawingsRef.current, { awaitSideEffects: false, expectedRevision: Math.max(0, boardRevRef.current) });
       if (result?.fen) {
-        const rev = Number(result.rev || 0);
-        authoritativeBoardRef.current = { fen: result.fen, rev };
-        boardRevRef.current = Math.max(boardRevRef.current, rev);
-        if (game.fen() !== result.fen) {
-          game.load(result.fen);
-          setBoardFen(result.fen);
-          groundRef.current?.set({ fen: result.fen, lastMove: result.lastMove || [from, to] });
-        } else {
-          groundRef.current?.set({ lastMove: result.lastMove || [from, to] });
+        const committedBoard = { fen: normalizeFen(result.fen), rev: Number(result.rev || 0) };
+        const latestRevision = Math.max(
+          Number.isFinite(Number(authoritativeBoardRef.current.rev)) ? Number(authoritativeBoardRef.current.rev) : -1,
+          Number.isFinite(Number(boardRevRef.current)) ? Number(boardRevRef.current) : -1,
+        );
+        boardRevRef.current = Math.max(boardRevRef.current, committedBoard.rev);
+        if (shouldApplyAuthoritativeBoard({ ...authoritativeBoardRef.current, rev: latestRevision }, committedBoard)) {
+          authoritativeBoardRef.current = committedBoard;
+          if (game.fen() !== committedBoard.fen) {
+            game.load(committedBoard.fen);
+            setBoardFen(committedBoard.fen);
+            groundRef.current?.set({ fen: committedBoard.fen, lastMove: result.lastMove || [from, to] });
+          } else {
+            groundRef.current?.set({ lastMove: result.lastMove || [from, to] });
+          }
         }
       }
       movePendingRef.current = null;
@@ -300,7 +322,7 @@ export default function PlayOnline() {
   useEffect(() => onValue(ref(db, ".info/connected"), (snap) => setFirebaseConnected(snap.val() === true)), []);
   useEffect(() => onValue(ref(db, ".info/serverTimeOffset"), (snap) => setServerOffset(Number(snap.val() || 0))), []);
   useEffect(() => {
-    const timer = setInterval(() => setClockNow(Date.now()), 100);
+    const timer = setInterval(() => setClockNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
@@ -320,6 +342,9 @@ export default function PlayOnline() {
 
   useEffect(() => {
     if (!roomId || !user?.uid) return undefined;
+    setClockLoaded(false);
+    setGameConfigLoaded(false);
+    setRoomGameConfig(null);
     boardRevRef.current = -1;
     authoritativeBoardRef.current = { fen: DEFAULT_FEN, rev: -1 };
     const unsubs = [];
@@ -330,6 +355,11 @@ export default function PlayOnline() {
         const fen = normalizeFen(board.fen || DEFAULT_FEN);
         const revision = Number(board.rev || 0);
         if (revision < boardRevRef.current) return;
+        const latestRevision = Math.max(
+          Number.isFinite(Number(authoritativeBoardRef.current.rev)) ? Number(authoritativeBoardRef.current.rev) : -1,
+          Number.isFinite(Number(boardRevRef.current)) ? Number(boardRevRef.current) : -1,
+        );
+        if (!shouldApplyAuthoritativeBoard({ ...authoritativeBoardRef.current, rev: latestRevision }, { fen, rev: revision })) return;
         authoritativeBoardRef.current = { fen, rev: revision };
         const pending = movePendingRef.current;
         if (pending?.roomId === roomId && pending.uid === user.uid) {
@@ -340,7 +370,7 @@ export default function PlayOnline() {
           if (fen === pending.optimisticFen && board.lastActionBy === user.uid && Array.isArray(board.lastMove) && board.lastMove[0] === pending.from && board.lastMove[1] === pending.to) {
             boardRevRef.current = Math.max(boardRevRef.current, revision);
             movePendingRef.current = null;
-            refreshBoardControls();
+            refreshBoardControlsRef.current?.();
             return;
           }
         }
@@ -349,29 +379,44 @@ export default function PlayOnline() {
         chessRef.current.load(fen);
         setBoardFen(fen);
         groundRef.current?.set({ fen, turnColor: chessRef.current.turn() === "b" ? "black" : "white", lastMove: Array.isArray(board.lastMove) ? board.lastMove : [] });
+        if (Array.isArray(board.drawings)) {
+          groundRef.current?.set({ drawable: { shapes: board.drawings } });
+          drawingsRef.current = board.drawings;
+        }
         const activePending = movePendingRef.current;
         if (activePending && activePending.roomId === roomId && activePending.uid === user.uid && board.lastActionBy === user.uid && Array.isArray(board.lastMove) && board.lastMove[0] === activePending.from && board.lastMove[1] === activePending.to) {
           movePendingRef.current = null;
         }
-        refreshBoardControls();
+        refreshBoardControlsRef.current?.();
       } catch (boardError) { setError(boardError?.message || "Could not load the shared board position."); }
     }));
     unsubs.push(onValue(ref(db, `rooms/${roomId}/status`), (snapshot) => {
       const status = snapshot.exists() ? String(snapshot.val() || "pending") : "pending";
       setRoomStatus(status); matchRef.current.status = status;
-      refreshBoardControls();
+      refreshBoardControlsRef.current?.();
     }));
     unsubs.push(onValue(ref(db, `rooms/${roomId}/participants`), (snapshot) => {
       const next = snapshot.exists() ? snapshot.val() || {} : {};
+      participantsRef.current = next;
       setParticipants(next);
     }));
     unsubs.push(onValue(ref(db, `rooms/${roomId}/meta`), (snapshot) => {
       const meta = snapshot.val() || {};
-      setSeats(meta.matchSeats || {});
+      const nextSeats = meta.matchSeats || {};
+      seatsRef.current = nextSeats;
+      setSeats(nextSeats);
       const ownSeat = Object.entries(meta.matchSeats || {}).find(([, value]) => value?.uid === user.uid)?.[0];
       if (ownSeat === "white" || ownSeat === "black") setSeat(ownSeat);
     }));
-    unsubs.push(onValue(ref(db, `rooms/${roomId}/clockState`), (snapshot) => setClockState(snapshot.exists() ? snapshot.val() || null : null)));
+    unsubs.push(onValue(ref(db, `rooms/${roomId}/gameConfig`), (snapshot) => {
+      const config = snapshot.exists() ? snapshot.val() || {} : null;
+      setRoomGameConfig(config);
+      setGameConfigLoaded(true);
+    }));
+    unsubs.push(onValue(ref(db, `rooms/${roomId}/clockState`), (snapshot) => {
+      setClockState(snapshot.exists() ? snapshot.val() || null : null);
+      setClockLoaded(true);
+    }));
     unsubs.push(onValue(ref(db, `rooms/${roomId}/history`), (snapshot) => {
       const entries = Object.entries(snapshot.val() || {}).map(([key, value]) => ({ key, ...(value || {}) }))
         .sort((a, b) => (Number(a.ts || 0) - Number(b.ts || 0)) || String(a.key).localeCompare(String(b.key)));
@@ -383,15 +428,28 @@ export default function PlayOnline() {
       }
       historyRef.current = rebuilt;
       setMoveHistory(rebuilt);
+      try {
+        const replay = new Chess(fens[0] || DEFAULT_FEN);
+        for (const move of rebuilt) replay.move({ from: move.from, to: move.to, ...(move.promotion ? { promotion: move.promotion } : {}) });
+        setClaimReason(replay.isThreefoldRepetition() ? "threefold-repetition" : replay.isDrawByFiftyMoves() ? "fifty-move" : null);
+      } catch { setClaimReason(null); }
     }));
+    unsubs.push(onValue(ref(db, `rooms/${roomId}/result`), (snapshot) => setGameResult(snapshot.exists() ? snapshot.val() || null : null)));
     unsubs.push(onValue(ref(db, `rooms/${roomId}/requests`), (snapshot) => {
       const reqs = snapshot.val() || {};
+      const nextRoomId = reqs.lastNotice?.type === "rematch" && reqs.lastNotice.status === "accepted"
+        ? String(reqs.lastNotice.rematchRoomId || "") : "";
+      if (nextRoomId && nextRoomId !== roomId) {
+        const nextSeat = seat === "white" ? "black" : "white";
+        navigate(`/play-online?room=${encodeURIComponent(nextRoomId)}&join=1&seat=${nextSeat}`);
+        return;
+      }
       ["undo", "draw", "rematch"].forEach((type) => {
         const req = reqs[type];
         if (!req || req.by === user.uid || req.approvals?.[user.uid] || !req.by) return;
         if (processingRef.current[type] === String(req.ts || req.by)) return;
         processingRef.current[type] = String(req.ts || req.by);
-        setActionModal({ type, uid: req.by, requesterName: requesterLabel(req.by, participants, seats) });
+        setActionModal({ type, uid: req.by, requesterName: requesterLabel(req.by, participantsRef.current, seatsRef.current) });
       });
       if (reqs.lastNotice?.to === user.uid && Number(reqs.lastNotice.ts || 0) > dismissedNoticeRef.current) {
         dismissedNoticeRef.current = Number(reqs.lastNotice.ts || 0);
@@ -402,7 +460,7 @@ export default function PlayOnline() {
           setNotice("Opponent resigned.");
           chessRef.current = new Chess();
           groundRef.current?.set({ fen: DEFAULT_FEN, lastMove: [] });
-          refreshBoardControls();
+          refreshBoardControlsRef.current?.();
         }
       }
       if (reqs.undo?.approvals && Object.keys(reqs.undo.approvals).length >= 2 && !reqs.undo.processing) {
@@ -416,7 +474,7 @@ export default function PlayOnline() {
       });
     }));
     return () => unsubs.forEach((unsubscribe) => unsubscribe?.());
-  }, [roomId, user?.uid, refreshBoardControls, participants, seats]);
+  }, [roomId, user?.uid]);
 
   useEffect(() => {
     const ground = Chessground(boardElementRef.current, {
@@ -470,7 +528,7 @@ export default function PlayOnline() {
             try {
               for (let attempt = 0; attempt <= maxTurnRetries; attempt += 1) {
                 try {
-                  moveResult = await applyRoomMove(match.roomId, { from, to, promotion: "q" }, match.uid, [], { awaitSideEffects: false });
+                  moveResult = await applyRoomMove(match.roomId, { from, to, promotion: "q" }, match.uid, drawingsRef.current, { awaitSideEffects: false, expectedRevision: Math.max(0, boardRevRef.current) });
                   if (!moveResult?.fen) throw new Error("Firebase did not return the committed board position.");
                   break;
                 } catch (moveError) {
@@ -518,14 +576,21 @@ export default function PlayOnline() {
 
               if (moveResult?.fen) {
                 const resultRevision = Number(moveResult.rev || 0);
-                authoritativeBoardRef.current = { fen: moveResult.fen, rev: resultRevision };
+                const committedBoard = { fen: normalizeFen(moveResult.fen), rev: resultRevision };
+                const latestRevision = Math.max(
+                  Number.isFinite(Number(authoritativeBoardRef.current.rev)) ? Number(authoritativeBoardRef.current.rev) : -1,
+                  Number.isFinite(Number(boardRevRef.current)) ? Number(boardRevRef.current) : -1,
+                );
                 boardRevRef.current = Math.max(boardRevRef.current, resultRevision);
-                if (game.fen() !== moveResult.fen) {
-                  game.load(moveResult.fen);
-                  setBoardFen(moveResult.fen);
-                  groundRef.current?.set({ fen: moveResult.fen, turnColor: game.turn() === "b" ? "black" : "white", lastMove: moveResult.lastMove || [from, to] });
-                } else {
-                  groundRef.current?.set({ lastMove: moveResult.lastMove || [from, to] });
+                if (shouldApplyAuthoritativeBoard({ ...authoritativeBoardRef.current, rev: latestRevision }, committedBoard)) {
+                  authoritativeBoardRef.current = committedBoard;
+                  if (game.fen() !== committedBoard.fen) {
+                    game.load(committedBoard.fen);
+                    setBoardFen(committedBoard.fen);
+                    groundRef.current?.set({ fen: committedBoard.fen, turnColor: game.turn() === "b" ? "black" : "white", lastMove: moveResult.lastMove || [from, to] });
+                  } else {
+                    groundRef.current?.set({ lastMove: moveResult.lastMove || [from, to] });
+                  }
                 }
                 setNotice("");
                 setError("");
@@ -632,15 +697,22 @@ export default function PlayOnline() {
   async function resign() {
     if (!roomId || !user?.uid || !window.confirm("Resign this match?")) return;
     try {
-      const match = matchRef.current;
-      await set(ref(db, `rooms/${roomId}/status`), "ended");
-      await set(ref(db, `rooms/${roomId}/requests/gameResult`), { type: "resign", by: user.uid, resignedColor: match.seat, winnerColor: match.seat === "white" ? "black" : "white", ts: Date.now() });
-      await set(ref(db, `rooms/${roomId}/requests/lastNotice`), { type: "resign", status: "resigned", by: user.uid, to: Object.keys(participants).find((uid) => uid !== user.uid) || "", ts: Date.now() });
+      await finishPlayRoomAction({ roomId, action: "resign" });
       setNotice("You resigned. The board has been reset for you.");
       chessRef.current = new Chess();
       groundRef.current?.set({ fen: DEFAULT_FEN, lastMove: [] });
       refreshBoardControls();
     } catch (actionError) { setError(actionError?.message || "Could not resign from this match."); }
+  }
+
+  async function claimDraw() {
+    if (!claimReason || !roomId) return;
+    try {
+      await claimRoomDraw({ roomId, reason: claimReason, expectedRevision: Math.max(0, boardRevRef.current) });
+      setError("");
+    } catch (claimError) {
+      setError(claimError?.message || "That draw claim is no longer available.");
+    }
   }
 
   const isConnected = firebaseConnected && roomStatus === "active" && Object.keys(participants).length >= 2;
@@ -655,7 +727,8 @@ export default function PlayOnline() {
       : voiceCallState === "calling" ? "Starting voice..."
         : voiceCallState === "error" ? "Voice unavailable"
           : isConnected ? "Waiting for voice connection" : "Waiting for both players";
-  const baseClock = clockState || DEFAULT_CLOCK;
+  const baseClock = resolvePlayOnlineClock(clockState, roomGameConfig);
+  const clockReady = clockLoaded && gameConfigLoaded;
   const activeClockKey = baseClock.activeColor === "black" ? "blackMs" : "whiteMs";
   const opponentClock = baseClock.status === "running" && baseClock.clockMode !== "unlimited" && baseClock.startedAt
     ? { ...baseClock, [activeClockKey]: Math.max(0, Number(baseClock[activeClockKey] || 0) - Math.max(0, clockNow + serverOffset - Number(baseClock.startedAt))) }
@@ -753,6 +826,7 @@ export default function PlayOnline() {
           {!isConnected && <span style={{ color: "#64748b", fontSize: 12 }}>Voice starts automatically when both players join.</span>}
         </section>
         <nav aria-label="Match actions" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
+          {claimReason && roomStatus === "active" && <button style={BUTTON_STYLE} onClick={claimDraw}>Claim {claimReason === "fifty-move" ? "50-move" : "threefold repetition"} draw</button>}
           <button style={BUTTON_STYLE} disabled={!isConnected || moveHistory.length < 1} onClick={() => sendAction("undo")}>Undo</button>
           <button style={BUTTON_STYLE} disabled={!isConnected} onClick={() => sendAction("draw")}>Offer draw</button>
           <button style={BUTTON_STYLE} disabled={!isConnected} onClick={resign}>Resign</button>
@@ -770,14 +844,16 @@ export default function PlayOnline() {
           <label>Level <input type="number" min="1" max="20" value={training.trainingLevel} onChange={(event) => training.setTrainingLevel(Math.max(1, Math.min(20, Number(event.target.value) || 1)))} style={{ width: 58 }} /></label>
           {training.trainingEnabled && <span aria-live="polite" style={{ fontSize: 12, color: "#526174" }}>Phase: {training.phase} · Score updates with training validation</span>}
         </section>}
-        {showClock && <section aria-label="Chess clock" style={{ display: "flex", justifyContent: "center", gap: 24, margin: "14px 0", padding: 12, borderRadius: 8, background: "#102540", color: "white" }}>
-          <span>Black <strong>{opponentClock.clockMode === "unlimited" ? "Unlimited" : formatClock(opponentClock.blackMs)}</strong></span>
-          <span>White <strong>{opponentClock.clockMode === "unlimited" ? "Unlimited" : formatClock(opponentClock.whiteMs)}</strong></span>
-          <span>{opponentClock.status === "running" ? `${opponentClock.activeColor} to move clock` : opponentClock.status || "ready"}</span>
+        {showClock && <section aria-label="Chess clock" style={{ display: "flex", justifyContent: "center", gap: 24, margin: "14px 0", padding: 12, borderRadius: 8, background: "#102540", color: "white", fontVariantNumeric: "tabular-nums" }}>
+          {clockReady ? <>
+            <span style={{ textAlign: "center", whiteSpace: "nowrap" }}>Black <strong>{opponentClock.clockMode === "unlimited" ? "Unlimited" : formatClock(opponentClock.blackMs)}</strong></span>
+            <span style={{ textAlign: "center", whiteSpace: "nowrap" }}>White <strong>{opponentClock.clockMode === "unlimited" ? "Unlimited" : formatClock(opponentClock.whiteMs)}</strong></span>
+            <span style={{ textAlign: "center", whiteSpace: "nowrap" }}>{opponentClock.status === "running" ? `${opponentClock.activeColor} to move clock` : opponentClock.status || "ready"}</span>
+          </> : <span>Loading clock…</span>}
         </section>}
         <div style={{ display: "grid", gridTemplateColumns: hasTrainingScore ? "minmax(0, 1fr) minmax(240px, 300px)" : "minmax(0, 1fr)", gap: 16, alignItems: "start", marginTop: 18 }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ display: "flex", justifyContent: "center" }}><div ref={boardElementRef} className={`chessboard-container${showGuides ? "" : " no-guides"}`} style={{ width: boardSize, height: boardSize, maxWidth: "calc(100vw - 48px)", maxHeight: "calc(100vw - 48px)", touchAction: "none", userSelect: "none" }} /></div>
+            <div style={{ display: "flex", justifyContent: "center" }}><div style={{ position: "relative", width: boardSize, height: boardSize, maxWidth: "calc(100vw - 48px)", maxHeight: "calc(100vw - 48px)" }}><div ref={boardElementRef} className={`chessboard-container${showGuides ? "" : " no-guides"}`} style={{ width: "100%", height: "100%", touchAction: "none", userSelect: "none" }} /><GameResultOverlay result={gameResult} playerColor={seat} /></div></div>
             <section aria-label="Move notation" style={{ margin: "14px auto 0", width: "min(100%, 640px)", minHeight: 48, maxHeight: 150, overflowY: "auto", padding: 10, border: "1px solid #d7deea", borderRadius: 8, background: "white", boxSizing: "border-box" }}>
               <strong style={{ display: "block", marginBottom: 7, fontSize: 13 }}>Moves</strong>
               {moveHistory.length ? <div style={{ display: "flex", flexWrap: "wrap", gap: "5px 9px", fontSize: 13 }}>{moveHistory.map((move, index) => <span key={`${index}-${move.san}`} style={{ display: "inline-flex", gap: 4 }}><span style={{ color: "#64748b" }}>{index % 2 === 0 ? `${Math.floor(index / 2) + 1}.` : ""}</span><span>{move.san}</span></span>)}</div> : <span style={{ color: "#64748b", fontSize: 13 }}>No moves yet</span>}
@@ -790,7 +866,7 @@ export default function PlayOnline() {
         </div>
         <div style={{ margin: "18px auto 0", width: "min(480px, 96vw)" }}><label htmlFor="playonline-board-size" style={{ display: "block", textAlign: "center", fontSize: 13, color: "#536174", marginBottom: 5 }}>Board size</label><input id="playonline-board-size" type="range" min="280" max="640" value={boardSize} onChange={(event) => setBoardSize(Number(event.target.value))} style={{ width: "100%" }} /></div>
       </div>
-      <TrainingPanel playTraining={training} open={trainingPanelOpen} onClose={() => setTrainingPanelOpen(false)} />
+      <LazyTrainingPanel playTraining={training} open={trainingPanelOpen} onClose={() => setTrainingPanelOpen(false)} />
       {actionModal && <div role="dialog" aria-modal="true" aria-label="Action approval" style={{ position: "fixed", inset: 0, zIndex: 9998, background: "#0008", display: "grid", placeItems: "center" }}><div style={{ padding: 22, borderRadius: 12, background: "white", minWidth: 300 }}><h2 style={{ marginTop: 0 }}>{actionModal.requesterName} requested {actionModal.type.toUpperCase()}</h2><p>Approve to apply this action for both players.</p><div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><button style={BUTTON_STYLE} onClick={() => answerAction(true)}>Approve</button><button style={BUTTON_STYLE} onClick={() => answerAction(false)}>Reject</button></div></div></div>}
     </main>
   );
@@ -803,37 +879,5 @@ function encodeFenKey(fen) {
 }
 
 async function finishApprovedRequest(roomId, type) {
-  const requestRef = ref(db, `rooms/${roomId}/requests/${type}`);
-  const roomRef = ref(db, `rooms/${roomId}`);
-  const roomSnap = await get(roomRef);
-  if (!roomSnap.exists()) return;
-  const room = roomSnap.val() || {};
-  const participants = Object.keys(room.participants || {});
-  if (participants.length < 2) return;
-  const claim = await runTransaction(requestRef, (request) => {
-    if (!request || request.processing || Object.keys(request.approvals || {}).length < participants.length) return;
-    return { ...request, processing: true };
-  }, { applyLocally: false });
-  if (!claim.committed) return;
-  if (type === "draw") {
-    await set(ref(db, `rooms/${roomId}/status`), "ended");
-    await set(ref(db, `rooms/${roomId}/requests/gameResult`), { type: "draw", by: claim.snapshot.val()?.by || null, ts: Date.now() });
-      await set(ref(db, `rooms/${roomId}/requests/lastNotice`), { type, status: "accepted", by: claim.snapshot.val()?.by || null, to: claim.snapshot.val()?.by || null, ts: Date.now() });
-    await remove(requestRef);
-    return;
-  }
-  const oldSeats = room.meta?.matchSeats || {};
-  const swapped = { white: oldSeats.black || {}, black: oldSeats.white || {} };
-  await Promise.all([
-    set(ref(db, `rooms/${roomId}/board`), { fen: DEFAULT_FEN, lastMove: null, lastSan: null, lastUci: null, drawings: null, rev: Number(room.board?.rev || 0) + 1, updatedAt: serverTimestamp() }),
-    remove(ref(db, `rooms/${roomId}/history`)),
-    remove(ref(db, `rooms/${roomId}/redoStack`)),
-    remove(ref(db, `rooms/${roomId}/requests/gameResult`)),
-    update(ref(db, `rooms/${roomId}/meta/matchSeats`), { white: { ...swapped.white, claimedAt: Date.now() }, black: { ...swapped.black, claimedAt: Date.now() } }),
-    set(ref(db, `rooms/${roomId}/clockState`), { ...(room.clockState || DEFAULT_CLOCK), status: "ready", activeColor: "white", startedAt: null, revision: Number(room.clockState?.revision || 0) + 1 }),
-    set(ref(db, `rooms/${roomId}/status`), "active"),
-    set(ref(db, `rooms/${roomId}/requests/lastNotice`), { type, status: "accepted", by: claim.snapshot.val()?.by || null, to: claim.snapshot.val()?.by || null, ts: Date.now() })
-  ]);
-  await set(ref(db, `rooms/${roomId}/history`), { initial: { fen: DEFAULT_FEN, by: null, ts: Date.now() } });
-  await remove(requestRef);
+  await finishPlayRoomAction({ roomId, action: type });
 }

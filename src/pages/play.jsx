@@ -85,6 +85,10 @@ import { usePlayVoiceListener } from "../hooks/play/usePlayVoiceListener.js";
 import { usePlayUndoLock } from "../hooks/play/usePlayUndoLock.js";
 import { usePlayBoardControlsLock } from "../hooks/play/usePlayBoardControlsLock.js";
 import { usePlayTraining } from "../hooks/play/usePlayTraining.js";
+import { usePlayTouchAnnotations } from "../hooks/play/usePlayTouchAnnotations.js";
+import { getGameOutcome, getDrawReasonLabel } from "../utils/gameOutcome.js";
+import GameResultOverlay from "../components/play/GameResultOverlay.jsx";
+import { claimRoomDraw } from "../services/firebase.js";
 
 export default function Play() {
   const { user, navigate } = usePlayIdentity();
@@ -96,7 +100,7 @@ export default function Play() {
     moveHistoryRef, gameStartFenRef, liveSyncRevisionRef, undoLockedRef, boardControlsLockedRef, editorDragPieceRef,
     currentRoomRef, roomGameConfigRef, roomGameConfigLoadedRef, roomStatusRef,
     userUidRef, editorModeRef, inviteJoinDoneRef, sessionRestoredRef, restoredSessionKeyRef,
-    trainingGateRef, trainingExecuteMoveRef
+    trainingGateRef, trainingExecuteMoveRef, trainingMoveCommittedRef
   } = usePlayBoardRefs();
 
   const [boardSize, setBoardSize] = useState(420);
@@ -110,6 +114,7 @@ export default function Play() {
   const [promotionRequest, setPromotionRequest] = useState(null);
   const [orientation, setOrientation] = useState("white");
   const [showSettings, setShowSettings] = useState(false);
+  const [claimedDraw, setClaimedDraw] = useState(null);
   const [showGuides, setShowGuides] = useState(false);
   const {
     clockState,
@@ -132,7 +137,6 @@ export default function Play() {
   // Play online
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [profilesMap, setProfilesMap] = useState({});
-  const [selectedPlayers, setSelectedPlayers] = useState(new Set());
   const [liveGames, setLiveGames] = useState([]);
   const [playOnlineMode, setPlayOnlineMode] = useState("");
   const [currentRoom, setCurrentRoom] = useState(null);
@@ -145,6 +149,7 @@ export default function Play() {
   const [pendingActionPrompt, setPendingActionPrompt] = useState(null);
   const [pendingChallengePrompt, setPendingChallengePrompt] = useState(null);
   const [incomingChallenges, setIncomingChallenges] = useState([]);
+  const [outgoingInvite, setOutgoingInvite] = useState(null);
   const [showInviteSetup, setShowInviteSetup] = useState(false);
   const [inviteSetupTargetUid, setInviteSetupTargetUid] = useState("");
   const [inviteSetupColor, setInviteSetupColor] = useState("white");
@@ -170,6 +175,7 @@ export default function Play() {
     aiModeRef,
     levelOptions,
     maiaPreloadState,
+    stockfishStatus,
     retryMaiaPreload,
     preloadMaiaModel,
     requestBestMove,
@@ -180,6 +186,27 @@ export default function Play() {
     setAiDeps
   } = usePlayAiEngine();
   const PLAY_SESSION_KEY = `iq4u_play_session_${user?.uid || "anon"}`;
+  const readOpportunityDetectionPreference = (storageKey) => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+      return typeof saved?.opportunityDetectionEnabled === "boolean" ? saved.opportunityDetectionEnabled : true;
+    } catch { return true; }
+  };
+  const [opportunityDetectionPreference, setOpportunityDetectionPreference] = useState(() => ({
+    key: PLAY_SESSION_KEY,
+    value: readOpportunityDetectionPreference(PLAY_SESSION_KEY),
+  }));
+  const opportunityDetectionEnabled = opportunityDetectionPreference.key === PLAY_SESSION_KEY
+    ? opportunityDetectionPreference.value
+    : readOpportunityDetectionPreference(PLAY_SESSION_KEY);
+  const persistOpportunityDetectionPreference = (enabled) => {
+    const next = !!enabled;
+    setOpportunityDetectionPreference({ key: PLAY_SESSION_KEY, value: next });
+    try {
+      const saved = JSON.parse(localStorage.getItem(PLAY_SESSION_KEY) || "null");
+      localStorage.setItem(PLAY_SESSION_KEY, JSON.stringify({ ...(saved && typeof saved === "object" ? saved : {}), opportunityDetectionEnabled: next }));
+    } catch {}
+  };
   const {
     voiceCallState,
     setVoiceCallState,
@@ -229,6 +256,7 @@ export default function Play() {
     editorModeRef,
     aiModeRef,
     trainingGateRef,
+    trainingMoveCommittedRef,
     setNotation,
     setMoveHistory,
     setSelectedMoveIndex,
@@ -303,6 +331,7 @@ export default function Play() {
     aiLevel,
     orientation,
     showGuides,
+    opportunityDetectionEnabled,
     redoRef,
     drawingsRef,
     clockState,
@@ -412,6 +441,7 @@ export default function Play() {
     aiMode,
     orientation,
     showGuides,
+    opportunityDetectionEnabled,
     redoRef,
     drawingsRef,
     clockState,
@@ -430,6 +460,7 @@ export default function Play() {
     triggerAiMoveSoon,
     setOrientation,
     setShowGuides,
+    setOpportunityDetectionEnabled: persistOpportunityDetectionPreference,
     setClockMinutesInput,
     setClockState,
     groundRef,
@@ -477,7 +508,7 @@ export default function Play() {
   usePlayChallenges({
     user,
     setIncomingChallenges,
-    transitionRoomStatus
+    setOutgoingInvite
   });
 
   // E28 — live games list loader. Slot of usePlayLiveGames.
@@ -492,6 +523,7 @@ export default function Play() {
     currentRoom,
     userRoomId,
     setCurrentRoom,
+    setAiMode,
     setIsParticipant,
     setSpectating,
     setPaired,
@@ -508,6 +540,9 @@ export default function Play() {
     roomStatusRef,
     roomGameConfigRef,
     roomGameConfigLoadedRef,
+    isParticipantRef,
+    spectatingRef,
+    chessRef,
     promptedActionRef,
     gameEndedRef,
     clockServerOffsetRef,
@@ -600,6 +635,9 @@ export default function Play() {
   // to preserve existing Play hook/effect ordering and keep clock tick behavior unchanged.
   const playTraining = usePlayTraining({
     winningAccuracyMode: 'cpl',
+    opportunityDetectionEnabled,
+    persistOpportunityDetectionPreference,
+    PLAY_SESSION_KEY,
     user,
     currentRoom,
     aiMode,
@@ -610,9 +648,11 @@ export default function Play() {
     notation,
     roomGameConfig: roomGameConfigRef.current,
     trainingGateRef,
+    updateGround,
     executeLocalMove: (orig, dest, promotion = 'q') => applyMove(orig, dest, promotion),
     executeRoomMove: ({ orig, dest, promotion = 'q', trainingConfirmed = false }) => syncRoomMove(orig, dest, promotion, { trainingConfirmed })
   });
+  trainingMoveCommittedRef.current = playTraining.scoreCommittedMove;
   try { window.__playTrainingDiscardIncompleteDraft = playTraining.discardIncompleteDraft; } catch {}
   try { window.__playTrainingOnFenLoaded = playTraining.markFenLoadedStart; } catch {}
   try { window.__playTrainingResetForNewGame = playTraining.resetTrainingForNewGame; } catch {}
@@ -673,6 +713,7 @@ export default function Play() {
     roomStatusRef,
     roomGameConfigRef,
     roomGameConfigLoadedRef,
+    gameEndedRef,
     groundRef,
     isParticipantRef,
     spectatingRef,
@@ -683,6 +724,9 @@ export default function Play() {
     drawingsRef,
     setEditorMode,
     setRoomStatus,
+    setClockState,
+    setClockStartedByUid,
+    setGameEnded,
     setCurrentRoom,
     setIsParticipant,
     setSpectating,
@@ -694,7 +738,7 @@ export default function Play() {
     setFenInput,
     setVoiceIncomingCaller,
     setVoiceCallState,
-    setSelectedPlayers,
+    setOutgoingInvite,
     setInviteSetupTargetUid,
     setInviteSetupColor,
     setInviteSetupClockMode,
@@ -704,7 +748,9 @@ export default function Play() {
     setInviteSetupSubmitting,
     setAiMode,
     currentRoom,
-    selectedPlayers,
+    roomStatus,
+    outgoingInvite,
+    onlineUsers,
     inviteSetupSubmitting,
     inviteSetupTargetUid,
     inviteSetupClockMode,
@@ -721,9 +767,9 @@ export default function Play() {
   const {
     acceptChallenge,
     declineChallenge,
+    cancelOutgoingInvite,
     spectateGame,
     handleReset,
-    togglePlayerSelect,
     openInviteSetup,
     closeInviteSetup,
     confirmInviteSetup
@@ -818,6 +864,26 @@ export default function Play() {
     user
   });
 
+  usePlayTouchAnnotations({
+    boardRef,
+    groundRef,
+    drawingsRef,
+    userUid: user?.uid,
+  });
+
+  const roomResult = roomRequests?.gameResult;
+  const gameOutcome = roomResult
+    ? { kind: roomResult.winnerColor ? "win" : "draw", reason: roomResult.type, winnerColor: roomResult.winnerColor, ts: roomResult.ts }
+    : claimedDraw || getGameOutcome(chessRef.current);
+  const claimCurrentDraw = async () => {
+    if (gameOutcome?.kind !== "claimable") return;
+    if (currentRoom) {
+      try { await claimRoomDraw({ roomId: currentRoom, reason: gameOutcome.reason, expectedRevision: Math.max(0, boardRevRef.current) }); }
+      catch { return; }
+    }
+    setClaimedDraw({ type: gameOutcome.reason, winnerColor: null, ts: Date.now() });
+  };
+
   const handleClockStartPause = async () => {
     await handleClockStartPauseSvc({
       clockState,
@@ -851,16 +917,52 @@ export default function Play() {
 
   const handleApproveChallengePrompt = async () => {
     if (!pendingChallengePrompt) return;
-    const challengeId = pendingChallengePrompt.id;
-    setPendingChallengePrompt(null);
-    await acceptChallenge(challengeId);
+    const inviteId = pendingChallengePrompt.id;
+    const accepted = await acceptChallenge(inviteId);
+    if (accepted) setPendingChallengePrompt(null);
   };
 
   const handleRejectChallengePrompt = async () => {
     if (!pendingChallengePrompt) return;
-    const challengeId = pendingChallengePrompt.id;
-    setPendingChallengePrompt(null);
-    await declineChallenge(challengeId);
+    const inviteId = pendingChallengePrompt.id;
+    const declined = await declineChallenge(inviteId);
+    if (declined) setPendingChallengePrompt(null);
+  };
+
+  const handlePromotionSelect = (request, promotion) => {
+    if (!request) return;
+    if (request.room) {
+      syncRoomMove(request.orig, request.dest, promotion);
+    } else {
+      const originalFen = request.originalFen || chessRef.current?.fen?.();
+      let move = null;
+      try {
+        if (originalFen) move = new Chess(originalFen).move({ from: request.orig, to: request.dest, promotion });
+      } catch {}
+      const applied = applyMove(request.orig, request.dest, promotion);
+      if (applied && move) {
+        try {
+          playTraining.scoreCommittedMove({
+            originalFen: move.before || originalFen,
+            ply: request.ply ?? moveHistory.length,
+            move,
+          });
+        } catch {}
+      }
+    }
+    setPromotionRequest(null);
+  };
+
+  const handleGuidesChange = (event) => {
+    const enabled = !!event?.target?.checked;
+    showGuidesRef.current = enabled;
+    setShowGuides(enabled);
+    try {
+      const ground = groundRef.current;
+      ground?.state?.dom?.bounds?.clear?.();
+      ground?.set?.({ movable: { showDests: enabled } });
+      ground?.redrawAll?.();
+    } catch {}
   };
 
   const voiceStatusText = voiceCallState === "connected"
@@ -903,8 +1005,13 @@ export default function Play() {
       showSettings={showSettings}
       showGuides={showGuides}
       setClockEnabled={setClockEnabled}
+      opportunityDetectionEnabled={playTraining?.opportunityDetectionEnabled ?? opportunityDetectionEnabled}
+      setOpportunityDetectionEnabled={playTraining?.setOpportunityDetectionEnabled}
       opportunityValidationEnabled={playTraining?.opportunityValidationEnabled ?? false}
       setOpportunityValidationEnabled={playTraining?.setOpportunityValidationEnabled}
+      gameOutcome={gameOutcome}
+      onClaimDraw={claimCurrentDraw}
+      playerColor={orientation}
       editorMode={editorMode}
       undoLocked={undoLocked}
       boardControlsLocked={boardControlsLocked}
@@ -914,7 +1021,7 @@ export default function Play() {
       handleReset={handleReset}
       handleClear={handleClear}
       setShowSettings={setShowSettings}
-      setShowGuides={setShowGuides}
+      handleGuidesChange={handleGuidesChange}
       setEditorMode={setEditorMode}
       editorPiece={editorPiece}
       setEditorPiece={setEditorPiece}
@@ -933,14 +1040,15 @@ export default function Play() {
       setSelectedPositionIndex={setSelectedPositionIndex}
       loadPosition={loadPosition}
       onlineUsers={onlineUsers}
-      selectedPlayers={selectedPlayers}
+      userUid={user?.uid}
+      outgoingInvite={outgoingInvite}
+      inviteDisabled={!!currentRoom && roomStatus === "active"}
       playOnlineMode={playOnlineMode}
       liveGames={liveGames}
       incomingChallenges={incomingChallenges}
       emailToName={emailToName}
-      togglePlayerSelect={togglePlayerSelect}
       openInviteSetup={openInviteSetup}
-      setSelectedPlayers={setSelectedPlayers}
+      cancelOutgoingInvite={cancelOutgoingInvite}
       setPlayOnlineMode={setPlayOnlineMode}
       spectateGame={spectateGame}
       aiHumanColor={aiHumanColor}
@@ -948,6 +1056,7 @@ export default function Play() {
       levelOptions={levelOptions}
       aiMode={aiMode}
       maiaPreloadState={maiaPreloadState}
+      stockfishStatus={stockfishStatus}
       retryMaiaPreload={retryMaiaPreload}
       aiSettingsTouchedRef={aiSettingsTouchedRef}
       getAiTurnStatus={getAiTurnStatus}
@@ -997,6 +1106,7 @@ export default function Play() {
       handleRejectPendingAction={handleRejectPendingAction}
       promotionRequest={promotionRequest}
       setPromotionRequest={setPromotionRequest}
+      onPromotionSelect={handlePromotionSelect}
       applyMove={applyMove}
       syncRoomMove={syncRoomMove}
       playTraining={playTraining}

@@ -1,4 +1,6 @@
 import "./MoveNotation.css";
+import CopyPgnButton from "./CopyPgnButton.jsx";
+import { getMoveScoreAnnotation, getMoveScoreForPly } from "../../utils/moveScoreAnnotation.js";
 
 function moveNumber(index) {
   return Math.floor(index / 2) + 1;
@@ -15,7 +17,10 @@ export default function MoveNotation({
   onFirst,
   onPrevious,
   onNext,
-  onLast
+  onLast,
+  scoresByPly = {},
+  startingFen = null,
+  result = null,
 }) {
   const hasMoves = Array.isArray(moves) && moves.length > 0;
   const canFirst = hasMoves && selectedIndex !== 0;
@@ -66,24 +71,40 @@ export default function MoveNotation({
         >
           <span aria-hidden="true">⏭</span>
         </button>
+        <CopyPgnButton moves={moves} scoresByPly={scoresByPly} startingFen={startingFen} result={result} />
       </div>
 
       {hasMoves ? (
         <div className="move-notation__list">
-          {moves.map((move, index) => (
-            <span className="move-notation__token" key={`${index}-${move.san}`}>
-              {index % 2 === 0 ? (
-                <span className="move-notation__number">{moveNumber(index)}.</span>
-              ) : null}
-              <button
-                className={`move-notation__move${selectedIndex === index ? " is-selected" : ""}`}
-                type="button"
-                onClick={() => onSelect?.(index)}
-              >
-                {move.san || "—"}
-              </button>
-            </span>
-          ))}
+          {moves.map((move, index) => {
+            const annotation = getMoveScoreAnnotation(getMoveScoreForPly(scoresByPly, index));
+            return (
+              <span className="move-notation__token" key={`${index}-${move.san}`}>
+                {index % 2 === 0 ? (
+                  <span className="move-notation__number">{moveNumber(index)}.</span>
+                ) : null}
+                <button
+                  className={`move-notation__move${selectedIndex === index ? " is-selected" : ""}`}
+                  type="button"
+                  onClick={() => onSelect?.(index)}
+                >
+                  {move.san || "—"}
+                </button>
+                {annotation ? (
+                  <span
+                    className="move-notation__score"
+                    role="status"
+                    aria-label={`Move ${index + 1}: ${annotation.text}`}
+                  >
+                    {annotation.percentage}%
+                    {annotation.qualityLabel ? (
+                      <span className={`move-notation__quality move-notation__quality--${annotation.qualityLabel.toLowerCase()}`}>{annotation.qualityLabel}</span>
+                    ) : null}
+                  </span>
+                ) : null}
+              </span>
+            );
+          })}
         </div>
       ) : (
         <span className="move-notation__empty">—</span>

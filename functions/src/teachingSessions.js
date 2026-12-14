@@ -56,6 +56,29 @@ async function operate(request, action, mutate) {
   if (!committed || committed.operationId !== operationId || committed.requestHash !== hash) {
     throw new HttpsError("data-loss", "Session operation commit could not be verified.");
   }
+  if (action === "end-session") {
+    const endedGeneration = Number(tx.snapshot.val()?.generation || 0);
+    const cleanupMarker = `authorization/sessionCleanup/${studentUid}`;
+    await db().ref(cleanupMarker).transaction((current) => {
+      if (current && Number(current.generation) > endedGeneration) return;
+      return { generation: endedGeneration, operationId, status: "pending", createdAt: Date.now() };
+    }, undefined, false);
+    const marker = (await db().ref(cleanupMarker).get()).val();
+    if (Number(marker?.generation) !== endedGeneration || marker.operationId !== operationId) {
+      throw new HttpsError("aborted", "A newer teaching-session cleanup owns these resources.");
+    }
+    const updates = {};
+    for (const root of ["undoLocks", "answerLocks", "boardControlsLocks"]) updates[`${root}/${studentUid}`] = null;
+    updates[`boardAnnotations/students/${studentUid}`] = null;
+    for (const field of ["fen", "drawings", "lastMove", "lastSan", "lastUci", "moveHistory", "page", "roomId", "source", "gameId",
+      "adminAction", "playTraining", "state", "updatedAt"]) updates[`liveBoards/${studentUid}/${field}`] = null;
+    updates[`adminWatchIndex/students/${studentUid}`] = null;
+    await db().ref("/").update(updates);
+    await db().ref(cleanupMarker).transaction((current) => {
+      if (Number(current?.generation) !== endedGeneration || current.operationId !== operationId) return;
+      return null;
+    }, undefined, false);
+  }
   const auditRef = db().ref(auditPath(studentUid, eventKey));
   await auditRef.transaction((value) => value || committed, undefined, false);
   const audited = (await auditRef.get()).val();
@@ -104,7 +127,13 @@ export function decideCoTeacher(request) {
       const viewGeneration = Number(pending.viewGeneration || 0) + 1;
       members[target] = { ...pending, status: "active", viewGeneration };
       views[target] = { generation: state.generation, viewGeneration, data: {} };
-    } else { members[target] = { ...pending, status: "rejected" }; delete views[target]; }
+    } else {
+      // A processed request has no ongoing session purpose. Its auditable
+      // receipt remains in the 48-hour audit branch; do not retain the request
+      // in the active session roster.
+      delete members[target];
+      delete views[target];
+    }
     return { control: { ...state, members, teacherViews: views }, result: { status: members[target].status } };
   });
 }

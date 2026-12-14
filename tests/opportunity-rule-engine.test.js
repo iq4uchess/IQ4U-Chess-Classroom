@@ -152,10 +152,17 @@ test('Material in Danger detects only positive-SEE legal attacks and returns saf
   const fen = 'r6k/8/8/8/8/8/Q7/4K3 w - - 0 1';
   const analysis = analyzePosition({ fen, topicIds: ['material-in-danger'] }).opportunitiesByTopic['material-in-danger'];
   assert.deepEqual(analysis.danger, [{ square: 'a2', piece: 'q', see: 9, attackerCount: 1 }]);
-  assert.ok(analysis.opportunities.some((opportunity) => opportunity.san === 'Qb2+'));
 
-  const correct = validateSubmission({ fen, topicId: 'material-in-danger', submission: { from: 'a2', to: 'b2', san: 'Qb2+' } });
-  assert.equal(correct.status, SUBMISSION_STATUS.CORRECT);
+  const representative = analysis.opportunities.find((opportunity) => opportunity.san === 'Qd5');
+  assert.ok(representative, 'Qd5 should be the representative safe-square move');
+  const acceptedAlternatives = representative.acceptableMoves || [];
+  assert.ok(acceptedAlternatives.some((m) => m.san === 'Qb2+'), 'Qb2+ should be an accepted alternative in acceptableMoves');
+
+  const correctRep = validateSubmission({ fen, topicId: 'material-in-danger', submission: { from: 'a2', to: 'd5', san: 'Qd5' } });
+  assert.equal(correctRep.status, SUBMISSION_STATUS.CORRECT);
+
+  const correctAlt = validateSubmission({ fen, topicId: 'material-in-danger', submission: { from: 'a2', to: 'b2', san: 'Qb2+' } });
+  assert.equal(correctAlt.status, SUBMISSION_STATUS.CORRECT);
 
   const noDangerFen = '7k/8/8/8/8/8/Q7/4K3 w - - 0 1';
   const noDanger = analyzePosition({ fen: noDangerFen, topicIds: ['material-in-danger'] }).opportunitiesByTopic['material-in-danger'];
@@ -305,17 +312,23 @@ test('Development detects safe undeveloped minor-piece moves', () => {
   const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   const analysis = analyzePosition({ fen, topicIds: ['development'] }).opportunitiesByTopic.development;
   assert.equal(analysis.actualOpportunitiesKnown, true);
-  assert.ok(analysis.opportunities.some((opportunity) => opportunity.san === 'Nf3'));
-  const result = validateSubmission({ fen, topicId: 'development', submission: { from: 'g1', to: 'f3', san: 'Nf3' } });
+  assert.ok(analysis.opportunities.some((opportunity) => opportunity.san === 'e3'), 'e3 is the Priority 1 pawn-unlocks-slider move');
+  const result = validateSubmission({ fen, topicId: 'development', submission: { from: 'e2', to: 'e3', san: 'e3' } });
   assert.equal(result.status, SUBMISSION_STATUS.CORRECT);
+
+  const nf3 = validateSubmission({ fen, topicId: 'development', submission: { from: 'g1', to: 'f3', san: 'Nf3' } });
+  assert.equal(nf3.status, SUBMISSION_STATUS.RANDOM_INCORRECT);
 });
 
-test('Development accepts safe non-capture pawn promotion, not promotion capture', () => {
+test('Development excludes pawn promotions from candidates', () => {
   const promotionFen = 'k7/4P3/8/8/8/8/8/K7 w - - 0 1';
   const analysis = analyzePosition({ fen: promotionFen, topicIds: ['development'] }).opportunitiesByTopic.development;
-  assert.ok(analysis.opportunities.some((opportunity) => opportunity.san === 'e8=Q+'));
+  assert.equal(analysis.actualOpportunitiesKnown, true);
+  assert.equal(analysis.actualCount, 0);
+  assert.equal(analysis.opportunities.length, 0);
+
   const result = validateSubmission({ fen: promotionFen, topicId: 'development', submission: { from: 'e7', to: 'e8', promotion: 'q', san: 'e8=Q+' } });
-  assert.equal(result.status, SUBMISSION_STATUS.CORRECT);
+  assert.equal(result.status, SUBMISSION_STATUS.RANDOM_INCORRECT);
 
   const capturePromotionFen = 'k3r3/4P3/8/8/8/8/8/K7 w - - 0 1';
   const captureResult = validateSubmission({ fen: capturePromotionFen, topicId: 'development', submission: { from: 'e7', to: 'f8', promotion: 'q', san: 'exf8=Q+' } });

@@ -1,0 +1,73 @@
+.admin-game-analysis {
+  width: min(1080px, 96vw);
+  box-sizing: border-box;
+  margin: 20px auto 12px;
+  padding: clamp(14px, 2.5vw, 24px);
+  border: 1px solid #d8e1ed;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 5px 18px #1c355710;
+}
+
+.admin-game-analysis__heading,
+.admin-game-analysis__actions,
+.admin-game-analysis__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-game-analysis__heading h2 { margin: 0; color: #142b46; font-size: 20px; }
+.admin-game-analysis__heading p { margin: 5px 0 14px; color: #64748b; font-size: 13px; }
+.admin-game-analysis__limits { color: #475569; font-size: 12px; white-space: nowrap; }
+.admin-game-analysis__label { display: block; margin-bottom: 6px; color: #344054; font-size: 13px; font-weight: 700; }
+.admin-game-analysis textarea {
+  display: block;
+  width: 100%;
+  min-height: 132px;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  color: #1e293b;
+  font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  resize: vertical;
+}
+.admin-game-analysis textarea:focus { outline: 2px solid #93c5fd; border-color: #3b82f6; }
+.admin-game-analysis__actions { justify-content: flex-start; margin-top: 10px; }
+.admin-game-analysis__actions button { min-height: 38px; padding: 7px 16px; border: 1px solid #1769aa; border-radius: 8px; background: #1976c9; color: #fff; font-weight: 700; cursor: pointer; }
+.admin-game-analysis__actions button:disabled { opacity: .55; cursor: not-allowed; }
+.admin-game-analysis__actions button.secondary { border-color: #cbd5e1; background: #fff; color: #334155; }
+.admin-game-analysis__progress { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: #475569; font-size: 12px; }
+.admin-game-analysis__progress progress { width: min(240px, 40%); height: 9px; }
+.admin-game-analysis__error { margin: 12px 0 0; color: #b42318; font-size: 13px; }
+.admin-game-analysis__results { margin-top: 18px; }
+.admin-game-analysis__summary { align-items: stretch; }
+.admin-game-analysis__summary-card { flex: 1 1 0; min-width: 0; padding: 15px; border: 1px solid #dbe5f0; border-radius: 11px; background: #f8fbff; }
+.admin-game-analysis__summary-card h3 { margin: 0; color: #334155; font-size: 14px; }
+.admin-game-analysis__accuracy { margin: 4px 0 11px; color: #1769aa; font-size: 30px; font-weight: 800; }
+.admin-game-analysis__metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 12px; color: #64748b; font-size: 12px; }
+.admin-game-analysis__metrics span { display: flex; justify-content: space-between; gap: 6px; }
+.admin-game-analysis__metrics strong { color: #1e293b; }
+.admin-game-analysis__note { color: #92400e; font-size: 12px; }
+.admin-game-analysis__table-wrap { margin-top: 14px; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 9px; }
+.admin-game-analysis__table-wrap table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+.admin-game-analysis__table-wrap th,
+.admin-game-analysis__table-wrap td { padding: 9px 11px; border-bottom: 1px solid #e8edf3; text-align: left; }
+.admin-game-analysis__table-wrap th { background: #f1f5f9; color: #475569; font-weight: 700; }
+.admin-game-analysis__table-wrap tr:last-child td { border-bottom: 0; }
+
+@media (max-width: 640px) {
+  .admin-game-analysis { width: calc(100% - 20px); margin: 14px 10px; padding: 14px; }
+  .admin-game-analysis__heading { align-items: flex-start; flex-direction: column; gap: 0; }
+  .admin-game-analysis__heading h2 { font-size: 18px; }
+  .admin-game-analysis__limits { margin: -8px 0 12px; white-space: normal; }
+  .admin-game-analysis textarea { min-height: 120px; font-size: 12px; }
+  .admin-game-analysis__actions { flex-wrap: wrap; }
+  .admin-game-analysis__summary { flex-direction: column; }
+  .admin-game-analysis__summary-card { flex-basis: auto; }
+  .admin-game-analysis__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-game-analysis__progress { align-items: flex-start; flex-direction: column; }
+  .admin-game-analysis__progress progress { width: 100%; }
+}

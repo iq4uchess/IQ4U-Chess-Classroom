@@ -37,6 +37,7 @@ export function usePlayBoardRefs() {
   const restoredSessionKeyRef = useRef("");
   const trainingGateRef = useRef(null);
   const trainingExecuteMoveRef = useRef(null);
+  const trainingMoveCommittedRef = useRef(null);
 
   return {
     boardRef,
@@ -74,6 +75,7 @@ export function usePlayBoardRefs() {
     sessionRestoredRef,
     restoredSessionKeyRef,
     trainingGateRef,
-    trainingExecuteMoveRef
+    trainingExecuteMoveRef,
+    trainingMoveCommittedRef
   };
 }

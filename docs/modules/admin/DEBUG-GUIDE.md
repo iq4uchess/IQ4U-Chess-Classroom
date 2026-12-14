@@ -1,15 +1,22 @@
 Module: Admin
 Document: Debug Guide
-Version: 1.0
-Last Updated: 2026-08-08
-Last Verified: 2026-08-08
-Verified Against: 0e8f75aa307fe38c5b6ac90a4a9d74c8133cacfe
+Version: 1.1
+Last Updated: 2026-12-03
+Last Verified: 2026-12-03
+Verified Against: working-tree source
 Lifecycle: Current
 Priority: 3
 Related Documents: README.md, FILE-MAP.md, WIRING.md, EVENT-FLOW.md, BUG-HISTORY.md, ../CODE-OWNERSHIP.md, engine/UCI-PROTOCOL.md
 Owner: Docs System
 
 # Admin Debug Guide
+
+## High-frequency debug logging (dev-only)
+
+- `[ROOM DEBUG]` (`useAdminDebugLogs.js`, `usePresenceSubscriptions.js`) and `[admin.debug]`
+  (`useAdminDebugLogs.js`) console output is gated behind `import.meta.env.DEV` and is stripped from
+  production builds. These are diagnostics only and are NOT part of the test contract.
+- `[AL]` / `[DIAG]` instrumentation is emitted elsewhere and is never gated here (see above).
 
 ## High-risk areas
 

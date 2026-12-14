@@ -44,7 +44,10 @@ export function buildEvaluationCommands({ fen, searchMoves = null, depthLimit = 
   if (Number.isFinite(multipv) && multipv > 1) commands.push(`setoption name MultiPV value ${Math.floor(multipv)}`);
   const depth = Math.max(1, Math.floor(Number(depthLimit) || PLAY_TRAINING_DM_EVAL_DEFAULTS.depthLimit));
   if (Array.isArray(searchMoves) && searchMoves.length) {
-    commands.push(`go searchmoves ${searchMoves.join(' ')} depth ${depth}`);
+    // Stockfish 19 consumes tokens following `searchmoves` as move values until
+    // it sees a recognized boundary. Put the depth limit first so the move list
+    // remains restricted and the requested fixed-depth search actually ends.
+    commands.push(`go depth ${depth} searchmoves ${searchMoves.join(' ')}`);
   } else {
     commands.push(`go depth ${depth}`);
   }
@@ -281,6 +284,10 @@ export function createTrainingEvaluationCoordinator({ createWorker = createStock
         activeCancel = cancel;
         try {
           const result = await runUciEvaluation({ ...request, worker, cancelPromise, createWorker, terminateWorker });
+          if (!result?.ok && String(result?.error || "").startsWith("Stockfish could not allocate the selected ")) {
+            try { terminateWorker(worker); } catch {}
+            if (activeWorker === worker) activeWorker = null;
+          }
           if (result?.cancelled && !result?.drained) {
             try { terminateWorker(worker); } catch {}
             if (activeWorker === worker) activeWorker = null;

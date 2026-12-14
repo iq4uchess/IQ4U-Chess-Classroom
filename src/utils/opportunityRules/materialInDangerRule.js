@@ -184,7 +184,9 @@ function analyzePositionInternal(fen) {
   const safeSquareOpportunities = [];
   for (const entry of danger) {
     const candidates = (safeSquareMovesByDanger.get(entry.square) || [])
-      .filter((candidate) => candidate.controlledEmptySquareCount > 0)
+      // These are alternatives for one endangered piece: any SEE-safe legal
+      // escape is sufficient. Activity only chooses the representative shown
+      // in analysis; it must not exclude otherwise safe submitted moves.
       .sort((a, b) => b.controlledEmptySquareCount - a.controlledEmptySquareCount
         || moveKey(a.move).localeCompare(moveKey(b.move)));
     if (!candidates.length) continue;

@@ -27,6 +27,8 @@ import InviteSetupModal from "./InviteSetupModal.jsx";
 import IncomingChallengeModal from "./IncomingChallengeModal.jsx";
 import ActionApprovalModal from "./ActionApprovalModal.jsx";
 import PromotionModal from "./PromotionModal.jsx";
+import GameResultOverlay from "./GameResultOverlay.jsx";
+import { getDrawReasonLabel } from "../../utils/gameOutcome.js";
 
 export default function PlayLayout(props) {
   const {
@@ -55,8 +57,13 @@ export default function PlayLayout(props) {
     showSettings,
     showGuides,
     setClockEnabled,
+    opportunityDetectionEnabled,
+    setOpportunityDetectionEnabled,
     opportunityValidationEnabled,
     setOpportunityValidationEnabled,
+    gameOutcome,
+    onClaimDraw,
+    playerColor,
     editorMode,
     undoLocked,
     boardControlsLocked,
@@ -66,7 +73,7 @@ export default function PlayLayout(props) {
     handleReset,
     handleClear,
     setShowSettings,
-    setShowGuides,
+    handleGuidesChange,
     setEditorMode,
     editorPiece,
     setEditorPiece,
@@ -85,14 +92,15 @@ export default function PlayLayout(props) {
     setSelectedPositionIndex,
     loadPosition,
     onlineUsers,
-    selectedPlayers,
+    userUid,
+    outgoingInvite,
+    inviteDisabled,
     playOnlineMode,
     liveGames,
     incomingChallenges,
     emailToName,
-    togglePlayerSelect,
     openInviteSetup,
-    setSelectedPlayers,
+    cancelOutgoingInvite,
     setPlayOnlineMode,
     spectateGame,
     aiHumanColor,
@@ -100,6 +108,7 @@ export default function PlayLayout(props) {
     levelOptions,
     aiMode,
     maiaPreloadState,
+    stockfishStatus,
     retryMaiaPreload,
     getAiTurnStatus,
     voiceStatusText,
@@ -149,6 +158,7 @@ export default function PlayLayout(props) {
     handleRejectPendingAction,
     promotionRequest,
     setPromotionRequest,
+    onPromotionSelect,
     applyMove,
     syncRoomMove,
     playTraining,
@@ -181,6 +191,24 @@ export default function PlayLayout(props) {
   const latestDecisionQualityTag = decisionScoreCandidates.find((result) => result?.qualityTag)?.qualityTag || null;
   const latestStudentMoveSan = decisionScoreCandidates.find((result) => result?.studentMoveSan)?.studentMoveSan || null;
   const searchAccuracySource = activeSearchAccuracy;
+  const scoresByPly = {};
+  for (const record of playTraining?.completedTurnRecords || []) {
+    if (record?.studentColor && record.studentColor !== playTraining?.trainingColor) continue;
+    const keyPly = String(record?.turnKey || "").match(/:ply:(\d+):/);
+    const rawPly = record?.ply != null && Number.isFinite(Number(record.ply)) ? Number(record.ply) : Number(keyPly?.[1]);
+    if (!Number.isInteger(rawPly) || rawPly < 0 || rawPly >= moveHistory.length) continue;
+    const historyMove = moveHistory[rawPly];
+    const decisionMove = record?.decisionMove;
+    if (record?.originalFen && historyMove?.before && record.originalFen !== historyMove.before) continue;
+    if (decisionMove?.from && decisionMove?.to
+      && (decisionMove.from !== historyMove?.from
+        || decisionMove.to !== historyMove?.to
+        || String(decisionMove.promotion || "") !== String(historyMove?.promotion || ""))) continue;
+    const current = scoresByPly[rawPly];
+    if (!current || Number(record?.completedAt || record?.savedAt || 0) >= Number(current.completedAt || current.savedAt || 0)) {
+      scoresByPly[rawPly] = record;
+    }
+  }
   const searchAccuracyForDisplay = playTraining?.trainingEnabled
     ? {
         available: searchAccuracySource?.available === true,
@@ -234,18 +262,17 @@ export default function PlayLayout(props) {
             clockMode={clockMode}
           />}
         </div>
-        {!boardControlsLocked && (
-          <BoardSizeSlider
-            boardSize={boardSize}
-            onSizeChange={(e) => setBoardSize(Number(e.target.value))}
-          />
-        )}
+        <BoardSizeSlider
+          boardSize={boardSize}
+          onSizeChange={(e) => setBoardSize(Number(e.target.value))}
+        />
 
         <BoardControls
           undoLocked={undoLocked}
           showSettings={showSettings}
           showGuides={showGuides}
           clockEnabled={clockEnabled}
+          opportunityDetectionEnabled={opportunityDetectionEnabled}
           opportunityValidationEnabled={opportunityValidationEnabled}
           editorMode={editorMode}
           gameEnded={gameEnded}
@@ -256,8 +283,9 @@ export default function PlayLayout(props) {
           onReset={handleReset}
           onClear={handleClear}
           onToggleSettings={() => setShowSettings((v) => !v)}
-          onGuidesChange={(e) => setShowGuides(e.target.checked)}
+          onGuidesChange={handleGuidesChange}
           onClockEnabledChange={(e) => setClockEnabled(e.target.checked)}
+          onOpportunityDetectionChange={(e) => setOpportunityDetectionEnabled(e.target.checked)}
           onOpportunityValidationChange={(e) => setOpportunityValidationEnabled(e.target.checked)}
           onToggleEditorMode={() => { if (gameEnded) return; setEditorMode((v) => !v); }}
         />
@@ -274,7 +302,8 @@ export default function PlayLayout(props) {
         )}
 
         <div className={`play-board-result-layout${playTraining?.trainingEnabled ? " is-training" : ""}`}>
-          <div className="play-board-result-canvas" style={{ width: boardSize, maxWidth: "calc(100vw - 48px)" }}>
+          <div className="play-board-result-canvas" style={{ position: "relative", width: boardSize, maxWidth: "calc(100vw - 48px)" }}>
+            {gameOutcome?.kind === "claimable" && <button type="button" onClick={onClaimDraw}>Claim {getDrawReasonLabel(gameOutcome.reason)}</button>}
             <BoardCanvas
               boardRef={boardRef}
               showGuides={showGuides}
@@ -283,6 +312,7 @@ export default function PlayLayout(props) {
               noLegalMoves={noLegalMoves}
               onDrop={handleBoardDrop}
             />
+            {gameOutcome && gameOutcome.kind !== "claimable" && <GameResultOverlay result={{ type: gameOutcome.reason, winnerColor: gameOutcome.winnerColor, ts: gameOutcome.ts || gameOutcome.reason }} playerColor={playerColor} />}
             <BoardAnnotationSync
               scope={currentRoom ? "room" : "student"}
               id={currentRoom || user?.uid}
@@ -291,7 +321,7 @@ export default function PlayLayout(props) {
               suppressRef={suppressLiveWriteRef}
             />
           </div>
-          {(playTraining?.trainingEnabled || activeSearchAccuracy?.available
+          {(playTraining?.trainingEnabled || activeSearchAccuracy?.available || decisionEvaluationPending
             || Number.isFinite(getLatestDecisionScore("dmScore"))) ? (
             <div className="play-training-stats">
               <TrainingScoreResult
@@ -351,15 +381,14 @@ export default function PlayLayout(props) {
           />
         )}
 
-        {!boardControlsLocked && (
-          <MoveList
-            boardSize={boardSize}
-            moveHistory={moveHistory}
-            selectedMoveIndex={selectedMoveIndex}
-            gameEnded={gameEnded}
-            onSelectMove={handleNotationSelect}
-          />
-        )}
+        <MoveList
+          boardSize={boardSize}
+          moveHistory={moveHistory}
+          scoresByPly={scoresByPly}
+          selectedMoveIndex={selectedMoveIndex}
+          gameEnded={gameEnded}
+          onSelectMove={handleNotationSelect}
+        />
 
       </div>
 
@@ -378,14 +407,15 @@ export default function PlayLayout(props) {
         )}
         <PlayOnlineCard
           onlineUsers={onlineUsers}
-          selectedPlayers={selectedPlayers}
+          userUid={userUid}
+          outgoingInvite={outgoingInvite}
+          inviteDisabled={inviteDisabled}
           playOnlineMode={playOnlineMode}
           liveGames={liveGames}
           incomingChallenges={incomingChallenges}
           emailToName={emailToName}
-          onTogglePlayer={(uid) => togglePlayerSelect(uid)}
-          onInviteSelected={openInviteSetup}
-          onClearSelection={() => setSelectedPlayers(new Set())}
+          onInvite={openInviteSetup}
+          onCancelInvite={cancelOutgoingInvite}
           onModeChange={(e) => setPlayOnlineMode(e.target.value)}
           onSpectate={() => spectateGame(playOnlineMode.split(":")[1])}
         />
@@ -397,6 +427,7 @@ export default function PlayLayout(props) {
           levelOptions={levelOptions}
           aiMode={aiMode}
           maiaPreloadState={maiaPreloadState}
+          stockfishStatus={stockfishStatus}
           onRetryMaiaPreload={retryMaiaPreload}
           currentRoom={currentRoom}
           getAiTurnStatus={getAiTurnStatus}
@@ -445,7 +476,6 @@ export default function PlayLayout(props) {
           trainingLevel={playTraining?.trainingLevel ?? 3}
           phaseLabel={playTraining?.phase || 'idle'}
           isIncompleteSearchDraft={!!playTraining?.isIncompleteSearchDraft}
-          boardControlsLocked={boardControlsLocked}
           onToggleTraining={() => {
             if (playTraining?.trainingEnabled) {
               playTraining?.setTrainingEnabled?.(false);
@@ -521,14 +551,7 @@ export default function PlayLayout(props) {
             updateGround();
             setPromotionRequest(null);
           }}
-          onSelectPiece={(p) => {
-            if (promotionRequest.room) {
-              syncRoomMove(promotionRequest.orig, promotionRequest.dest, p);
-            } else {
-              applyMove(promotionRequest.orig, promotionRequest.dest, p);
-            }
-            setPromotionRequest(null);
-          }}
+          onSelectPiece={(p) => onPromotionSelect?.(promotionRequest, p)}
         />
       )}
     </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "./HeaderBar.css";
 
 function HeaderBar({
   viewMode,
@@ -25,18 +26,11 @@ function HeaderBar({
   const commitBoardCount = () => onBoardCountChange(boardCountDraft);
 
   return (
-    <div className="card" style={{ marginBottom: 20 }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 12
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+    <div className="card admin-header-card" style={{ marginBottom: 20 }}>
+      <div className="admin-header-row">
+        <div className="admin-header-primary">
           <strong>Admin - Teacher Panel</strong>
-          <div style={{ display: "flex", gap: 6, marginLeft: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div className="admin-header-view-controls">
             <button onClick={() => onViewMode("grid")} style={{ padding: "6px 8px", borderRadius: 6, background: viewMode === "grid" ? "#e6f0ff" : "transparent" }}>Grid</button>
             <button onClick={() => onViewMode("list")} style={{ padding: "6px 8px", borderRadius: 6, background: viewMode === "list" ? "#e6f0ff" : "transparent" }}>List</button>
             <label style={{ display: "inline-flex", alignItems: "center", gap: 6, marginLeft: 4, fontSize: 13, whiteSpace: "nowrap" }}>
@@ -62,10 +56,10 @@ function HeaderBar({
             </label>
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 13 }}>
-            Minutes per player
-            <input aria-label="Match clock minutes" type="number" min="1" max="180" step="1" value={matchClockMinutes} onChange={(event) => onMatchClockMinutesChange(event.target.value)} style={{ width: 56, padding: "5px 6px", borderRadius: 6, border: "1px solid #cbd5e1" }} />
+        <div className="admin-header-account">
+          <label className="admin-header-match-clock" style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 13 }}>
+            Minutes per player (0 = unlimited)
+            <input aria-label="Match clock minutes (0 for unlimited)" type="number" min="0" max="180" step="1" value={matchClockMinutes} onChange={(event) => onMatchClockMinutesChange(event.target.value)} style={{ width: 56, padding: "5px 6px", borderRadius: 6, border: "1px solid #cbd5e1" }} />
           </label>
           <button onClick={onGenerateLink} disabled={creatingMatchLink}>
             {creatingMatchLink ? "Creating link..." : "Generate link"}
@@ -78,7 +72,7 @@ function HeaderBar({
               Copy Link
             </button>
           ) : null}
-          <span style={{ fontSize: 13, color: "#444" }}>
+          <span className="admin-header-teacher-name" style={{ fontSize: 13, color: "#444" }}>
             Teacher: <strong>{teacherName || "unknown"}</strong>
           </span>
           <button onClick={onLogout}>Logout</button>

@@ -1,9 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { listenLocksForUids } from "../services/firebase.js";
 import {
   getActionTarget as getActionTargetPure,
-  getRoomParticipantUids as getRoomParticipantUidsPure,
-  getWatchedStudentUids
+  getRoomParticipantUids as getRoomParticipantUidsPure
 } from "../utils/lockTargets.js";
 
 export function useBoardControlsLock({
@@ -15,14 +14,40 @@ export function useBoardControlsLock({
   liveBoardsMap,
   setBoardControlsLock
 }) {
+  const activeLockUidsRef = useRef(new Set());
+
   // Board Controls Lock state (admin <-> student sync via boardControlsLocks/{uid})
   useEffect(() => {
-    const uids = getWatchedStudentUids(watchTargets, watches, liveGames, liveBoardsMap);
+    const uids = [];
+    const boardCount = Math.max(8, Array.isArray(watches) ? watches.length : 0, Object.keys(watchTargets.current || {}).length);
+    for (let i = 0; i < boardCount; i += 1) {
+      const target = getActionTargetPure(i, watchTargets, watches || []);
+      if (target?.type === "student" && target.id) {
+        const roomId = liveBoardsMap?.[target.id]?.roomId;
+        const roomUids = roomId ? getRoomParticipantUidsPure(roomId, liveGames, liveBoardsMap) : [];
+        uids.push(...(roomUids.length ? roomUids : [target.id]));
+      }
+      if (target?.type === "room" && target.id) {
+        uids.push(...getRoomParticipantUidsPure(target.id, liveGames, liveBoardsMap));
+      }
+    }
+    const nextUids = new Set(uids);
+    const departedUids = [...activeLockUidsRef.current].filter((uid) => !nextUids.has(uid));
+    departedUids.forEach((uid) => setBoardControlsLock(uid, false).catch(() => {}));
+    activeLockUidsRef.current = nextUids;
     const unsub = listenLocksForUids("boardControlsLocks", uids, (locks) => setBoardControlsLocks(locks || {}));
     return () => {
       try { unsub?.(); } catch {}
     };
   }, [watches, liveGames, liveBoardsMap, watchTargets]);
+
+  // A lock belongs to the Admin's active board selection. Release any remaining
+  // locks when leaving the Admin page so they cannot persist into the student's
+  // next session without a selected board.
+  useEffect(() => () => {
+    activeLockUidsRef.current.forEach((uid) => setBoardControlsLock(uid, false).catch(() => {}));
+    activeLockUidsRef.current = new Set();
+  }, []);
 
   /* ================= BOARD CONTROLS LOCK ================= */
   // Resolve every student uid affected by board i's Board Controls Lock toggle.

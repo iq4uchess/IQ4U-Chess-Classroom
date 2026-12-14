@@ -20,6 +20,8 @@ function normalizeEntry(entry, index) {
     moveId: entry.moveId || entry.id || `ply-${Number(entry.ply ?? index + 1)}`,
     ply: Number.isFinite(Number(entry.ply)) ? Number(entry.ply) : index + 1,
     san,
+    before: entry.before || null,
+    promotion: entry.promotion || null,
     fen,
     from: entry.from || null,
     to: entry.to || null,
@@ -53,7 +55,9 @@ function deriveMove(previousFen, nextEntry) {
       if (!move || positionKey(clone.fen()) !== positionKey(nextFen)) continue;
       return normalizeEntry({
         ...nextEntry,
+        before: previousFen,
         san: nextEntry.san || move.san,
+        promotion: nextEntry.promotion || move.promotion || null,
         from: nextEntry.from || move.from,
         to: nextEntry.to || move.to,
         fen: nextFen
