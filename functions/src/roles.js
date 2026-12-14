@@ -3,6 +3,9 @@ import { authAdmin, db, requireCaller, requireOperationId, requireRole, requireA
 
 const receiptPath = (callerUid, operationId) => `authorization/roleOperations/${callerUid}/${sha256(operationId)}`;
 
+// Stable lesson-level authorization keys (never display labels).
+export const APPROVED_LEVEL_IDS = ["beginner-1", "beginner-2", "intermediate-1", "intermediate-2", "advanced"];
+
 async function finalizeRoleOperation(targetUid, pending, token = {}) {
   const auditPath = `authorization/roleAudit/${targetUid}/${pending.eventKey}`;
   await db().ref(auditPath).transaction((current) => current || pending.event, undefined, false);
@@ -79,9 +82,7 @@ export async function listAuthorizationAccounts(request) {
     const authz = (await db().ref(`authorization/users/${user.uid}`).get()).val() || {};
     let email = user.email || "";
     if (!email) {
-      email = (await db().ref(`profiles/${user.uid}/email`).get()).val()
-        || (await db().ref(`presence/${user.uid}/email`).get()).val()
-        || "";
+      email = (await db().ref(`profiles/${user.uid}/email`).get()).val() || "";
     }
     return {
       uid: user.uid,
@@ -93,6 +94,8 @@ export async function listAuthorizationAccounts(request) {
         ? authz.accountStatus
         : user.disabled ? "disabled" : "active",
       roles: authz.roles || {},
+      lessonPermissions: authz.lessonPermissions || {},
+      lessonPermissionRevision: Number(authz.lessonPermissionRevision || 0),
       pendingLifecycleOperation: authz.pendingLifecycleOperation ? {
         operationId: authz.pendingLifecycleOperation.operationId,
         action: authz.pendingLifecycleOperation.action,
@@ -110,7 +113,7 @@ export async function listOnlinePlayPeers(request) {
   const presence = (await db().ref("presence").get()).val() || {};
   const cutoff = Date.now() - 90_000;
   const online = Object.entries(presence)
-    .filter(([uid, row]) => uid !== callerUid && row?.online === true && Number(row.lastActive || 0) >= cutoff)
+    .filter(([uid, row]) => uid !== callerUid && presenceIsFresh(row, cutoff))
     .slice(0, 500);
   const users = await Promise.all(online.map(async ([uid, row]) => {
     const authz = (await db().ref(`authorization/users/${uid}`).get()).val() || {};
@@ -118,8 +121,8 @@ export async function listOnlinePlayPeers(request) {
     const hasDefaultStudentRole = authRoles.teacher !== true && authRoles.platformAdmin !== true;
     if ((authz.accountStatus && authz.accountStatus !== "active" && authz.accountStatus !== "missing")
       || !(authRoles.student === true || hasDefaultStudentRole || authRoles.teacher === true || authRoles.platformAdmin === true)) return null;
-    const profile = (await db().ref(`profiles/${uid}/displayName`).get()).val();
-    return { uid, email: String(row.email || ""), displayName: typeof profile === "string" ? profile.slice(0, 80) : "", page: String(row.page || "") };
+    const profile = (await db().ref(`profiles/${uid}`).get()).val() || {};
+    return { uid, email: String(profile.email || ""), displayName: typeof profile.displayName === "string" ? profile.displayName.slice(0, 80) : "", page: String(row.page || "") };
   }));
   return { users: users.filter(Boolean) };
 }
@@ -130,7 +133,7 @@ export async function listOnlineTeachingPeers(request) {
   const presence = (await db().ref("presence").get()).val() || {};
   const cutoff = Date.now() - 90_000;
   const online = Object.entries(presence)
-    .filter(([, row]) => row?.online === true && Number(row.lastActive || 0) >= cutoff)
+    .filter(([, row]) => presenceIsFresh(row, cutoff))
     .slice(0, 500);
   const peers = await Promise.all(online.map(async ([uid, row]) => {
     const authz = (await db().ref(`authorization/users/${uid}`).get()).val() || {};
@@ -140,11 +143,11 @@ export async function listOnlineTeachingPeers(request) {
     const isStudent = !isPlatformAdmin && !isTeacher;
     if ((authz.accountStatus && authz.accountStatus !== "active" && authz.accountStatus !== "missing")
       || !(isStudent || authRoles.teacher === true || authRoles.platformAdmin === true)) return null;
-    const displayName = (await db().ref(`profiles/${uid}/displayName`).get()).val();
+    const profile = (await db().ref(`profiles/${uid}`).get()).val() || {};
     return {
       uid,
-      email: String(row.email || ""),
-      displayName: typeof displayName === "string" ? displayName.slice(0, 80) : "",
+      email: String(profile.email || ""),
+      displayName: typeof profile.displayName === "string" ? profile.displayName.slice(0, 80) : "",
       page: String(row.page || ""),
       isSelf: uid === callerUid,
       roles: { student: isStudent, teacher: isTeacher, platformAdmin: isPlatformAdmin }
@@ -155,6 +158,15 @@ export async function listOnlineTeachingPeers(request) {
     students: users.filter((user) => user.roles.student && !user.roles.teacher && !user.roles.platformAdmin),
     teachers: users.filter((user) => user.roles.teacher || user.roles.platformAdmin)
   };
+}
+
+export function presenceIsFresh(row, cutoff) {
+  if (!row || row.online !== true) return false;
+  if (Number(row.connectionMode) === 1) {
+    return Object.values(row.connections || {}).some((connection) => connection?.online === true
+      && Number(connection.lastActive || 0) >= cutoff);
+  }
+  return Number(row.lastActive || 0) >= cutoff;
 }
 
 export async function listTeacherAssignments(request) {
@@ -173,6 +185,117 @@ export async function listTeacherAssignments(request) {
     }
   }
   return { assignments };
+}
+
+async function finalizeLessonPermissionOperation(targetUid, pending) {
+  const auditPath = `authorization/lessonPermissionAudit/${targetUid}/${pending.eventKey}`;
+  await db().ref(auditPath).transaction((current) => current || pending.event, undefined, false);
+  const event = (await db().ref(auditPath).get()).val();
+  if (event?.requestHash !== pending.requestHash || event?.operationId !== pending.operationId) {
+    throw new HttpsError("data-loss", "Lesson permission audit verification failed.");
+  }
+  const receipt = {
+    callerUid: pending.callerUid,
+    targetUid,
+    operationId: pending.operationId,
+    requestHash: pending.requestHash,
+    permissions: pending.event.permissionsAfter,
+    completedAt: pending.event.createdAt
+  };
+  await writeVerifiedReceipt(receiptPath(pending.callerUid, pending.operationId), receipt);
+  const accountRef = db().ref(`authorization/users/${targetUid}`);
+  await accountRef.transaction((current) => {
+    const account = current || {};
+    const op = account.pendingLessonPermissionOperation;
+    if (op?.operationId !== pending.operationId || op.requestHash !== pending.requestHash) return;
+    const next = { ...account };
+    delete next.pendingLessonPermissionOperation;
+    return next;
+  }, undefined, false);
+  return receipt;
+}
+
+export async function setTeacherLessonPermissions(request) {
+  const callerUid = requireCaller(request);
+  await requireRole(callerUid, "platformAdmin", request.auth.token);
+  const targetUid = String(request.data?.targetUid || "");
+  const operationId = requireOperationId(request.data?.operationId);
+  const expectedRevision = typeof request.data?.expectedRevision === "string" ? request.data.expectedRevision : null;
+  const permissions = request.data?.permissions;
+  if (!targetUid) {
+    throw new HttpsError("invalid-argument", "A target UID is required.");
+  }
+  if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
+    throw new HttpsError("invalid-argument", "A permissions object is required.");
+  }
+  const granted = {};
+  for (const [levelId, value] of Object.entries(permissions)) {
+    if (!APPROVED_LEVEL_IDS.includes(levelId)) {
+      throw new HttpsError("invalid-argument", `Unknown lesson level id: ${levelId}.`);
+    }
+    if (value !== true) {
+      throw new HttpsError("invalid-argument", `Invalid permission value for level: ${levelId}.`);
+    }
+    granted[levelId] = true;
+  }
+
+  const targetAuth = await authAdmin().getUser(targetUid).catch(() => null);
+  if (!targetAuth || targetAuth.disabled || !targetAuth.providerData.some((provider) => provider.providerId === "password")) {
+    throw new HttpsError("failed-precondition", "Target must be an enabled password-provider account.");
+  }
+
+  const requestHash = sha256({ callerUid, targetUid, granted });
+  const receiptRef = db().ref(receiptPath(callerUid, operationId));
+  const existingReceipt = (await receiptRef.get()).val();
+  if (existingReceipt) {
+    if (existingReceipt.requestHash !== requestHash) {
+      throw new HttpsError("already-exists", "operationId was used with a different permission request.");
+    }
+    const pending = (await db().ref(`authorization/users/${targetUid}/pendingLessonPermissionOperation`).get()).val();
+    if (pending?.operationId === operationId && pending.requestHash === requestHash) {
+      return finalizeLessonPermissionOperation(targetUid, pending);
+    }
+    return existingReceipt;
+  }
+
+  const accountRef = db().ref(`authorization/users/${targetUid}`);
+  const before = (await accountRef.get()).val() || {};
+  if (before.roles?.teacher !== true) {
+    throw new HttpsError("failed-precondition", "Target account must hold the Teacher role.");
+  }
+  if (before.accountStatus && before.accountStatus !== "active" && before.accountStatus !== "missing") {
+    throw new HttpsError("failed-precondition", "Target account must be active.");
+  }
+  if (expectedRevision && Number(before.lessonPermissionRevision || 0) !== Number(expectedRevision)) {
+    throw new HttpsError("aborted", "Permission set has changed; reload and retry.");
+  }
+  if (before.pendingLessonPermissionOperation) {
+    const pending = before.pendingLessonPermissionOperation;
+    if (pending.operationId === operationId && pending.requestHash === requestHash) {
+      return finalizeLessonPermissionOperation(targetUid, pending);
+    }
+    const priorReceipt = await finalizeLessonPermissionOperation(targetUid, pending);
+    if (!priorReceipt) throw new HttpsError("unavailable", "Prior lesson-permission operation requires recovery.");
+  }
+
+  const tx = await accountRef.transaction((current) => {
+    const account = current || {};
+    if (account.roles?.teacher !== true) return;
+    if (account.accountStatus && account.accountStatus !== "active" && account.accountStatus !== "missing") return;
+    if (account.pendingLessonPermissionOperation) return;
+    if (expectedRevision && Number(account.lessonPermissionRevision || 0) !== Number(expectedRevision)) return;
+    const next = { ...account };
+    next.lessonPermissions = Object.keys(granted).length ? { ...granted } : undefined;
+    next.lessonPermissionRevision = Number(account.lessonPermissionRevision || 0) + 1;
+    next.pendingLessonPermissionOperation = {
+      operationId, callerUid, requestHash,
+      eventKey: sha256({ callerUid, operationId, targetUid }),
+      event: { callerUid, targetUid, operationId, requestHash, permissionsBefore: account.lessonPermissions || {}, permissionsAfter: granted, createdAt: Date.now() }
+    };
+    return next;
+  }, undefined, false);
+  if (!tx.committed) throw new HttpsError("aborted", "Account changed or another permission operation is pending.");
+  return finalizeLessonPermissionOperation(targetUid, tx.snapshot.val().pendingLessonPermissionOperation);
 }
 
 export async function setTrustedRole(request) {
@@ -234,6 +357,7 @@ export async function setTrustedRole(request) {
       ...account,
       accountStatus: "active",
       roles: { student: true },
+      ...(role === "teacher" ? { lessonPermissions: undefined } : {}),
       pendingRoleOperation: {
         operationId, callerUid, requestHash,
         eventKey: sha256({ callerUid, operationId, targetUid, role, action }),

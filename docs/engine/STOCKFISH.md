@@ -1,12 +1,12 @@
 Module: Engine
 Document: Stockfish
-Version: 1.4
-Last Updated: 2026-11-23
-Last Verified: 2026-11-23
+Version: 1.5
+Last Updated: 2026-11-29
+Last Verified: 2026-11-29
 Verified Against: 7a41472c20ee9fe94d65bd5bbdf57bf793ed4948
 Lifecycle: Current
 Priority: 2
-Related Documents: UCI-PROTOCOL.md, ../ARCHITECTURE.md, ../GLOSSARY.md, ../CODE-OWNERSHIP.md, firebase/SCHEMA.md
+Related Documents: STOCKFISH-LITE-MIGRATION-PLAN.md, UCI-PROTOCOL.md, ../ARCHITECTURE.md, ../GLOSSARY.md, ../CODE-OWNERSHIP.md, firebase/SCHEMA.md
 Owner: Docs System
 
 # Stockfish Engine (worker lifecycle)
@@ -16,7 +16,26 @@ separate consumer also uses Stockfish for Levels 3–10 during the AI's first fi
 handles other turns. The opening consumer owns a separate worker instance but uses the same local
 single-thread Stockfish asset/factory. It does not change other consumers' worker lifecycles.
 
+## Active profile: Stockfish.js 19.0.1 Lite single-thread
+
+The active profile is `stockfish-19-lite-single`. Runtime and asset staging both read
+`src/engine/stockfish/assetConfig.js`; the profile maps the Lite JavaScript worker, its matching
+WASM and NNUE, the GPL source archive, and integrity hashes. The runtime factory is
+`src/engine/stockfish/workerFactory.js`, and `scripts/copy-engine.js` removes only the exact
+obsolete Full Stockfish 19 JavaScript/WASM pair from `public/engine`. The former
+`src/shared/stockfish/StockfishWorker.js` details below describe the previous Stockfish 17.1
+baseline and are not the active worker path for Admin, Tactics, Play, or Training.
+
+The Lite NNUE is smaller and weaker than the Full Stockfish 19 network. Evaluation and move
+choices can differ; scores are not interchangeable. On a memory-limited browser, a Hash
+allocation failure is shown in that consumer's status UI, the failed Worker is terminated, and
+the selected Hash setting is retained. See
+[`STOCKFISH-LITE-MIGRATION-PLAN.md`](STOCKFISH-LITE-MIGRATION-PLAN.md) for exact source
+provenance, current migration phase, browser evidence, tests, and resume instructions.
+
 ## Worker factory — `src/shared/stockfish/StockfishWorker.js`
+
+> Historical pre-migration details follow. Use the active profile above for current paths and behavior.
 
 - `getEngineUrl()` (`StockfishWorker.js:13-17`) resolves
   `${BASE_URL}engine/stockfish-17.1-asm-341ff22.js`. `BASE_URL` comes from
@@ -97,6 +116,7 @@ See `tests/OVERVIEW.md` and `modules/play/MAIA-INTEGRATION-PLAN.md`.
 ## Related Documents
 
 - UCI-PROTOCOL.md
+- STOCKFISH-LITE-MIGRATION-PLAN.md
 - ../ARCHITECTURE.md
 - ../GLOSSARY.md
 - ../CODE-OWNERSHIP.md

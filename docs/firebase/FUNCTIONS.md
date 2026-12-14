@@ -1,8 +1,8 @@
 ﻿Module: Firebase
 Document: Functions
-Version: 1.2
-Last Updated: 2026-11-23
-Last Verified: 2026-11-23
+Version: 1.4
+Last Updated: 2026-12-09
+Last Verified: 2026-12-09
 Verified Against: working-tree source
 Lifecycle: Current
 Priority: 2
@@ -43,6 +43,7 @@ verified against the current file (46 exports total).
 | `updateRoomBoard` | 300 | Write authoritative room board (rev-guarded) | `play.jsx:15`, `admin.jsx:13` |
 | `normalizeFen` | 385 | Normalize FEN string | `play.jsx:15`, `admin.jsx:13` |
 | `applyRoomMove` | 394 | Transactional validated move (server-checked) | `play.jsx:15` |
+| `claimRoomDraw` | 737 | Verifies a current-position threefold/50-move claim against room history and board revision; records the shared result | `src/services/firebase.js` (`claimRoomDraw`) |
 | `startRoomClock` | 568 | Start room clock (transaction) | `play.jsx:15` |
 | `resetRoomClock` | 595 | Reset room clock | `play.jsx:15` |
 | `updateRoomDrawings` | 670 | Write board drawings | Phase 4 |
@@ -109,6 +110,38 @@ ordinary Play challenge/invite flow.
   in `src/services/firebase.js` (46 matches).
 - Per-module deep usage will be captured in each module's `FILE-MAP.md` / `WIRING.md` during
   Phase 4.
+
+## Teacher / student controls and sessions
+
+| Function | Trigger | Purpose |
+|---|---|---|
+| `setTeacherAssignmentCallable` | callable | Update a teacher/student assignment through the authorization service. |
+| `setTeacherControlCallable` | callable | Teacher/platform-admin request for undo, answer or board-controls lock; writes the legacy boolean projection and an idempotency receipt. |
+| `claimTeachingSessionCallable`, `requestCoTeacherCallable`, `decideCoTeacherCallable`, `revokeSessionMemberCallable`, `endTeachingSessionCallable` | callable | Manage a student's teaching session, co-teacher membership and generation-scoped view access; ending a session clears locks, annotations and active live-board/watch-index projections. |
+| `onStudentLiveBoardWritten` | RTDB trigger | Reconcile the compact student watch index and publish current assigned teacher views. |
+| authorization history cleanup | scheduled management cleanup | Prune expired control/session receipts and audit history. |
+
+These functions use Admin SDK writes to server-owned authorization/session paths. Student-facing
+lock nodes retain their existing RTDB rules (see `RULES.md`).
+
+## Server-side AI Match Lab Functions
+
+The `/games` Lichess client calls these Functions instead of sending the Bot credential to
+Lichess directly after OAuth:
+
+| Function | Trigger | Purpose |
+|---|---|---|
+| `storeLichessTokenCallable` | callable | Verify a dedicated BOT account, encrypt its OAuth token, and store it under the caller's private RTDB record |
+| `getLichessAccountCallable` | callable | Revalidate the stored authorization and return public account metadata |
+| `disconnectLichessCallable` | callable | Remove the caller's encrypted credential |
+| `createLichessAiGameCallable`, `sendLichessMoveCallable`, `abortLichessGameCallable` | callable | Proxy authenticated Bot API game actions |
+| `streamLichessGameHttp` | HTTP stream | Verify a Firebase ID token, then proxy the Lichess NDJSON game stream |
+
+`LICHESS_TOKEN_ENCRYPTION_KEY` is a Secret Manager secret bound to these functions. Its 32-byte
+key is hex or base64; the token record uses AES-256-GCM. The key must remain stable while encrypted
+records exist. Lichess 401 responses remove the stored credential so the user can reconnect.
+`listAuthorizationAccountsCallable` is separate: it requires the `platformAdmin` role and supplies
+the Admin selector's offline-game email directory.
 
 ## Related Documents
 

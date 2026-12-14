@@ -45,6 +45,7 @@ export function useAdminEngine({ games }) {
   const analyzeSeqRef = useRef(Array.from({ length: BOARD_COUNT }, () => 0));
   const analysisIdSeqRef = useRef(0);
   const activeRunRef = useRef({});
+  const engineWorkerFailureRef = useRef(Array.from({ length: BOARD_COUNT }, () => null));
 
   const [engineOn, setEngineOn] = useState(Array.from({ length: BOARD_COUNT }, () => false));
   const [engineSettings, setEngineSettings] = useState(() => loadEngineSettings());
@@ -103,6 +104,25 @@ export function useAdminEngine({ games }) {
     });
   };
 
+  const handleEngineWorkerFailure = (boardIndex, worker, event) => {
+    if (engineWorkersRef.current[boardIndex] !== worker) return;
+    const allocationFailure = event?.error?.name === "StockfishMemoryAllocationError";
+    const status = allocationFailure ? "memory-error" : "error";
+    engineWorkerFailureRef.current[boardIndex] = status;
+    engineOnRef.current[boardIndex] = false;
+    setEngineOn((prev) => {
+      if (!prev[boardIndex]) return prev;
+      const next = [...prev];
+      next[boardIndex] = false;
+      return next;
+    });
+    if (analyzeTimersRef.current[boardIndex]) clearTimeout(analyzeTimersRef.current[boardIndex]);
+    analyzeTimersRef.current[boardIndex] = null;
+    stopKeepAlive(boardIndex);
+    restartEngineWorker(boardIndex);
+    setBoardEngineUiState(boardIndex, status);
+  };
+
   const stopEngineAnalysis = (boardIndex) => {
     // Invalidate the async analyzeBoard finally block as well as the worker
     // run. Without this owner token, Stop -> ON can let the old run clear the
@@ -137,6 +157,13 @@ export function useAdminEngine({ games }) {
       throw err;
     }
 
+    engineWorkersRef.current[i] = worker;
+    if (typeof worker.addEventListener === "function") {
+      const onWorkerError = (event) => handleEngineWorkerFailure(i, worker, event);
+      worker.__adminWorkerErrorHandler = onWorkerError;
+      worker.addEventListener("error", onWorkerError);
+    }
+
     try {
       worker.postMessage("uci");
       createWorkerConfig(worker, settings);
@@ -147,13 +174,17 @@ export function useAdminEngine({ games }) {
       // ignore postMessage errors here; caller will handle retries
     }
 
-    engineWorkersRef.current[i] = worker;
     return worker;
   };
 
   const restartEngineWorker = (i) => {
+    const worker = engineWorkersRef.current[i];
+    if (worker?.__adminWorkerErrorHandler) {
+      try { worker.removeEventListener("error", worker.__adminWorkerErrorHandler); } catch {}
+      worker.__adminWorkerErrorHandler = null;
+    }
     try {
-      terminateStockfishWorker(engineWorkersRef.current[i]);
+      terminateStockfishWorker(worker);
     } catch {}
     engineWorkersRef.current[i] = null;
   };
@@ -228,6 +259,9 @@ export function useAdminEngine({ games }) {
         try {
           worker.removeEventListener("message", onMessage);
         } catch {}
+        try {
+          worker.removeEventListener("error", onWorkerError);
+        } catch {}
         if (activeRunRef.current[runKey] === cancelRun) {
           delete activeRunRef.current[runKey];
         }
@@ -236,7 +270,7 @@ export function useAdminEngine({ games }) {
         }
       };
 
-      const finish = (completed = false) => {
+      const finish = (completed = false, error = null) => {
         if (done) return;
         done = true;
         cleanup();
@@ -262,7 +296,7 @@ export function useAdminEngine({ games }) {
           window.__DEPTH_DIAG__.runMultipvResolveTs[boardIndex] = Date.now();
           console.log("[DIAG] RESOLVE", JSON.stringify({ analysisId, boardIndex, side, event: "RESOLVE", completed, depth: highestInfoDepth, ts: Date.now() }));
         }
-        resolve({ list, completed, depth: highestInfoDepth });
+        resolve({ list, completed, depth: highestInfoDepth, ...(error ? { error } : {}) });
       };
 
       // Arm the timeout for this MultiPV search. There is no second Stockfish
@@ -392,6 +426,14 @@ export function useAdminEngine({ games }) {
         }
       };
 
+      const onWorkerError = (event) => {
+        if (done) return;
+        finish(false, {
+          allocationFailure: event?.error?.name === "StockfishMemoryAllocationError",
+          message: event?.error?.message || event?.message || "Stockfish worker failed",
+        });
+      };
+
       cancelRun = () => {
         if (done) return;
         done = true;
@@ -410,6 +452,7 @@ export function useAdminEngine({ games }) {
       };
       activeRunRef.current[runKey] = cancelRun;
       worker.addEventListener("message", onMessage);
+      worker.addEventListener("error", onWorkerError);
       worker.postMessage("stop");
       worker.postMessage("isready");
       // If a worker fails before readyok, resolve instead of leaving the
@@ -468,6 +511,23 @@ export function useAdminEngine({ games }) {
         () => runMultipv(worker, fen, i, "primary"),
         { boardIndex: i, side: "primary", priority: 10 }
       );
+      if (primary.error) {
+        const status = primary.error.allocationFailure ? "memory-error" : "error";
+        engineWorkerFailureRef.current[i] = status;
+        engineOnRef.current[i] = false;
+        setEngineOn((prev) => {
+          if (!prev[i]) return prev;
+          const next = [...prev];
+          next[i] = false;
+          return next;
+        });
+        if (analyzeTimersRef.current[i]) clearTimeout(analyzeTimersRef.current[i]);
+        analyzeTimersRef.current[i] = null;
+        stopKeepAlive(i);
+        restartEngineWorker(i);
+        setBoardEngineUiState(i, status);
+        return;
+      }
       if (primary.cancelled || !engineOnRef.current[i] || analyzeSeqRef.current[i] !== seq) return;
 
       setBestMoves((prev) => {
@@ -489,6 +549,23 @@ export function useAdminEngine({ games }) {
         () => runMultipv(worker, otherFen, i, "other"),
         { boardIndex: i, side: "other", priority: 5 }
       );
+      if (other.error) {
+        const status = other.error.allocationFailure ? "memory-error" : "error";
+        engineWorkerFailureRef.current[i] = status;
+        engineOnRef.current[i] = false;
+        setEngineOn((prev) => {
+          if (!prev[i]) return prev;
+          const next = [...prev];
+          next[i] = false;
+          return next;
+        });
+        if (analyzeTimersRef.current[i]) clearTimeout(analyzeTimersRef.current[i]);
+        analyzeTimersRef.current[i] = null;
+        stopKeepAlive(i);
+        restartEngineWorker(i);
+        setBoardEngineUiState(i, status);
+        return;
+      }
       if (other.cancelled || !engineOnRef.current[i] || analyzeSeqRef.current[i] !== seq) return;
 
        setBestMovesOther((prev) => {
@@ -511,7 +588,9 @@ export function useAdminEngine({ games }) {
     } finally {
       if (analysisOwnerSeqRef.current[i] !== analysisOwnerSeq) return;
       analyzeInFlightRef.current[i] = false;
-      if (analyzeQueuedRef.current[i] && engineOnRef.current[i]) {
+      if (engineWorkerFailureRef.current[i]) {
+        setBoardEngineUiState(i, engineWorkerFailureRef.current[i]);
+      } else if (analyzeQueuedRef.current[i] && engineOnRef.current[i]) {
         analyzeQueuedRef.current[i] = false;
         setBoardEngineUiState(i, "waiting");
         if (typeof window !== "undefined" && window.__DEPTH_DIAG__) {
@@ -564,6 +643,7 @@ export function useAdminEngine({ games }) {
       next[i] = nextVal;
       engineOnRef.current[i] = nextVal;
       if (!nextVal) {
+        engineWorkerFailureRef.current[i] = null;
         analysisOwnerSeqRef.current[i] += 1;
         analyzeSeqRef.current[i] += 1;
         lastAnalyzedFenRef.current[i] = null;
@@ -584,6 +664,7 @@ export function useAdminEngine({ games }) {
           return nextMoves;
         });
       } else {
+        engineWorkerFailureRef.current[i] = null;
         lastAnalyzedFenRef.current[i] = null;
         lastAnalyzeOkRef.current[i] = false;
         emptyAnalyzeCountRef.current[i] = 0;

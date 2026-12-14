@@ -25,6 +25,7 @@ import {
   discardLocalIncompleteSearch,
   discardRoomIncompleteSearch,
   loadLocalTrainingGame,
+  loadPlayTrainingMirrorScores,
   localTrainingGamePath,
   localTrainingIndexPath,
   roomTrainingPath,
@@ -38,6 +39,9 @@ function createMockRtdb(seed = {}) {
   return {
     db: {},
     ref: (_db, path) => ({ path }),
+    orderByKey: () => ({ type: 'orderByKey' }),
+    limitToFirst: (limit) => ({ type: 'limitToFirst', limit }),
+    query: (reference, ...constraints) => ({ path: reference.path, constraints }),
     get: async ({ path }) => ({ exists: () => store.has(path), val: () => store.get(path) }),
     set: async ({ path }, value) => { store.set(path, value); },
     update: async ({ path }, value) => {
@@ -68,12 +72,77 @@ function createMockRtdb(seed = {}) {
   };
 }
 
+function mockLocalCallable(rtdb) {
+  return async (name, data) => {
+    const path = localTrainingGamePath('u1', data.gameId);
+    const current = rtdb._store.get(path);
+    if (name === 'claimLocalGameSessionCallable') {
+      if (current && current.sync?.gameOwnerSessionId && !data.takeover
+        && (current.sync.gameOwnerSessionId !== data.gameSessionId || current.sync.trainingOwnerSessionId !== data.trainingSessionId)) {
+        const error = new Error('resume requires takeover'); error.code = 'functions/failed-precondition'; throw error;
+      }
+      const record = {
+        ...(current || { uid: 'u1', meta: { kind: 'local', gameId: data.gameId, status: 'active', createdAt: Date.now() }, gameState: { fen: 'start', moveHistory: [] }, training: {} }),
+        training: { ...(current?.training || {}), session: { ...(current?.training?.session || {}), ownerSessionId: data.trainingSessionId } },
+        sync: { ...(current?.sync || {}), gameOwnerSessionId: data.gameSessionId, trainingOwnerSessionId: data.trainingSessionId },
+        activeSessions: { [data.gameSessionId]: { schemaVersion: 1, gameOwnerSessionId: data.gameSessionId,
+          trainingOwnerSessionId: data.trainingSessionId, startedAt: Date.now(), lastActiveAt: Date.now() } },
+      };
+      rtdb._store.set(path, record);
+      rtdb._store.set(localTrainingIndexPath('u1'), { currentLocalGameId: data.gameId, updatedAt: Date.now() });
+      return { ok: true, record };
+    }
+    if (name === 'saveLocalGameSnapshotCallable') {
+      if (!current || current.sync?.gameOwnerSessionId !== data.gameSessionId
+        || current.sync?.trainingOwnerSessionId !== data.trainingSessionId) {
+        const error = new Error('stale owner'); error.code = 'functions/aborted'; throw error;
+      }
+      const record = { ...data.snapshot, activeSessions: current.activeSessions };
+      rtdb._store.set(path, record);
+      rtdb._store.set(localTrainingIndexPath('u1'), { currentLocalGameId: data.gameId, updatedAt: Date.now() });
+      return { ok: true, record };
+    }
+    if (name === 'discardLocalGameDraftCallable') {
+      const record = rtdb._store.get(path);
+      if (!record || record.sync?.gameOwnerSessionId !== data.gameSessionId
+        || record.sync?.trainingOwnerSessionId !== data.trainingSessionId) {
+        const error = new Error('stale owner'); error.code = 'functions/aborted'; throw error;
+      }
+      record.training.state = { ...record.training.state, draft: null, discardedDraft: { searchStatus: 'discarded' } };
+      return { ok: true, discarded: true };
+    }
+    throw new Error(`Unexpected mock callable: ${name}`);
+  };
+}
+
+async function claimMockLocalGame(rtdb, gameId, gameSessionId, trainingSessionId) {
+  return mockLocalCallable(rtdb)('claimLocalGameSessionCallable', { gameId, gameSessionId, trainingSessionId });
+}
+
 test('training game identity: room uses roomId, local uses stable localTrainingGameId', () => {
   assert.deepEqual(getTrainingGameIdentity({ roomId: 'room123' }), { kind: PLAY_TRAINING_GAME_KIND.ROOM, gameId: 'room123' });
   assert.deepEqual(getTrainingGameIdentity({ localTrainingGameId: 'ltg_abc' }), { kind: PLAY_TRAINING_GAME_KIND.LOCAL, gameId: 'ltg_abc' });
   assert.equal(getTrainingGameIdentity({}), null);
   assert.equal(isSameTrainingGame({ kind: 'local', gameId: 'a' }, { kind: 'local', gameId: 'a' }), true);
   assert.equal(isSameTrainingGame({ kind: 'local', gameId: 'a' }, { kind: 'room', gameId: 'a' }), false);
+});
+
+test('training score reads use the canonical 48-hour saved-game record', async () => {
+  const uid = 'student_review';
+  const gameId = 'play_review';
+  const calls = [];
+  const api = {
+    db: {}, ref: (_db, path) => ({ path }),
+    get: async (reference) => {
+      calls.push(reference.path);
+      return { exists: () => true, val: () => ({ scoresByPly: { '4': {
+        winningAccuracyCpl: 0, qualityTag: 'best', turnKey: 'turn_4', completedAt: 1234
+      } } }) };
+    },
+  };
+  const scores = await loadPlayTrainingMirrorScores({ uid, gameId }, { rtdb: api });
+  assert.deepEqual(scores, { '4': { winningAccuracyCpl: 0, qualityTag: 'best', turnKey: 'turn_4', completedAt: 1234 } });
+  assert.deepEqual(calls, [`liveBoards/${uid}/savedPlayGames/${gameId}`]);
 });
 
 test('activation: FEN-loaded => first student turn eligible', () => {
@@ -184,13 +253,16 @@ test('mocked persistence: room training save respects training ownership and dra
 
 test('mocked persistence: local snapshot save blocks stale game/training owners, takeover works, restore validates', async () => {
   const rtdb = createMockRtdb();
+  await claimMockLocalGame(rtdb, 'g1', 'gsA', 'tsA');
   const first = await saveLocalTrainingGameSnapshot({
     uid: 'u1', gameId: 'g1', mode: 'ai', startingFen: 'start',
     gameState: { fen: 'f1', moveHistory: [], sideToMove: 'w' },
     trainingState: { config: { enabled: true, level: 1 }, draft: null },
     gameSessionId: 'gsA', trainingSessionId: 'tsA',
-  }, { rtdb });
+  }, { rtdb, callable: mockLocalCallable(rtdb) });
   assert.equal(first.ok, true);
+  assert.equal(rtdb._store.get(localTrainingGamePath('u1', 'g1')).activeSessions.gsA.schemaVersion, 1,
+    'ordinary game snapshots merge around the server-owned live-session marker');
 
   const stale = await saveLocalTrainingGameSnapshot({
     uid: 'u1', gameId: 'g1', mode: 'ai', startingFen: 'start',
@@ -201,25 +273,52 @@ test('mocked persistence: local snapshot save blocks stale game/training owners,
   assert.equal(stale.ok, false);
   assert.equal(stale.stale, true);
 
-  const takeover = await takeOverLocalTrainingGame({ uid: 'u1', gameId: 'g1', gameSessionId: 'gsB', trainingSessionId: 'tsB' }, { rtdb });
+  const takeover = await takeOverLocalTrainingGame({ uid: 'u1', gameId: 'g1', gameSessionId: 'gsB', trainingSessionId: 'tsB' }, { rtdb, callable: mockLocalCallable(rtdb) });
   assert.equal(takeover.ok, true);
   const after = await saveLocalTrainingGameSnapshot({
     uid: 'u1', gameId: 'g1', mode: 'ai', startingFen: 'start',
     gameState: { fen: 'f2', moveHistory: [{ san: 'e4' }], sideToMove: 'b' },
     trainingState: { config: { enabled: true, level: 1 } },
     gameSessionId: 'gsB', trainingSessionId: 'tsB',
-  }, { rtdb });
+  }, { rtdb, callable: mockLocalCallable(rtdb) });
   assert.equal(after.ok, true);
+
+  const compactPath = localTrainingGamePath('u1', 'g1');
+  const compact = rtdb._store.get(compactPath);
+  compact.gameState.moveHistory = [];
+  compact.meta.reviewGamePath = 'liveBoards/u1/savedPlayGames/g1';
+  rtdb._store.set(compactPath, compact);
+  rtdb._store.set('liveBoards/u1/savedPlayGames/g1', {
+    gameId: 'g1', status: 'active', finished: false, fen: 'f2',
+    moveHistory: [{ san: 'e4' }],
+  });
 
   const loaded = await loadLocalTrainingGame({ uid: 'u1' }, { rtdb });
   assert.equal(loaded.ok, true);
   assert.equal(loaded.gameId, 'g1');
   assert.equal(loaded.snapshot.gameState.fen, 'f2');
+  assert.equal(loaded.snapshot.gameState.moveHistory.length, 1,
+    'resume rehydrates the one canonical move list from the Teacher-review record');
   assert.equal(rtdb._store.get(localTrainingIndexPath('u1')).currentLocalGameId, 'g1');
+});
+
+test('local snapshot writer rejects an oversized record before an unbounded record can be persisted', async () => {
+  const rtdb = createMockRtdb();
+  const result = await saveLocalTrainingGameSnapshot({
+    uid: 'u_large', gameId: 'local_large', mode: 'local', startingFen: 'start',
+    gameState: { fen: 'f1', moveHistory: [] },
+    trainingState: { completedTurns: { large: { turnKey: 'large', payload: 'x'.repeat(520 * 1024) } } },
+    gameSessionId: 'gsLarge', trainingSessionId: 'tsLarge',
+  }, { rtdb });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'snapshot-too-large');
+  assert.equal(rtdb._store.has(localTrainingGamePath('u_large', 'local_large')), false);
+  assert.equal(rtdb._store.has(localTrainingIndexPath('u_large')), false);
 });
 
 test('local incomplete search discard removes draft without touching completed/snapshot game state', async () => {
   const rtdb = createMockRtdb();
+  await claimMockLocalGame(rtdb, 'g1', 'gsA', 'tsA');
   await saveLocalTrainingGameSnapshot({
     uid: 'u1', gameId: 'g1', mode: 'local', startingFen: 'start',
     gameState: { fen: 'f1', moveHistory: [], sideToMove: 'w' },
@@ -230,8 +329,8 @@ test('local incomplete search discard removes draft without touching completed/s
       completedTurns: { done: { turnKey: 'done' } },
     },
     gameSessionId: 'gsA', trainingSessionId: 'tsA',
-  }, { rtdb });
-  const discarded = await discardLocalIncompleteSearch({ uid: 'u1', gameId: 'g1', trainingSessionId: 'tsA' }, { rtdb });
+  }, { rtdb, callable: mockLocalCallable(rtdb) });
+  const discarded = await discardLocalIncompleteSearch({ uid: 'u1', gameId: 'g1', trainingSessionId: 'tsA' }, { rtdb, callable: mockLocalCallable(rtdb) });
   assert.equal(discarded.ok, true);
   assert.equal(discarded.discarded, true);
   const snap = rtdb._store.get(localTrainingGamePath('u1', 'g1'));

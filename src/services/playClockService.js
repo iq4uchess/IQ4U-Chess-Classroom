@@ -19,9 +19,10 @@
 // handleClockStartPause early-returns on !currentRoom/!user?.uid yet the button has no disabled
 // branch (blueprint §24).
 
-import { ref, set, runTransaction } from "firebase/database";
+import { ref, set } from "firebase/database";
 import { db, startRoomClock } from "./firebase";
 import { DEFAULT_CLOCK_MS } from "../constants/playConstants.js";
+import { finishRoomByClock as finishRoomByClockRequest } from "./authorizationClient.js";
 
 // Set button handler. Outside a room it applies locally; inside a room it runs a `gameConfig`
 // transaction (locked = true) then writes `clockState` + clears `clockResult`.
@@ -160,18 +161,12 @@ export const handleClockStartPause = async (ctx) => {
   }
 };
 
-// Flag-fall transaction. Called from the clock tick when a side's time hits zero. Idempotent:
-// only writes if no result is already present (`current || {...}`).
-export const recordClockResult = (roomId, uid, winnerColor) => {
-  if (!roomId || !uid) return;
-  runTransaction(
-    ref(db, `rooms/${roomId}/clockResult`),
-    (current) =>
-      current || {
-        winner: winnerColor,
-        endedAt: serverTimestamp(),
-        by: uid
-      },
-    { applyLocally: false }
-  ).catch(() => {});
+// Server-authoritative flag fall. The callable derives the flagged side from
+// the persisted clock and atomically ends the room, clock, and game result.
+export const recordClockResult = (roomId, uid) => {
+  if (!roomId || !uid) return Promise.resolve(null);
+  return finishRoomByClockRequest({ roomId }).catch((error) => {
+    console.error("[play] failed to save room clock result", error?.code || error);
+    return null;
+  });
 };

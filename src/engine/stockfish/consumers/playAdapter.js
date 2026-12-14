@@ -12,7 +12,7 @@
 // PRESERVED DEFECT B1: nothing here stops the worker on unmount — `stopEngine` is still
 // called only from Reset/Stop, exactly as before (see blueprint §24).
 
-import { createStockfishWorker } from "../workerFactory.js";
+import { createStockfishWorker, terminateStockfishWorker } from "../workerFactory.js";
 import { appendEngineLog } from "../../../utils/playEngineLog.js";
 import { getPlayStrengthConfig } from "./playStrengthConfig.js";
 import { chooseLevelOneMove, chooseLevelZeroMove } from "./playLevelZeroWeakening.js";
@@ -71,6 +71,28 @@ export const ensureEngine = (engineRef) => {
     }
   };
 
+  worker.onerror = (event) => {
+    const message = event?.error?.message || event?.message || "Stockfish Play worker failed";
+    appendEngineLog({ type: "error", workerId: state.id, line: message, timestamp: Date.now() });
+    state.error = message;
+    if (state.cancelRequest) {
+      const cancel = state.cancelRequest;
+      state.cancelRequest = null;
+      cancel(null);
+    }
+    if (state.resolveBest) {
+      const resolve = state.resolveBest;
+      state.resolveBest = null;
+      resolve(null);
+    }
+    if (state.readyResolver) {
+      state.readyResolver();
+      state.readyResolver = null;
+    }
+    try { terminateStockfishWorker(worker); } catch {}
+    if (engineRef.current === state) engineRef.current = null;
+  };
+
   try {
     appendEngineLog({ type: "command", line: "uci", timestamp: Date.now() });
     worker.postMessage("uci");
@@ -106,7 +128,7 @@ export const stopEngine = (engineRef, aiMoveTimerRef, aiThinkingRef, aiMoveReque
       state.worker.postMessage("stop");
     } catch {}
     try {
-      state.worker.terminate();
+      terminateStockfishWorker(state.worker);
     } catch {}
   }
   engineRef.current = null;

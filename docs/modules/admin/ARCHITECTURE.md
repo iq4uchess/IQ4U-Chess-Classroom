@@ -1,8 +1,8 @@
 Module: Admin
 Document: Architecture
-Version: 1.2
-Last Updated: 2026-11-25
-Last Verified: 2026-11-25
+Version: 1.5
+Last Updated: 2026-12-09
+Last Verified: 2026-12-09
 Verified Against: working-tree source
 Lifecycle: Current
 Priority: 1
@@ -48,10 +48,29 @@ is not inserted as a player participant. Play joins these Admin matches through 
 
 - Board grid/list: user-selected 1–12 `BoardCard` components (default 1), driven by `useChessgroundBoards` + `useAdminEngine`; per-board state is indexed independently. Hiding boards clears their watch and analysis state; expanding creates fresh boards. Every Admin visit starts with unassigned boards and requires manual watch selection.
 - Watch selector: `BoardCard` passes the current board size into `WatchSelector`, which caps the native select to `min(100%, boardSize)` so it stays board-width on wide List layouts and shrinks with the board (`BoardCard.jsx:69`; `WatchSelector.jsx:1-9`).
+- Offline student games are discovered from each watched `liveBoards/{uid}` snapshot. The compact
+  saved-game index (`adminWatchIndex/savedGames/{uid}`) carries `email`/`label` per game, so offline
+  labels prefer the index and only fall back to a platform-admin-only
+  `listAuthorizationAccountsCallable` request when the index label is missing; labels show the email
+  prefix and retain Finished/Left state. Non-platform admins do not request the full account directory.
+- Presence child events are coalesced: `listenAdminPresence` batches `onChildAdded/Changed/Removed`
+  into a single ~50 ms fallback publish instead of rebuilding the online list per event. The lazily
+  created history-normalization worker is terminated on Admin unmount (`useEngineTeardown`) and
+  recreated on demand; saved-game notation drops late worker output whose FEN no longer matches the
+  board (`useAdminWatch`).
+- `GameAnalysisPanel` and `useAdminGameAnalysis` own an on-demand, session-only PGN/SAN analysis
+  workflow. The dedicated service owns the Stockfish Lite worker, depth/time limits, and metric
+  calculation; this workflow is independent of the Admin live-board engine toggle.
 - Training Move Assessment: Admin displays Winning Accuracy, a prominent Decision Making Quality badge, and Best Move by default; a closed native disclosure contains engine details (`EnginePanel.jsx:493-647`; `TrainingScoreResult.jsx:99-158`).
 - Engine panel: `EngineSettingsBar` + `useAdminEngine` (MultiPV arrows).
 - Watch: `useAdminWatch` subscribes to student `liveBoards/{uid}`.
 - Locks: `useAnswerLock` / `useUndoLock` / `useBoardControlsLock` write `answerLocks/{uid}` / `undoLocks/{uid}` / `boardControlsLocks/{uid}`.
+- Teacher controls use callable-backed writes (`setTeacherControlCallable`) that project to the
+  existing student lock booleans; listeners remain on those lock nodes. Teacher/student session
+  membership and per-teacher view generations live server-side in
+  `studentTeachingControl/{studentUid}`. Ending a session clears active locks, annotations and
+  live-board/watch-index projections while retaining saved-game archives and audit receipts
+  (`functions/src/teachingSessions.js`).
 
 ## Cross-module dependencies
 

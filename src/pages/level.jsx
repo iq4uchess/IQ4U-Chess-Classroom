@@ -1,11 +1,13 @@
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { lessonManifest } from "../lessons/manifest.js";
+import { validateLessonForLevel } from "../utils/lessonAccess.js";
 
 export default function Level() {
   const { levelId } = useParams();
   const navigate = useNavigate();
-  const { user, loading } = useAuth();
+  const { user, loading, canAccessLesson } = useAuth();
+  const access = user ? canAccessLesson(levelId) : { allowed: false, reason: "not-logged-in" };
 
   /* ================= LEVEL FILTER RULES (LOCKED) ================= */
   const LEVEL_FILTERS = {
@@ -38,6 +40,15 @@ export default function Level() {
   const handleLessonClick = async (lesson) => {
     if (!lesson.id) {
       alert("This lesson is missing an ID. Please contact admin.");
+      return;
+    }
+    if (!validateLessonForLevel(lesson.id, levelId)) {
+      alert("This lesson does not belong to the requested level.");
+      return;
+    }
+    const access = canAccessLesson(levelId);
+    if (!access.allowed) {
+      alert("You are not authorized to open lessons in this level.");
       return;
     }
 
@@ -82,9 +93,20 @@ export default function Level() {
           <p>Please login to continue.</p>
         </div>
       )}
+      {user && loading === false && !access.allowed && (
+        <div className="card" style={{ marginTop: "24px", textAlign: "center" }}>
+          <p>
+            {access.reason === "permission-denied"
+              ? "You are not authorized to access lessons in this level."
+              : access.reason === "account-not-active"
+                ? "Your account is not active."
+                : "Lesson access is not available for your account."}
+          </p>
+        </div>
+      )}
 
       {/* ===== EMPTY STATE ===== */}
-      {user && lessonsForLevel.length === 0 && (
+      {user && access.allowed && lessonsForLevel.length === 0 && (
         <div
           className="card"
           style={{ marginTop: "24px", textAlign: "center" }}
@@ -94,7 +116,7 @@ export default function Level() {
       )}
 
       {/* ===== LESSON LIST ===== */}
-      {user && lessonsForLevel.length > 0 && (
+      {user && access.allowed && lessonsForLevel.length > 0 && (
         <div
           style={{
             display: "grid",

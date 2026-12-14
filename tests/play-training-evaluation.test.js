@@ -528,6 +528,6 @@ test('runUciEvaluation ends a silent worker with a phase-specific timeout instea
 
 test('buildEvaluationCommands uses fixed depth and retains optional searchmoves support for adapter consumers', () => {
   const cmds = buildEvaluationCommands({ fen: 'FEN', movetimeMs: 123, searchMoves: ['e2e4'] });
-  assert.deepEqual(cmds, ['ucinewgame', 'position fen FEN', 'go searchmoves e2e4 depth 18']);
+  assert.deepEqual(cmds, ['ucinewgame', 'position fen FEN', 'go depth 18 searchmoves e2e4']);
   assert.deepEqual(buildEvaluationCommands({ fen: 'FEN', depthLimit: 18 }), ['ucinewgame', 'position fen FEN', 'go depth 18']);
 });

@@ -8,6 +8,14 @@ firebase deploy --only hosting
 npm.cmd run deploy:hosting
 npx playwright test
 
+
+
+BUGS List
+
+ 
+ admin reset not wrking
+ 
+
 ________________________________________________________________________________________
 
  **project-ல் உள்ள எல்லா மாற்றங்களையும் ஒரே முறையில் stage** செய்யும் flow இதோ. PowerShell-ல் ஒவ்வொரு command-ஐயும் தனித்தனியாக இயக்குங்கள்.
@@ -361,8 +369,8 @@ MAIA-2 - ALL MOVES AT LEVELS 0-10, AND FROM AI MOVE 6 AT LEVELS 3-10
 | 0 | 1100 | 1100 | 10.000 |
 | 1 | 1200 | 1200 | 8.000 |
 | 2 | 1300 | 1300 | 5.000 |
-| 3 | 1400 | 1400 | 3.000 |
-| 4 | 1500 | 1500 | 2.000 |
+| 3 | 1400 | 1400 | 1.300 |
+| 4 | 1500 | 1500 | 0.600 |
 | 5 | 1600 | 1600 | 1.500 |
 | 6 | 1700 | 1700 | 1.000 |
 | 7 | 1800 | 1800 | 0.800 |
@@ -374,6 +382,10 @@ Maia has 11 rating buckets: below 1100, 1100-1199, ..., 1900-1999, and 2000+. Di
 Levels 9 (2000) and 10 (2100) share Maia's top bucket; their temperatures differentiate the
 Play levels. On Levels 3-10, `AI move 6` means after the AI has already made five moves, regardless
 of whether it is playing White or Black.
+
+Play samples all legal moves with minimum probability 0.01 and random sampling; Levels 3 and 4
+use the updated temperatures above. Their first five AI moves still use the existing Stockfish
+opening route before Maia takes over.
 
 The existing first-move a-/h-pawn restriction remains in effect. Stockfish failure falls back to
 Maia. All provider moves continue through the same Play turn/FEN checks and board application;

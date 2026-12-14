@@ -29,7 +29,7 @@ function parseInfoLines(lines, expectedMultipv) {
   return result.slice(0, expectedMultipv);
 }
 
-function analyzePosition(worker, fen, multipv, timeMs) {
+function analyzePosition(engineWorker, fen, multipv, timeMs) {
   return new Promise((resolve) => {
     const lines = [];
     let done = false;
@@ -42,34 +42,51 @@ function analyzePosition(worker, fen, multipv, timeMs) {
       } else if (msg.startsWith("bestmove")) {
         done = true;
         if (timeoutId) clearTimeout(timeoutId);
-        worker.removeEventListener("message", handler);
+        engineWorker.removeEventListener("message", handler);
+        engineWorker.removeEventListener("error", onError);
         try {
-          worker.postMessage("stop");
+          engineWorker.postMessage("stop");
         } catch {}
         resolve({ lines: parseInfoLines(lines, multipv) });
       }
     };
 
-    worker.addEventListener("message", handler);
+    const onError = (event) => {
+      if (done) return;
+      done = true;
+      if (timeoutId) clearTimeout(timeoutId);
+      engineWorker.removeEventListener("message", handler);
+      engineWorker.removeEventListener("error", onError);
+      const error = event?.error || new Error(event?.message || "Stockfish tactics worker failed");
+      console.error("Stockfish tactics analysis stopped:", error.message || error);
+      if (worker === engineWorker) worker = null;
+      try { terminateStockfishWorker(engineWorker); } catch {}
+      resolve({ lines: parseInfoLines(lines, multipv), error });
+    };
+
+    engineWorker.addEventListener("message", handler);
+    engineWorker.addEventListener("error", onError);
 
     timeoutId = setTimeout(() => {
       if (!done) {
         done = true;
-        worker.removeEventListener("message", handler);
+        engineWorker.removeEventListener("message", handler);
+        engineWorker.removeEventListener("error", onError);
         try {
-          worker.postMessage("stop");
+          engineWorker.postMessage("stop");
         } catch {}
         resolve({ lines: parseInfoLines(lines, multipv) });
       }
     }, timeMs + 500);
 
     try {
-      worker.postMessage("position fen " + fen);
-      worker.postMessage("setoption name MultiPV value " + multipv);
-      worker.postMessage("go movetime " + timeMs);
+      engineWorker.postMessage("position fen " + fen);
+      engineWorker.postMessage("setoption name MultiPV value " + multipv);
+      engineWorker.postMessage("go movetime " + timeMs);
     } catch {
       if (timeoutId) clearTimeout(timeoutId);
-      worker.removeEventListener("message", handler);
+      engineWorker.removeEventListener("message", handler);
+      engineWorker.removeEventListener("error", onError);
       resolve({ lines: [] });
     }
   });
@@ -98,6 +115,7 @@ export function createTacticsEngine() {
         }
       } else if (msg === "readyok") {
         newWorker.removeEventListener("message", onMessage);
+        newWorker.removeEventListener("error", onError);
         worker = newWorker;
         resolve({
           worker,
@@ -118,6 +136,8 @@ export function createTacticsEngine() {
 
     const onError = (err) => {
       cleanup();
+      if (worker === newWorker) worker = null;
+      try { terminateStockfishWorker(newWorker); } catch {}
       reject(err);
     };
 

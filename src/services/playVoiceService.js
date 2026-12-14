@@ -28,7 +28,7 @@
 // with an alert on `!currentRoom`, no-op on `!user?.uid`) and `toggleVoiceMic` early-returns when
 // no stream exists — both preserved verbatim (blueprint §24).
 
-import { ref, set, get, update, onValue, push, serverTimestamp } from "firebase/database";
+import { ref, set, get, update, onValue, push, serverTimestamp, runTransaction } from "firebase/database";
 import { db } from "./firebase";
 import { VOICE_RTC_CONFIG } from "../constants/playConstants.js";
 import { describeRtcError } from "../utils/playVoiceRtc.js";
@@ -266,6 +266,15 @@ export const acceptRoomVoiceCall = async (ctx, { silent = false } = {}) => {
     ctx.setVoiceError?.("");
     const callSnap = await get(ref(db, `rooms/${ctx.currentRoom}/voiceCall`));
     const liveCall = callSnap.exists() ? (callSnap.val() || {}) : null;
+    if (liveCall && !liveCall.answer && Date.now() - Number(liveCall.createdAt || 0) >= 60_000) {
+      await runTransaction(ref(db, `rooms/${ctx.currentRoom}/voiceCall`), (current) => {
+        if (!current || current.answer || current.callId !== liveCall.callId
+          || Date.now() - Number(current.createdAt || 0) < 60_000) return;
+        return null;
+      }, { applyLocally: false });
+      if (!silent) alert("Live Chat invite expired. Ask opponent to start again.");
+      return;
+    }
     const offer = liveCall?.offer || ctx.voiceIncomingOfferRef.current;
     if (!offer) {
       if (!silent) alert("Live Chat invite expired. Ask opponent to start again.");
@@ -337,8 +346,23 @@ export const listenVoiceCall = (ctx) => {
   if (!ctx.user?.uid) return () => {};
 
   const callRef = ref(db, `rooms/${ctx.currentRoom}/voiceCall`);
+  let expiryTimer = null;
   const unsub = onValue(callRef, (snap) => {
     const data = snap.exists() ? snap.val() : null;
+    if (expiryTimer) clearTimeout(expiryTimer);
+    expiryTimer = null;
+    if (data && !data.answer && Number(data.createdAt) > 0) {
+      const expectedCallId = data.callId;
+      const expectedCreatedAt = Number(data.createdAt);
+      const delay = Math.max(0, 60_000 - (Date.now() - expectedCreatedAt));
+      expiryTimer = setTimeout(() => {
+        runTransaction(callRef, (current) => {
+          if (!current || current.answer || current.callId !== expectedCallId
+            || Number(current.createdAt) !== expectedCreatedAt || Date.now() - expectedCreatedAt < 60_000) return;
+          return null;
+        }, { applyLocally: false }).catch(() => {});
+      }, delay);
+    }
     if (!data || data.active === false || data.endedAt) {
       if (ctx.voicePeerRef.current) {
         cleanupVoicePeer(ctx);
@@ -378,6 +402,7 @@ export const listenVoiceCall = (ctx) => {
   });
 
   return () => {
+    if (expiryTimer) clearTimeout(expiryTimer);
     if (typeof unsub === "function") {
       try { unsub(); } catch {}
     }

@@ -1,8 +1,8 @@
 Module: Admin
 Document: Wiring
-Version: 1.1
-Last Updated: 2026-11-23
-Last Verified: 2026-11-23
+Version: 1.2
+Last Updated: 2026-11-29
+Last Verified: 2026-11-29
 Verified Against: working-tree source
 Lifecycle: Current
 Priority: 2
@@ -31,6 +31,10 @@ Owner: Docs System
 - Writes: `updateRoomBoard` (`:300`), `updateLiveBoard` (`:716`), `setUndoLock` (`:766`),
   `setAnswerLock` (`:813`), `setBoardControlsLock` (`:858+`).
 - History: `listenMoveHistory` (`:953`).
+- Offline game labels: platform admins call `listAuthorizationAccounts` to resolve saved game
+  UIDs to account email prefixes; student game records remain under `liveBoards/{uid}/savedPlayGames`.
+- Game analysis: Admin's Game Analysis panel starts its isolated Stockfish Lite worker only after
+  submit and stores the PGN/SAN and result in page memory for the current session.
 - Match setup: `useMatchLink` → `createMatchRoom` writes selected minutes to `clockState`
   and returns White/Black links. Admin owns the room as creator and watches through Live Games;
   it is not inserted as a player participant.

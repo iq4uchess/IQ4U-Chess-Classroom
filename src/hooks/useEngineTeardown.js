@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import {
   terminateStockfishWorker
 } from "../engine/stockfish/workerFactory.js";
+import { terminateAdminHistoryWorker } from "../services/adminHistoryNormalization.js";
 
 // Engine teardown (P29) — E12.
 //
@@ -23,6 +24,9 @@ export function useEngineTeardown({
       engineWorkersRef.current.forEach((w) => {
         terminateStockfishWorker(w);
       });
+      // Release the lazily created history-normalization worker on unmount; it is
+      // recreated on demand. Pending normalizations fall back to the main thread.
+      terminateAdminHistoryWorker();
     };
   }, []);
 }

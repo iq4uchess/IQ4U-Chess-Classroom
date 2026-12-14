@@ -1,13 +1,13 @@
 Module: Root
 Document: README
-Version: 1.32
-Last Updated: 2026-11-23
-Last Verified: 2026-11-23
+Version: 1.34
+Last Updated: 2026-11-29
+Last Verified: 2026-11-29
 Verified Against: 0e4d373fba933c20dce5884545addd0794260179
 Parent SHA (phase SVC4 baseline): 69b706a5b9d104f8edc28e543d4a38a1a566d639
 Lifecycle: Current
 Priority: 1
-Related Documents: ARCHITECTURE.md, INDEX.md, AI/AI-WORKFLOW.md, GLOSSARY.md, CODE-OWNERSHIP.md, GETTING-STARTED.md
+Related Documents: ARCHITECTURE.md, INDEX.md, AI/AI-WORKFLOW.md, engine/STOCKFISH-LITE-MIGRATION-PLAN.md, GLOSSARY.md, CODE-OWNERSHIP.md, GETTING-STARTED.md
 Owner: Docs System
 
 # IQ4U Chess Lessons — Documentation Index
@@ -81,9 +81,14 @@ documented in `ARCHITECTURE.md` (evidence: `package.json:18-25`, `src/App.jsx:5-
 |---|---|
 | Debug a bug | `<module>/DEBUG-GUIDE.md` → `<module>/FILE-MAP.md` |
 | Add a feature | `<module>/README.md` → `<module>/ARCHITECTURE.md` |
+| Add a language / lesson translation | `modules/lessons/MULTILINGUAL.md` |
 | Understand data / Firebase | `firebase/SCHEMA.md` |
 | Engine / Stockfish question | `engine/STOCKFISH.md` → `engine/UCI-PROTOCOL.md` |
+| Continue the Stockfish 19 Lite migration | `engine/STOCKFISH-LITE-MIGRATION-PLAN.md` |
+| Implement or resume the AI Match Lab (`/games`) | `engine/AI-MATCH-LAB-PLAN.md` |
 | Plan or resume Maia for Play with AI | `modules/play/MAIA-INTEGRATION-PLAN.md` |
+| Continue the Maia Rapid INT8-FP16 migration | `modules/play/MAIA-INT8-FP16-MIGRATION-PLAN.md` |
+| Plan or resume Play move scoring and mobile board gestures | `modules/play/AUTO-MOVE-SCORING-MOBILE-GESTURES-PLAN.md` |
 | AI task guardrails | `AI/AI-RULES.md` |
 | Set up the project | `GETTING-STARTED.md` |
 | Find who owns a file | `CODE-OWNERSHIP.md` |
@@ -103,6 +108,7 @@ Before modifying production code, an AI assistant MUST:
 - INDEX.md
 - AI/AI-WORKFLOW.md
 - AI/AI-RULES.md
+- engine/STOCKFISH-LITE-MIGRATION-PLAN.md
 - GLOSSARY.md
 - CODE-OWNERSHIP.md
 - GETTING-STARTED.md

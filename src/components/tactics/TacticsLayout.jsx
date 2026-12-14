@@ -10,6 +10,7 @@ import BoardAnnotationSync from "../shared/BoardAnnotationSync.jsx";
 export default function TacticsLayout({
   user,
   navigate,
+  engineError,
   boardSize,
   handleResize,
   handleUndo,
@@ -56,6 +57,11 @@ export default function TacticsLayout({
   return (
     <div className="play-page tactics-page">
       <TacticsHeader user={user} navigate={navigate} />
+      {engineError ? (
+        <div role="alert" aria-live="assertive" style={{ margin: "8px 12px", padding: "8px 10px", borderRadius: 8, color: "#991b1b", background: "#fee2e2", fontSize: 13 }}>
+          {engineError}
+        </div>
+      ) : null}
       <TacticsBoard
         boardSize={boardSize}
         handleResize={handleResize}

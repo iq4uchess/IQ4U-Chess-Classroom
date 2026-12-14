@@ -1,13 +1,13 @@
 Module: Play
 Document: README
-Version: 1.37
-Last Updated: 2026-11-25
-Last Verified: 2026-11-25
-Verified Against: working-tree source at a5a04d048745750261aa543cb3f588f7fa245ffb
+Version: 1.38
+Last Updated: 2026-11-29
+Last Verified: 2026-11-29
+Verified Against: current working-tree source
 Parent SHA (phase SVC5 baseline): 5903768f50287ec7fd22e3ec5e759359f4808c39
 Lifecycle: Current
 Priority: 1
-Related Documents: ARCHITECTURE.md, FILE-MAP.md, WIRING.md, DEBUG-GUIDE.md, DATA-FLOW.md, TRAINING.md, MAIA-INTEGRATION-PLAN.md, STATE-OWNERSHIP.md, REF-OWNERSHIP.md, EVENT-FLOW.md, RENDER-TREE.md, CHANGE-IMPACT.md, BUG-HISTORY.md, GLOSSARY.md, ../README.md, ../ARCHITECTURE.md, ../INDEX.md
+Related Documents: ARCHITECTURE.md, FILE-MAP.md, WIRING.md, DEBUG-GUIDE.md, DATA-FLOW.md, TRAINING.md, AUTO-MOVE-SCORING-MOBILE-GESTURES-PLAN.md, MAIA-INTEGRATION-PLAN.md, STATE-OWNERSHIP.md, REF-OWNERSHIP.md, EVENT-FLOW.md, RENDER-TREE.md, CHANGE-IMPACT.md, BUG-HISTORY.md, GLOSSARY.md, ../README.md, ../ARCHITECTURE.md, ../INDEX.md
 Owner: Docs System
 
 # Play Module
@@ -21,7 +21,7 @@ Owner: Docs System
 
 ### Current Play with AI engine
 
-Local Play with AI uses Maia-2 Levels 0-10, labeled 1100-2100 Elo. For Levels 3-10, a separate Stockfish worker handles the AI's first five moves using the exact depth/time table in `playOpeningConfig.js`; later turns use Maia. Levels 0-2 use Maia throughout. Play does not query the local opening book; its lookup code and builder have been removed. If Stockfish cannot initialize or return a move, Maia is the fallback. The existing first-move rook-pawn restriction, move application, and room/Firebase flow remain in place. Stockfish is also used by Admin, Tactics Trainer, and Play training analysis. See `MAIA-INTEGRATION-PLAN.md` for engine details.
+Local Play with AI uses Maia-2 Levels 0-10, labeled 1100-2100 Elo. For Levels 3-10, a separate Stockfish worker handles the AI's first five moves using the exact depth/time table in `playOpeningConfig.js`; later turns use Maia. Levels 0-2 use Maia throughout. Play does not query the local opening book; its lookup code and builder have been removed. If Stockfish cannot initialize or return a move, Maia is the fallback. The existing first-move rook-pawn restriction, move application, and room/Firebase flow remain in place. Stockfish is also used by Admin, Tactics Trainer, and Play training analysis. See `MAIA-INTEGRATION-PLAN.md` for engine details and `MAIA-INT8-FP16-MIGRATION-PLAN.md` for the active model migration.
 
 `Play` is the local + online chess playground page. Admin-generated match links use a separate
 path: each link claims a White or Black seat through `src/services/adminMatchService.js`. The
@@ -142,7 +142,9 @@ Play consumers).
 - Admin/classroom mirroring: writes `liveBoards/{uid}`; obeys admin-pushed positions and
   the `undoLocks/{uid}` flag.
 - Opportunity Training: topic-specific opportunity validation, Search Accuracy and Missed
-  lists, plus Stockfish-based Winning Accuracy and Decision Making Quality. Play uses same-root
+  lists, plus Stockfish-based Winning Accuracy and Decision Making Quality. The Play Settings
+  validation switch also scores each move by the saved student side while Training Mode is off.
+  Touch-only circle and hold-drag arrow gestures use the existing Admin annotation sync. Play uses same-root
   depth-18 CPL-based Winning Accuracy; PlayOnline retains the legacy calculation. See
   `TRAINING.md` for formulas and search details.
 

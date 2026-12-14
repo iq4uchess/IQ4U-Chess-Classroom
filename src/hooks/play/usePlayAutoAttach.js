@@ -30,6 +30,7 @@ export function usePlayAutoAttach(deps) {
     currentRoom,
     userRoomId,
     setCurrentRoom,
+    setAiMode,
     setIsParticipant,
     setSpectating,
     setPaired,
@@ -40,7 +41,6 @@ export function usePlayAutoAttach(deps) {
   // Auto-attach to the latest room that already includes this user (for invite flow)
   useEffect(() => {
     if (!user?.uid) return;
-    if (aiMode !== "none") return;
     if (spectating) return;
     if (currentRoom) return;
     if (userRoomId) return;
@@ -68,7 +68,8 @@ export function usePlayAutoAttach(deps) {
         .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       if (matches.length > 0) {
         const latest = matches[0].roomId;
-        if (aiModeRef.current !== "none") return;
+        aiModeRef.current = "none";
+        setAiMode("none");
         if (currentRoom !== latest) {
           setCurrentRoom(latest);
           setIsParticipant(true);
@@ -84,11 +85,10 @@ export function usePlayAutoAttach(deps) {
   // Prefer explicit user room mapping when available
   useEffect(() => {
     if (!user?.uid) return;
-    if (aiMode !== "none") return;
-    if (spectating) return;
     const r = ref(db, `userRooms/${user.uid}`);
+    let pointerRead = 0;
     const unsub = onValue(r, (snap) => {
-      if (aiModeRef.current !== "none") return;
+      const readId = ++pointerRead;
       if (!snap.exists()) {
         setUserRoomId(null);
         return;
@@ -105,9 +105,15 @@ export function usePlayAutoAttach(deps) {
         get(ref(db, `rooms/${roomId}/participants/${user.uid}`))
       ])
         .then(([metaSnap, statusSnap, participantSnap]) => {
-          if (aiModeRef.current !== "none") return;
+          if (readId !== pointerRead) return;
           if (!metaSnap.exists()) {
             setUserRoomId(null);
+            if (currentRoom === roomId) {
+              setCurrentRoom(null);
+              setIsParticipant(false);
+              setPaired(false);
+              setSpectating(false);
+            }
             return;
           }
           const meta = metaSnap.val() || {};
@@ -126,6 +132,8 @@ export function usePlayAutoAttach(deps) {
           }
           setUserRoomId(roomId);
           setRoomStatus(roomStatus);
+          aiModeRef.current = "none";
+          setAiMode("none");
           if (currentRoom !== roomId) {
             setCurrentRoom(roomId);
             setIsParticipant(true);
@@ -133,10 +141,11 @@ export function usePlayAutoAttach(deps) {
           }
         })
         .catch(() => {
-          setUserRoomId(null);
+          if (readId === pointerRead) setUserRoomId(null);
         });
     });
     return () => {
+      pointerRead += 1;
       if (typeof unsub === "function") unsub();
     };
   }, [user?.uid, currentRoom, spectating, aiMode]);

@@ -18,16 +18,29 @@
 // (re)created, matching the original. No value is read through a `depsRef` indirection, so no
 // behavior is "fixed" by accident.
 import { Chess } from "chess.js";
+import { useRef } from "react";
+import { isAutomaticGameOver } from "../../utils/gameOutcome.js";
 import { writeBoardAnnotations } from "../../services/firebase.js";
 import { onlyUserBoardShapes } from "../../utils/boardAnnotations.js";
 import { Chessground } from "chessground";
-import { ref, get } from "firebase/database";
+import { ref, get, update } from "firebase/database";
 import { db, updateLiveBoard, updateRoomBoard, applyRoomMove, normalizeFen } from "../../services/firebase";
 import { fetchRoomBoard } from "../../services/playRoomService.js";
 import { getDests } from "../../utils/playChess.js";
 import { getRoomMovePermission as computeRoomMovePermission } from "../../utils/playRoomPerm.js";
 
+const MAX_SAVED_PLAY_GAME_ARCHIVE_BYTES = 400 * 1024;
+
 export function usePlayBoardCore(triggerAiMoveSoon, deps) {
+  const legalDestsRef = useRef(null);
+  const savedGamePersistTimersRef = useRef(new Map());
+
+  const notifyTrainingMoveCommitted = ({ originalFen, ply, move, isRoom = false } = {}) => {
+    try {
+      deps.trainingMoveCommittedRef?.current?.({ originalFen, ply, move, isRoom });
+    } catch {}
+  };
+
   const getRoomMovePermission = () => computeRoomMovePermission({
     currentRoomRef: deps.currentRoomRef,
     isParticipantRef: deps.isParticipantRef,
@@ -163,7 +176,8 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     } catch {}
   };
 
-  const pushLive = (fen) => {
+  const pushLive = (fen, finished = false) => {
+    if (finished) deps.redoRef.current = [];
     // Chessground's move callback is bound once at board mount, often before
     // Firebase auth has finished loading. Read the live UID from its mirrored
     // ref so a student's first move is not silently dropped by a stale closure.
@@ -171,34 +185,31 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     if (!uid) return;
     if (deps.suppressLiveWriteRef.current) return;
     if (deps.currentRoomRef.current) return;
-    const currentHistory = deps.moveHistoryRef.current.map((move, index) => ({
-      ...move,
-      moveId: move.moveId || `ply-${index + 1}`,
-      ply: index + 1
-    }));
+    const historySnapshot = deps.moveHistoryRef.current || [];
+    let savedGameId = null;
+    let isNewSavedGame = false;
+    let savedStartedAt = 0;
     try {
-      localStorage.setItem(`iq4u_play_fen_${uid}`, JSON.stringify({
-        fen,
-        startingFen: deps.gameStartFenRef.current || fen,
-        moveHistory: currentHistory,
-        updatedAt: Date.now()
-      }));
-      const sessionKey = `iq4u_play_session_${uid}`;
-      const previous = JSON.parse(localStorage.getItem(sessionKey) || "{}") || {};
-      localStorage.setItem(sessionKey, JSON.stringify({
-        ...previous,
-        roomId: null,
-        localFen: fen,
-        localStartingFen: deps.gameStartFenRef.current || fen,
-        localMoveHistory: currentHistory,
-        localRedo: deps.redoRef.current || [],
-        localDrawings: deps.drawingsRef.current || []
-      }));
+      const gameIdKey = `iq4u_play_saved_game_id_${uid}`;
+      const previousPlyKey = `iq4u_play_saved_game_ply_${uid}`;
+      const startedAtKey = `iq4u_play_saved_game_started_${uid}`;
+      const previousPly = Number(localStorage.getItem(previousPlyKey)) || 0;
+      savedGameId = localStorage.getItem(gameIdKey);
+      if (!historySnapshot.length && previousPly > 0) savedGameId = null;
+      isNewSavedGame = !savedGameId;
+      if (isNewSavedGame) savedGameId = `play_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      savedStartedAt = isNewSavedGame ? 0 : Number(localStorage.getItem(startedAtKey)) || 0;
+      if (!savedStartedAt) {
+        savedStartedAt = Date.now();
+        localStorage.setItem(startedAtKey, String(savedStartedAt));
+      }
+      localStorage.setItem(gameIdKey, savedGameId);
+      localStorage.setItem(previousPlyKey, String(historySnapshot.length));
     } catch {}
-    const lastMove = currentHistory[currentHistory.length - 1] || null;
+    const lastMove = historySnapshot[historySnapshot.length - 1] || null;
     const lastMoveArr = lastMove?.from && lastMove?.to ? [lastMove.from, lastMove.to] : [];
     const state = {
-      currentPly: currentHistory.length,
+      currentPly: historySnapshot.length,
       currentFen: fen,
       revision: ++deps.liveSyncRevisionRef.current,
       lastMove: lastMoveArr
@@ -211,7 +222,12 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     // seen fen. Under Firebase's latest-snapshot delivery (fast games vs
     // Stockfish or rapid opponents) the Admin can receive a fen multiple plies
     // ahead, so inferLastMove returns null and the move is never highlighted.
-    updateLiveBoard(uid, {
+    const canonicalGame = {
+      gameId: savedGameId,
+      startingFen: deps.gameStartFenRef.current || null,
+      ...(finished ? { status: "finished", finished: true, completedAt: Date.now() }
+        : isNewSavedGame ? { status: "active", finished: false, completedAt: null } : {}),
+      ...(savedStartedAt ? { startedAt: savedStartedAt } : {}),
       fen,
       drawings: deps.drawingsRef.current || [],
       source: "student",
@@ -220,21 +236,78 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
       lastMove: lastMoveArr,
       lastSan: lastMove?.san || null,
       lastUci: lastMoveArr.length === 2 ? `${lastMoveArr[0]}${lastMoveArr[1]}` : null,
-      moveHistory: currentHistory,
-      savedPlay: {
-        fen,
-        drawings: deps.drawingsRef.current || [],
-        source: "student",
-        page: "play",
-        roomId: null,
-        lastMove: lastMoveArr,
-        lastSan: lastMove?.san || null,
-        lastUci: lastMoveArr.length === 2 ? `${lastMoveArr[0]}${lastMoveArr[1]}` : null,
-        moveHistory: currentHistory,
-        updatedAt: Date.now()
-      },
-      state
+      moveHistory: null,
+      updatedAt: Date.now()
+    };
+    updateLiveBoard(uid, {
+      fen,
+      drawings: deps.drawingsRef.current || [],
+      source: "student",
+      page: "play",
+      gameId: savedGameId,
+      roomId: deps.currentRoomRef.current || null,
+      lastMove: lastMoveArr,
+      lastSan: lastMove?.san || null,
+      lastUci: lastMoveArr.length === 2 ? `${lastMoveArr[0]}${lastMoveArr[1]}` : null,
+      state,
+      updatedAt: canonicalGame.updatedAt
     }).catch(() => {});
+    // History serialization, localStorage writes and full archive size checks
+    // are intentionally deferred until after this move has painted. Rapid moves
+    // for this student/game coalesce to the newest snapshot instead of queuing
+    // redundant full-history writes.
+    if (savedGameId) {
+      const persistKey = `${uid}:${savedGameId}`;
+      const timers = savedGamePersistTimersRef.current;
+      const previousTimer = timers.get(persistKey);
+      if (previousTimer) clearTimeout(previousTimer);
+      const startingFen = deps.gameStartFenRef.current || fen;
+      const drawings = deps.drawingsRef.current || [];
+      const redo = finished ? [] : (deps.redoRef.current || []);
+      const timer = setTimeout(() => {
+        timers.delete(persistKey);
+        const currentHistory = historySnapshot.map((move, index) => ({
+          ...move,
+          moveId: move.moveId || `ply-${index + 1}`,
+          ply: index + 1
+        }));
+        try {
+          localStorage.setItem(`iq4u_play_fen_${uid}`, JSON.stringify({
+            fen,
+            startingFen,
+            moveHistory: currentHistory,
+            updatedAt: Date.now()
+          }));
+          const sessionKey = `iq4u_play_session_${uid}`;
+          const previous = JSON.parse(localStorage.getItem(sessionKey) || "{}") || {};
+          localStorage.setItem(sessionKey, JSON.stringify({
+            ...previous,
+            roomId: null,
+            localFen: fen,
+            localStartingFen: startingFen,
+            localMoveHistory: currentHistory,
+            localRedo: redo,
+            localDrawings: drawings
+          }));
+        } catch {}
+        const gameWithMarker = {
+          ...canonicalGame,
+          moveHistory: currentHistory,
+          retentionSchemaVersion: 1,
+          retentionBytes: 0
+        };
+        const preliminaryBytes = new TextEncoder().encode(JSON.stringify(gameWithMarker)).length;
+        gameWithMarker.retentionBytes = preliminaryBytes;
+        const recordBytes = new TextEncoder().encode(JSON.stringify(gameWithMarker)).length;
+        if (recordBytes <= MAX_SAVED_PLAY_GAME_ARCHIVE_BYTES) {
+          gameWithMarker.retentionBytes = recordBytes;
+          update(ref(db, `liveBoards/${uid}/savedPlayGames/${savedGameId}`), gameWithMarker).catch(() => {});
+        } else if (import.meta.env.DEV) {
+          console.warn("[play game] Canonical game exceeded its 400 KiB bound and was not saved.", { savedGameId, recordBytes });
+        }
+      }, 50);
+      timers.set(persistKey, timer);
+    }
   };
 
   const resetPositionPlayState = () => {
@@ -248,7 +321,7 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     const ground = deps.groundRef.current;
     if (!chess || !ground) return;
     const isGameOver = !!deps.gameEndedRef.current
-      || (!deps.editorModeRef.current && chess.isGameOver());
+      || (!deps.editorModeRef.current && isAutomaticGameOver(chess));
     const allowFree = !!deps.editorMode && !deps.currentRoomRef.current && !isGameOver;
     const roomPermission = getRoomMovePermission();
     const activeRoom = !!deps.currentRoomRef.current;
@@ -261,6 +334,7 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     } else {
       dests = getDests(chess);
     }
+    legalDestsRef.current = { fen: chess.fen(), dests };
     const liveOrientation = deps.orientationRef.current || "white";
     const liveShowGuides = !!deps.showGuidesRef.current;
     ground.set({
@@ -285,11 +359,56 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     } catch {}
   };
 
+  const restoreTrainingSearchPreview = (originalFen, chess) => {
+    const ground = deps.groundRef.current;
+    if (!ground) {
+      updateGround();
+      return;
+    }
+
+    const cached = legalDestsRef.current;
+    const dests = cached?.fen === originalFen ? cached.dests : getDests(chess);
+    const isGameOver = !!deps.gameEndedRef.current || isAutomaticGameOver(chess);
+    const activeRoom = !!deps.currentRoomRef.current;
+    const roomPermission = getRoomMovePermission();
+    const allowRoomMove = activeRoom && roomPermission.allowed && !isGameOver;
+    const moveHistory = deps.moveHistoryRef.current || [];
+    const lastMove = moveHistory[moveHistory.length - 1];
+    const animation = ground.state?.animation;
+
+    try {
+      ground.set({
+        fen: originalFen,
+        turnColor: chess.turn() === "w" ? "white" : "black",
+        orientation: deps.orientationRef.current || "white",
+        lastMove: lastMove?.from && lastMove?.to ? [lastMove.from, lastMove.to] : null,
+        movable: {
+          free: false,
+          color: activeRoom && roomPermission.color ? roomPermission.color : "both",
+          dests: isGameOver ? new Map() : activeRoom ? (allowRoomMove ? dests : new Map()) : dests,
+          showDests: !!deps.showGuidesRef.current,
+        },
+        draggable: { enabled: !isGameOver, deleteOnDropOff: false },
+        drawable: { shapes: deps.drawingsRef.current || [] },
+        animation: { enabled: false },
+      });
+      ground.set({
+        animation: {
+          enabled: animation?.enabled !== false,
+          ...(Number.isFinite(animation?.duration) ? { duration: animation.duration } : {}),
+        },
+      });
+      legalDestsRef.current = { fen: originalFen, dests };
+    } catch {
+      updateGround();
+    }
+  };
+
   const applyMove = (orig, dest, promotion) => {
     if (deps.gameEndedRef.current) return false;
     const chess = deps.chessRef.current;
     if (!chess) return false;
-    if (!deps.editorModeRef.current && chess.isGameOver()) {
+    if (!deps.editorModeRef.current && isAutomaticGameOver(chess)) {
       updateGround();
       return false;
     }
@@ -333,7 +452,7 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     }
     updateNotation();
     updateGround();
-    pushLive(chess.fen());
+    pushLive(chess.fen(), isAutomaticGameOver(chess));
     syncRoomBoard(chess.fen(), deps.drawingsRef.current || []);
     return true;
   };
@@ -345,23 +464,26 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     }
     const chess = deps.chessRef.current;
     if (!chess) return;
-    if (!deps.editorModeRef.current && chess.isGameOver()) {
+    if (!deps.editorModeRef.current && isAutomaticGameOver(chess)) {
       updateGround();
       return;
     }
 
+    const originalFen = chess.fen();
+    const ply = deps.moveHistoryRef.current.length;
     const activeRoom = deps.currentRoomRef.current;
+    let moveFenForScore = originalFen;
     const trainingGate = !deps.editorModeRef.current && typeof deps.trainingGateRef?.current === 'function'
       ? deps.trainingGateRef.current({ orig, dest, promotion: 'q', isRoom: !!activeRoom })
       : null;
     if (trainingGate?.kind === 'capture-search') {
       // Board-safe: capture submission intent on clone/original context via training hook; never mutate live board.
       try { trainingGate.onCapture?.(); } catch {}
-      updateGround();
+      restoreTrainingSearchPreview(originalFen, chess);
       return;
     }
     if (trainingGate?.kind === 'block') {
-      updateGround();
+      restoreTrainingSearchPreview(originalFen, chess);
       return;
     }
 
@@ -394,6 +516,7 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
           const clone = new Chess();
           clone.load(parts.join(" "));
           moves = clone.moves({ square: orig, verbose: true });
+          if (moves.length) moveFenForScore = clone.fen();
         }
       } catch {}
     }
@@ -407,7 +530,7 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
       // Chessground has already moved the pawn visually. Restore the canonical
       // pre-move position while the user chooses a promotion piece.
       updateGround();
-      deps.setPromotionRequest({ orig, dest, color: chess.turn() === "w" ? "white" : "black", room: !!activeRoom });
+      deps.setPromotionRequest({ orig, dest, originalFen: moveFenForScore, ply, color: chess.turn() === "w" ? "white" : "black", room: !!activeRoom });
       return;
     }
 
@@ -416,7 +539,11 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
       return;
     }
 
-    applyMove(orig, dest, "q");
+    let moveForScore = null;
+    try { moveForScore = new Chess(moveFenForScore).move({ from: orig, to: dest, promotion: "q" }); } catch {}
+    if (applyMove(orig, dest, "q") && moveForScore) {
+      notifyTrainingMoveCommitted({ originalFen: moveFenForScore, ply, move: moveForScore });
+    }
   };
 
   const initBoard = () => {
@@ -426,7 +553,8 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     deps.groundRef.current?.destroy?.();
 
     const allowFree = !!deps.editorMode;
-    const allowRoomBoth = !!deps.currentRoomRef.current;
+    const initialDests = allowFree ? new Map() : getDests(chess);
+    legalDestsRef.current = { fen: chess.fen(), dests: initialDests };
     deps.groundRef.current = Chessground(deps.boardRef.current, {
       fen: chess.fen(),
       turnColor: chess.turn() === "w" ? "white" : "black",
@@ -439,7 +567,7 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
       movable: {
         free: allowFree,
         color: "both",
-        dests: allowFree ? new Map() : (allowRoomBoth ? getDests(chess) : getDests(chess)),
+        dests: initialDests,
         showDests: !!deps.showGuidesRef.current
       },
       selectable: {
@@ -581,8 +709,13 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     if (!roomId || !by) return Promise.resolve({ ok: false, reason: "no-room" });
     if (!opts.trainingConfirmed && typeof deps.trainingGateRef?.current === 'function') {
       const gate = deps.trainingGateRef.current({ orig, dest, promotion, isRoom: true });
-      if (gate?.kind === 'capture-search') { try { gate.onCapture?.(); } catch {} updateGround(); return Promise.resolve({ ok: false, reason: 'training-captured' }); }
-      if (gate?.kind === 'block') { updateGround(); return Promise.resolve({ ok: false, reason: gate.reason || 'training-blocked' }); }
+      if (gate?.kind === 'capture-search' || gate?.kind === 'block') {
+        if (gate.kind === 'capture-search') { try { gate.onCapture?.(); } catch {} }
+        const chess = deps.chessRef.current;
+        if (chess) restoreTrainingSearchPreview(chess.fen(), chess);
+        else updateGround();
+        return Promise.resolve({ ok: false, reason: gate.kind === 'capture-search' ? 'training-captured' : (gate.reason || 'training-blocked') });
+      }
     }
     if (!getRoomMovePermission().allowed) {
       updateGround();
@@ -599,10 +732,12 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     // reloads the canonical room FEN and rolls this optimistic move back.
     const chess = deps.chessRef.current;
     if (!chess) return Promise.resolve({ ok: false, reason: "no-board" });
-    if (chess.isGameOver()) {
+    if (isAutomaticGameOver(chess)) {
       updateGround();
       return Promise.resolve({ ok: false, reason: "game-over" });
     }
+    const originalFen = chess.fen();
+    const ply = deps.moveHistoryRef.current.length;
     let optimisticMove = null;
     try { optimisticMove = chess.move({ from: orig, to: dest, promotion: promotion || "q" }); } catch {}
     if (!optimisticMove) {
@@ -637,6 +772,9 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
         }
         deps.boardRevRef.current = Number(nextState?.rev || (deps.boardRevRef.current || 0) + 1);
         deps.setLastWrite({ roomId, ok: true, at: Date.now() });
+        if (!opts.trainingConfirmed) {
+          notifyTrainingMoveCommitted({ originalFen, ply, move: optimisticMove, isRoom: true });
+        }
         return { ok: true, nextState };
       })
       .catch((err) => {

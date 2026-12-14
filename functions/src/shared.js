@@ -6,6 +6,44 @@ import { getAuth } from "firebase-admin/auth";
 export const db = () => getDatabase();
 export const authAdmin = () => getAuth();
 
+// Retention policy restored 2026-12-13: records previously retained for
+// 48 hours are again retained for 48 hours. RTDB_RETENTION_MS overrides the
+// default when set to a positive integer. LEGACY_RETENTION_MS is the maximum
+// duration ever written into existing expiryQueue entries and bounds
+// transition discovery.
+export const LEGACY_RETENTION_MS = 48 * 60 * 60 * 1000;
+export const RETENTION_MS = (() => {
+  const parsed = Number(process.env.RTDB_RETENTION_MS);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 48 * 60 * 60 * 1000;
+})();
+
+export function firebaseAdminInitializationOptions(env = process.env) {
+  if (!env.FIREBASE_DATABASE_EMULATOR_HOST) return null;
+  let config = {};
+  try { config = JSON.parse(env.FIREBASE_CONFIG || "{}"); } catch { config = {}; }
+  const projectId = env.GCLOUD_PROJECT || config.projectId;
+  const namespace = env.RTDB_EMULATOR_NAMESPACE || (projectId ? `${projectId}-default-rtdb` : null);
+  return namespace ? { ...config, databaseURL: `https://${namespace}.firebaseio.com` } : config;
+}
+
+export function databaseInstanceId() {
+  if (process.env.FIREBASE_DATABASE_EMULATOR_HOST) {
+    if (process.env.RTDB_EMULATOR_NAMESPACE) return process.env.RTDB_EMULATOR_NAMESPACE;
+    const projectId = process.env.GCLOUD_PROJECT || JSON.parse(process.env.FIREBASE_CONFIG || "{}").projectId;
+    if (projectId) return `${projectId}-default-rtdb`;
+  }
+  const configuredUrl = JSON.parse(process.env.FIREBASE_CONFIG || "{}").databaseURL
+    || "https://iq-4u-chess-classroom-default-rtdb.firebaseio.com";
+  const hostname = new URL(configuredUrl).hostname;
+  return hostname.split(".")[0];
+}
+
+export function databaseTriggerRegion(env = process.env) {
+  // The RTDB Emulator in Firebase CLI currently dispatches v2 database events
+  // only from us-central1. Production remains colocated with the Singapore RTDB.
+  return env.FIREBASE_DATABASE_EMULATOR_HOST ? "us-central1" : "asia-southeast1";
+}
+
 export function canonicalJson(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (value && typeof value === "object") {

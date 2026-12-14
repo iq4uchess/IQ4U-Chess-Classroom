@@ -8,11 +8,6 @@ import TrainingScoreResult from "../shared/TrainingScoreResult.jsx";
 const SEARCH_SCORE_EXCLUDED_TOPIC_IDS = new Set(["development", "pawn-spacing-advantage"]);
 const MISSED_LIST_EXCLUDED_TOPIC_IDS = new Set(["pawn-spacing-advantage"]);
 
-function sameBoardPosition(firstFen, secondFen) {
-  const positionKey = (fen) => String(fen || "").trim().split(/\s+/).slice(0, 4).join(" ");
-  return !!positionKey(firstFen) && positionKey(firstFen) === positionKey(secondFen);
-}
-
 function opportunityId(opportunity, topicId) {
   return opportunity.opportunityId || opportunity.canonicalMoveKey
     || `${topicId || opportunity.topicId || "opportunity"}:${opportunity.from || ""}${opportunity.to || ""}${opportunity.promotion || ""}`;
@@ -228,7 +223,15 @@ function EnginePanel({
     .filter(({ session }) => session?.enabled && session?.opportunityValidationEnabled)
     .map(({ uid }) => String(uid))
     .sort();
-  const activeOpportunityAnalysisKey = JSON.stringify(activeOpportunityAnalysisUids);
+  const activeScoreSessionUids = trainingSessions
+    .filter(({ session }) => session?.scores && (
+      session.scores.decisionScoreMethod
+      || Number.isFinite(session.scores.decisionMakingAccuracy)
+      || session.scores.decisionStatus === "evaluating"
+    ))
+    .map(({ uid }) => String(uid))
+    .sort();
+  const activeOpportunityAnalysisKey = JSON.stringify([...new Set([...activeOpportunityAnalysisUids, ...activeScoreSessionUids])].sort());
   const candidates = multiPvEntries
     ? Object.values(multiPvEntries)
         .filter((entry) => entry && typeof entry.rank === "number")
@@ -245,6 +248,7 @@ function EnginePanel({
     uid,
     level: session.level,
     originalFen: session.originalFen,
+    studentOpportunityDetectionEnabled: session.studentOpportunityDetectionEnabled,
     turnKey: session.turnKey,
     phase: session.phase,
     decisionCandidate: session.decisionCandidate || null,
@@ -252,7 +256,7 @@ function EnginePanel({
     decisionTurnKey: session.decisionTurnKey || null,
     decisionOriginalFen: session.decisionOriginalFen || null,
     opportunities: session.opportunities || [],
-    submissions: (session.submissions || []).map(({ topicId, from, to, promotion, san, chessLegal }) => ({ topicId, from, to, promotion, san, chessLegal })),
+    submissions: (session.submissions || []).map(({ submissionId, topicId, from, to, promotion, san, chessLegal }) => ({ submissionId, topicId, from, to, promotion, san, chessLegal })),
   })));
   const trainingScoresKey = JSON.stringify(trainingSessions.map(({ uid, session }) => ({
     uid,
@@ -264,9 +268,12 @@ function EnginePanel({
   })));
   const detectedMissedByUid = useMemo(() => {
     const resultByUid = new Map();
-    if (!boardFen) return resultByUid;
     for (const { uid, session } of trainingSessions) {
-      const positionMatches = !session.originalFen || sameBoardPosition(session.originalFen, boardFen);
+      const analysisFen = session.originalFen || boardFen;
+      if (!analysisFen) {
+        resultByUid.set(uid, { available: false, missed: [], searchAccuracy: null, submissionStatuses: {} });
+        continue;
+      }
       const topicMap = new Map();
       for (const opportunity of session.opportunities || []) {
         if (opportunity?.id && !MISSED_LIST_EXCLUDED_TOPIC_IDS.has(opportunity.id)) topicMap.set(opportunity.id, { id: opportunity.id, label: opportunity.name || opportunity.id });
@@ -276,25 +283,22 @@ function EnginePanel({
           topicMap.set(submission.topicId, { id: submission.topicId, label: submission.opportunityName || submission.topicId });
         }
       }
-      if (!topicMap.size) {
-        const levelTopicIds = PLAY_TRAINING_LEVELS[Number(session.level)]?.topicIds || [];
-        for (const topicId of levelTopicIds.filter((id) => !MISSED_LIST_EXCLUDED_TOPIC_IDS.has(id))) {
-          const topic = PLAY_TRAINING_TOPICS[topicId] || { id: topicId };
-          topicMap.set(topicId, { ...topic, label: topic.label || topic.name || topicId });
-        }
+      const levelTopicIds = PLAY_TRAINING_LEVELS[Number(session.level)]?.topicIds || [];
+      for (const topicId of levelTopicIds.filter((id) => !MISSED_LIST_EXCLUDED_TOPIC_IDS.has(id))) {
+        if (topicMap.has(topicId)) continue;
+        const topic = PLAY_TRAINING_TOPICS[topicId] || { id: topicId };
+        topicMap.set(topicId, { ...topic, label: topic.label || topic.name || topicId });
       }
       if (!topicMap.size) {
-        resultByUid.set(uid, { available: false, missed: [], searchAccuracy: null });
+        resultByUid.set(uid, { available: false, missed: [], searchAccuracy: null, submissionStatuses: {} });
         continue;
       }
       try {
         const topicList = [...topicMap.values()];
-        const positionSubmissions = positionMatches
-          ? (session.submissions || [])
-          : [];
-        const analysis = suppressThreatsForCapturableTargets(analyzePosition({ fen: boardFen, topics: topicList }));
+        const positionSubmissions = Array.isArray(session.submissions) ? session.submissions : [];
+        const analysis = suppressThreatsForCapturableTargets(analyzePosition({ fen: analysisFen, topics: topicList }));
         const batch = validateSubmissionBatch({
-          fen: boardFen,
+          fen: analysisFen,
           topics: topicList,
           submissions: positionSubmissions,
           analysis,
@@ -309,33 +313,49 @@ function EnginePanel({
         const actualOpportunityIds = new Set(scoredTopics.flatMap((topicResult) => (topicResult.opportunities || [])
           .map((opportunity) => opportunityId(opportunity, topicResult.topicId || topicResult.id))));
         const foundOpportunityIds = new Set();
+        const coveredOpportunityIds = new Set();
+        const submissionStatuses = {};
         const resultBySubmissionId = new Map((batch.results || []).map((result) => [result.submission?.submissionId, result]));
+        const analyzeAllTopicsForSubmission = session.studentOpportunityDetectionEnabled === false;
         for (const submission of positionSubmissions) {
           const result = resultBySubmissionId.get(submission.submissionId);
-          if (result?.matchedOpportunityId && actualOpportunityIds.has(result.matchedOpportunityId)) {
-            foundOpportunityIds.add(result.matchedOpportunityId);
-          }
-          const matched = scoredTopics.flatMap((topicResult) => (topicResult.opportunities || []).map((opportunity) => ({
+          const matchingTopics = (analyzeAllTopicsForSubmission ? topicResults : topicResults.filter((topicResult) => (
+            (topicResult.topicId || topicResult.id) === submission.topicId
+          ))).flatMap((topicResult) => (topicResult.opportunities || []).map((opportunity) => ({
             opportunity,
             id: opportunityId(opportunity, topicResult.topicId || topicResult.id),
             topicId: topicResult.topicId || topicResult.id,
-          }))).find(({ opportunity, topicId }) => (
-            submission.topicId === topicId && matchesOpportunity(opportunity, submission)
-          ));
-          if (matched) foundOpportunityIds.add(matched.id);
+            topicName: topicResult.opportunityName || topicResult.label || topicResult.topicId || topicResult.id,
+          }))).filter(({ opportunity }) => matchesOpportunity(opportunity, submission));
+          for (const matched of matchingTopics) {
+            coveredOpportunityIds.add(matched.id);
+            if (actualOpportunityIds.has(matched.id)) foundOpportunityIds.add(matched.id);
+          }
+          const legality = assessSubmissionLegality(analysisFen, submission);
+          const studentLegal = legality.chessLegal;
+          const matched = matchingTopics.find(({ id }) => actualOpportunityIds.has(id)) || matchingTopics[0] || null;
+          const status = studentLegal === false
+            ? "illegal"
+            : matched ? "correct" : (result?.status || (studentLegal === true ? "wrong" : "unknown"));
+          if (submission.submissionId) submissionStatuses[submission.submissionId] = {
+            status,
+            matchedOpportunityId: matched?.id || (analyzeAllTopicsForSubmission ? null : result?.matchedOpportunityId || null),
+            opportunityName: matched?.topicName || null,
+          };
         }
         let randomWrongAttempts = 0;
         let illegalAttempts = 0;
         for (const result of batch.results || []) {
           const submission = result.submission || {};
-          if (SEARCH_SCORE_EXCLUDED_TOPIC_IDS.has(submission.topicId || result.topicId)) continue;
+          if (!analyzeAllTopicsForSubmission && SEARCH_SCORE_EXCLUDED_TOPIC_IDS.has(submission.topicId || result.topicId)) continue;
           const matchedById = result.matchedOpportunityId && actualOpportunityIds.has(result.matchedOpportunityId);
-          const matchedByMove = scoredTopics.some((topicResult) => matchesOpportunityForTopic(topicResult, submission));
+          const matchedByMove = analyzeAllTopicsForSubmission
+            ? scoredTopics.some((topicResult) => (topicResult.opportunities || []).some((opportunity) => matchesOpportunity(opportunity, submission)))
+            : scoredTopics.some((topicResult) => matchesOpportunityForTopic(topicResult, submission));
           if (matchedById || matchedByMove) continue;
           // Re-check against the exact position captured when Play recorded the
           // move. Saved legality may be stale or absent in older live sessions.
-          const legalityFen = session.originalFen || boardFen;
-          const legality = assessSubmissionLegality(legalityFen, submission);
+          const legality = assessSubmissionLegality(analysisFen, submission);
           const submittedLegality = legality.chessLegal;
           if (submittedLegality === false || (submittedLegality == null && result.penalty?.bucket === "illegal")) illegalAttempts += 1;
           else if (submittedLegality === true || result.penalty?.bucket === "randomWrong") randomWrongAttempts += 1;
@@ -354,10 +374,7 @@ function EnginePanel({
         const missed = topicResults.filter((topicResult) => !MISSED_LIST_EXCLUDED_TOPIC_IDS.has(topicResult.topicId || topicResult.id)).flatMap((topicResult) => (topicResult.opportunities || [])
           .filter((opportunity) => {
             const topicId = opportunity.topicId || topicResult.topicId || topicResult.id;
-            const isWrittenInTopic = positionSubmissions.some((submission) => (
-              submission.topicId === topicId && matchesOpportunity(opportunity, submission)
-            ));
-            return !isWrittenInTopic && !foundOpportunityIds.has(opportunityId(opportunity, topicId));
+            return !coveredOpportunityIds.has(opportunityId(opportunity, topicId));
           })
           .map((opportunity) => ({
             ...opportunity,
@@ -365,10 +382,10 @@ function EnginePanel({
             topicLabel: topicResult.label || topicResult.opportunityName || topicResult.topicId,
             opportunityName: topicResult.opportunityName || topicResult.label || topicResult.topicId || "Opportunity",
           })));
-        resultByUid.set(uid, { available: !!analysis?.ok, missed, searchAccuracy, positionMatches });
+        resultByUid.set(uid, { available: !!analysis?.ok, missed, searchAccuracy, submissionStatuses });
       } catch (error) {
         console.error("[admin] opportunity detection failed", error?.message || error);
-        resultByUid.set(uid, { available: false, missed: [], searchAccuracy: null });
+        resultByUid.set(uid, { available: false, missed: [], searchAccuracy: null, submissionStatuses: {} });
       }
     }
     return resultByUid;
@@ -459,6 +476,12 @@ function EnginePanel({
           </div>
         </div>
 
+        {statusDetails.message ? (
+          <div role="alert" style={{ marginTop: 10, borderRadius: 8, padding: "8px 10px", color: statusDetails.color, background: statusDetails.bg, fontSize: 12 }}>
+            {statusDetails.message}
+          </div>
+        ) : null}
+
         {engineOn ? <div style={{ marginTop: 10, borderTop: "1px solid #e7edf7", paddingTop: 10 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
             <div style={{ fontSize: 12, color: "#475569", fontWeight: 700, letterSpacing: "0.02em" }}>Analysis Results</div>
@@ -497,9 +520,7 @@ function EnginePanel({
               <div>
               {trainingSessions.map(({ uid, studentName, session }) => {
                 const detection = detectedMissedByUid.get(uid) || { available: false, missed: [] };
-                const submissions = detection.positionMatches === false
-                  ? []
-                  : (Array.isArray(session.submissions) ? session.submissions : []);
+                const submissions = Array.isArray(session.submissions) ? session.submissions : [];
                 const missed = detection.missed;
                 const decision = session.decisionMove || session.decisionCandidate || null;
                 const studentScores = session.scores || {};
@@ -509,7 +530,9 @@ function EnginePanel({
                 // training session; Admin displays that same result.
                 const scores = {
                   showAll: true,
-                  searchAccuracy: studentScores.searchAccuracy || detection.searchAccuracy,
+                  searchAccuracy: session.studentOpportunityDetectionEnabled === false
+                    ? detection.searchAccuracy
+                    : (studentScores.searchAccuracy || detection.searchAccuracy),
                   decisionMakingAccuracy: hasCurrentDecisionScore ? studentScores.decisionMakingAccuracy : null,
                   winningAccuracyCpl: hasCurrentDecisionScore ? studentScores.winningAccuracyCpl : null,
                   winningAccuracyBestRawScore: hasCurrentDecisionScore ? studentScores.winningAccuracyBestRawScore : null,
@@ -655,14 +678,28 @@ function EnginePanel({
                           {submissions.length ? submissions.map((submission, index) => {
                             const isSelected = !!selectedSubmission && submission.submissionId === selectedSubmission.submissionId;
                             const disabled = ["evaluating", "complete", "disqualified"].includes(session.phase);
+                            const opportunityResult = detection.available
+                              ? (detection.submissionStatuses?.[submission.submissionId] || null)
+                              : null;
+                            const opportunityStatusLabel = opportunityResult?.status === "correct"
+                              ? "Correct"
+                              : opportunityResult?.status === "wrong"
+                                ? "Incorrect"
+                                : opportunityResult?.status === "illegal"
+                                  ? "Illegal"
+                                  : null;
+                            const opportunityLabel = session.studentOpportunityDetectionEnabled === false
+                              ? (opportunityResult?.status === "correct" ? opportunityResult.opportunityName || "Opportunity" : "Student move")
+                              : (submission.opportunityName || "Opportunity");
                             return (
                               <div
                                 key={submission.submissionId || `${submission.topicId || "opportunity"}-${index}`}
                                 className={`admin-training-move${isSelected ? " admin-training-selected" : ""}`}
                               >
                                 <span className="admin-training-index">{index + 1}.</span>
-                                <strong className="admin-training-opportunity">{submission.opportunityName || "Opportunity"}</strong>
+                                <strong className="admin-training-opportunity">{opportunityLabel}</strong>
                                 <span className="admin-training-san">{moveText(submission)}</span>
+                                {opportunityStatusLabel ? <span className={`admin-training-opportunity-status is-${opportunityResult.status}`} style={{ color: opportunityResult.status === "correct" ? "#15803d" : opportunityResult.status === "illegal" ? "#b91c1c" : "#b45309", fontSize: 11, fontWeight: 700 }}>{opportunityStatusLabel}</span> : null}
                                 {isSelected ? <span className="admin-training-choice-label">Chosen</span> : null}
                                 {submission.submissionId ? (
                                   <button

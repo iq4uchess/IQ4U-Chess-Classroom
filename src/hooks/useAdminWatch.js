@@ -1,11 +1,15 @@
 import { useRef, useState, useEffect } from "react";
 import {
   listenRoomBoard,
-  listenLiveBoard,
+  listenAdminStudentSummary,
+  getLegacyLiveBoardSummary,
+  getSavedPlayGame,
+  listenSavedPlayGameScores,
   normalizeFen
 } from "../services/firebase.js";
 import { getAdminRoomBoardSnapshot } from "../services/adminRealtime.js";
-import { inferLastMove } from "../utils/fenUtils.js";
+import { normalizeAdminHistory } from "../services/adminHistoryNormalization.js";
+import { inferLastMove, fenPositionKey } from "../utils/fenUtils.js";
 import { ADMIN_MAX_BOARDS } from "../constants/adminConstants.js";
 
 // WATCH MODE (READ-ONLY) container (P27a + P27b).
@@ -33,6 +37,7 @@ export function useAdminWatch({
   scheduleAnalyze,
   syncNotationToFenRef,
   subscribeMoveHistory,
+  setMoveHistory,
   resetMoveHistory,
   unsubscribeMoveHistory,
   setStudentPage,
@@ -40,6 +45,7 @@ export function useAdminWatch({
   studentPageRef,
   user,
   liveBoardsMap,
+  savedGamesMap,
   profileMap
 }) {
   const [watches, setWatches] = useState(
@@ -49,6 +55,40 @@ export function useAdminWatch({
   const watchTargets = useRef(Array.from({ length: ADMIN_MAX_BOARDS }, () => null));
   const lastFensRef = useRef(Array.from({ length: ADMIN_MAX_BOARDS }, () => null));
   const lastMovesRef = useRef(Array.from({ length: ADMIN_MAX_BOARDS }, () => []));
+  const historySchedulesRef = useRef(Array.from({ length: ADMIN_MAX_BOARDS }, () => null));
+  const [selectedSavedGames, setSelectedSavedGames] = useState(Array.from({ length: ADMIN_MAX_BOARDS }, () => null));
+
+  const cancelScheduledHistory = (i) => {
+    const scheduled = historySchedulesRef.current[i];
+    if (!scheduled) return;
+    if (scheduled.frame != null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(scheduled.frame);
+    if (scheduled.timer != null) clearTimeout(scheduled.timer);
+    historySchedulesRef.current[i] = null;
+  };
+
+  const scheduleMoveHistory = (i, target) => {
+    cancelScheduledHistory(i);
+    const run = () => {
+      const timer = setTimeout(() => {
+        historySchedulesRef.current[i] = null;
+        if (watchTargets.current[i]?.id !== target.id || watchTargets.current[i]?.type !== target.type
+          || watchTargets.current[i]?.gameId !== target.gameId) return;
+        subscribeMoveHistory(i, target);
+      }, 0);
+      historySchedulesRef.current[i] = { frame: null, timer };
+    };
+    if (typeof requestAnimationFrame === "function") {
+      historySchedulesRef.current[i] = { frame: requestAnimationFrame(run), timer: null };
+    } else run();
+  };
+
+  const setSavedGameForBoard = (i, game) => {
+    setSelectedSavedGames((previous) => {
+      const next = [...previous];
+      next[i] = game;
+      return next;
+    });
+  };
 
   const setLastMoveHighlight = (i, prevFen, nextFen, boardLastMove) => {
     const lastMove = Array.isArray(boardLastMove)
@@ -103,10 +143,6 @@ export function useAdminWatch({
 
     const unsub = listenRoomBoard(roomId, (board) => {
       const fen = board?.fen;
-      // DEBUG: log incoming room updates
-      try {
-        console.debug(`[admin.subscribeToRoom] room=${roomId} board=${String(fen)} lastActionBy=${board?.lastActionBy} updatedAt=${board?.updatedAt}`);
-      } catch {}
       if (fen) applyWatchedBoard(i, board);
     });
 
@@ -114,7 +150,7 @@ export function useAdminWatch({
     watchUnsubs.current[i] = unsub;
 
     // The domain hook owns canonical history subscription and normalization.
-    subscribeMoveHistory(i, { type: "room", id: roomId });
+    scheduleMoveHistory(i, { type: "room", id: roomId });
 
     // persist selection
     try {
@@ -122,30 +158,28 @@ export function useAdminWatch({
     } catch {}
   };
 
-  const subscribeToStudent = (i, uid, initialBoard = liveBoardsMap?.[uid], { savedPlay = false } = {}) => {
+  const subscribeToStudent = (i, uid, initialBoard = liveBoardsMap?.[uid]) => {
     if (watchUnsubs.current[i]) {
       try {
         watchUnsubs.current[i]();
       } catch {}
       watchUnsubs.current[i] = null;
     }
-    watchTargets.current[i] = { type: "student", id: uid };
+    watchTargets.current[i] = { type: "student", id: uid, gameId: initialBoard?.gameId || null };
     if (!user?.uid) return;
-    if (initialBoard?.fen) applyWatchedBoard(i, savedPlay ? (initialBoard?.savedPlay || initialBoard) : initialBoard);
-    const unsub = listenLiveBoard(uid, (board) => {
-      if (!board) {
-        unsubscribeWatch(i);
-        return;
+    setSavedGameForBoard(i, null);
+    const applyStudentSummary = (board) => {
+      if (!board) return;
+      const gameId = typeof board.gameId === "string" && board.gameId ? board.gameId : null;
+      if (watchTargets.current[i]?.id === uid && watchTargets.current[i]?.gameId !== gameId) {
+        const target = { type: "student", id: uid, gameId };
+        watchTargets.current[i] = target;
+        scheduleMoveHistory(i, target);
       }
-      const visibleBoard = savedPlay ? (board?.savedPlay || board) : board;
-      const fen = visibleBoard?.fen;
-      // DEBUG: log incoming live board updates
-      try {
-        console.debug(`[admin.subscribeToStudent] uid=${uid} fen=${String(fen)} source=${board?.source} updatedAt=${board?.updatedAt}`);
-      } catch {}
+      const fen = board?.fen;
       // Auto-detect the board source page and reflect tactic stats when present.
       try {
-        const page = visibleBoard?.page || null;
+        const page = board?.page || null;
         studentPageRef.current[i] = page;
         setStudentPage((prev) => {
           if (prev[i] === page) return prev;
@@ -168,27 +202,109 @@ export function useAdminWatch({
           updatePuzzleStatsForUid(uid, null);
         }
       } catch {}
-      if (fen) applyWatchedBoard(i, visibleBoard);
+      if (fen) applyWatchedBoard(i, board);
+    };
+    if (initialBoard?.fen) applyStudentSummary(initialBoard);
+    let legacyTimer = null;
+    const unsub = listenAdminStudentSummary(uid, (board) => {
+      if (board) {
+        if (legacyTimer) {
+          clearTimeout(legacyTimer);
+        }
+        legacyTimer = null;
+        applyStudentSummary(board);
+      }
     });
-    watchUnsubs.current[i] = unsub;
+    if (!initialBoard?.fen) {
+      legacyTimer = setTimeout(async () => {
+        try {
+          if (watchTargets.current[i]?.id !== uid) return;
+          const legacySummary = await getLegacyLiveBoardSummary(uid);
+          if (watchTargets.current[i]?.id === uid && legacySummary?.fen) applyStudentSummary(legacySummary);
+        } catch (error) {
+          console.warn("[admin] Selected board summary fallback failed", error?.code || error?.message || error);
+        }
+      }, 800);
+    }
+    watchUnsubs.current[i] = () => {
+      if (legacyTimer) clearTimeout(legacyTimer);
+      unsub();
+    };
 
-    // Direct live-board data is the source for all online accounts; no pairing
-    // or teacher-session record is required for a watch subscription.
-    subscribeMoveHistory(i, { type: "student", id: uid });
+    // Subscribe immediately even when the compact student summary has not yet
+    // exposed a gameId. The history service uses the legacy live-board path in
+    // that case; applyStudentSummary switches to the canonical game path as soon
+    // as a gameId arrives. This avoids leaving notation detached for older or
+    // still-starting student sessions.
+    scheduleMoveHistory(i, { type: "student", id: uid, gameId: initialBoard?.gameId || null });
 
     try {
       localStorage.setItem(`admin_watch_board_${i}`, `student:${uid}`);
     } catch {}
   };
 
+  const subscribeToSavedGame = (i, uid, gameId, summary) => {
+    watchTargets.current[i] = { type: "saved", id: `${uid}:${gameId}` };
+    studentPageRef.current[i] = null;
+    setStudentPage((previous) => {
+      if (previous[i] == null) return previous;
+      const next = [...previous];
+      next[i] = null;
+      return next;
+    });
+    setSavedGameForBoard(i, null);
+    if (summary?.fen) applyWatchedBoard(i, summary);
+    let latestScores = null;
+    const unsubscribeScores = listenSavedPlayGameScores(uid, gameId, (scoresByPly) => {
+      latestScores = scoresByPly || {};
+      setSelectedSavedGames((previous) => {
+        const current = previous[i];
+        if (!current || current.gameId !== gameId) return previous;
+        const next = [...previous];
+        next[i] = { ...current, scoresByPly: latestScores };
+        return next;
+      });
+    });
+    const hasAnimationFrame = typeof requestAnimationFrame === "function";
+    const frame = hasAnimationFrame ? requestAnimationFrame : (callback) => setTimeout(callback, 0);
+    let timeout = null;
+    const frameId = frame(() => {
+      timeout = setTimeout(async () => {
+        try {
+          const detail = await getSavedPlayGame(uid, gameId);
+          if (watchTargets.current[i]?.id !== `${uid}:${gameId}` || !detail) return;
+          setSavedGameForBoard(i, { ...detail, gameId, scoresByPly: latestScores ?? detail.scoresByPly ?? {} });
+          const moves = await normalizeAdminHistory(detail.moveHistory || []);
+          if (watchTargets.current[i]?.id !== `${uid}:${gameId}`) return;
+          // Stale-notation guard: drop the result if the board has since moved to
+          // a different position (e.g. the teacher navigated notation or the live
+          // FEN changed) so late worker output cannot paint against the wrong FEN.
+          const currentFenKey = fenPositionKey(games.current[i]?.fen?.() || "");
+          const detailFenKey = fenPositionKey(detail.fen || summary?.fen || "");
+          if (currentFenKey && detailFenKey && currentFenKey !== detailFenKey) return;
+          setMoveHistory(i, moves, moves.length - 1, { clearRedo: true });
+        } catch (error) {
+          console.warn("[admin] Selected game notation could not be loaded", error?.code || error?.message || error);
+        }
+      }, 0);
+    });
+    watchUnsubs.current[i] = () => {
+      if (hasAnimationFrame) cancelAnimationFrame(frameId);
+      else clearTimeout(frameId);
+      if (timeout != null) clearTimeout(timeout);
+      unsubscribeScores();
+    };
+    try { localStorage.setItem(`admin_watch_board_${i}`, `saved:${uid}:${gameId}`); } catch {}
+  };
+
   const unsubscribeWatch = (i, { preserveSelection = false } = {}) => {
-    const previousTarget = watchTargets.current[i];
     if (watchUnsubs.current[i]) {
       try {
         watchUnsubs.current[i]();
       } catch {}
       watchUnsubs.current[i] = null;
     }
+    cancelScheduledHistory(i);
     watchTargets.current[i] = null;
     resetMoveHistory(i);
     lastMovesRef.current[i] = [];
@@ -201,6 +317,7 @@ export function useAdminWatch({
     });
 
     unsubscribeMoveHistory(i);
+    setSavedGameForBoard(i, null);
 
     if (!preserveSelection) {
       try {
@@ -238,8 +355,8 @@ export function useAdminWatch({
     }
 
     if (value.startsWith("saved:")) {
-      const uid = value.split(":")[1];
-      subscribeToStudent(i, uid, liveBoardsMap?.[uid], { savedPlay: true });
+      const [, uid, gameId] = value.split(":");
+      subscribeToSavedGame(i, uid, gameId, savedGamesMap?.[uid]?.[gameId]);
     }
   };
 
@@ -289,6 +406,7 @@ export function useAdminWatch({
     watchTargets,
     lastFensRef,
     lastMovesRef,
+    selectedSavedGames,
     setLastMoveHighlight,
     subscribeToRoom,
     subscribeToStudent,

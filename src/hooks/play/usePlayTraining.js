@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Chess } from 'chess.js';
 import { resolveTrainingLevel } from '../../utils/playTrainingTopicResolver.js';
 import { validateSubmissionBatch } from '../../services/opportunityRuleEngine.js';
+import { analyzePositionAsync, cancelOpportunityAnalysis } from '../../services/opportunityAnalysisClient.js';
 import {
   advanceActivationOnMove, applyTrainingToggle, buildTurnKey, createInitialActivationState, createInitialTrainingState,
   createSearchDraft, createTrainingOwnerSessionId, discardIncompleteSearchDraft, getTrainingGameIdentity,
@@ -11,7 +13,8 @@ import { buildTrainingTurnContext, captureSearchSubmission, normalizeChessMoveRe
 import { calculateSearchAccuracyForBatch, scoreTrainingGame } from '../../utils/opportunityScoring.js';
 import { createGameSessionId } from '../../utils/playTrainingSession.js';
 import { createTrainingEvaluationCoordinator, evaluateDecisionMove, normalizeRawScoreToStudent, PLAY_TRAINING_DM_EVAL_DEFAULTS } from '../../services/playTrainingEvaluationService.js';
-import { acknowledgePlayTrainingSubmissionRemoval, discardLocalIncompleteSearch, discardRoomIncompleteSearch, listenPlayTrainingSubmissionRemovals, loadLocalTrainingGame, saveLocalTrainingGameSnapshot, saveRoomTrainingDecisionScore, saveRoomTrainingState, takeOverLocalTrainingGame, writePlayTrainingMirror } from '../../services/playTrainingService.js';
+import { acknowledgePlayTrainingSubmissionRemoval, discardLocalIncompleteSearch, discardRoomIncompleteSearch, listenPlayTrainingSubmissionRemovals, loadLocalTrainingGame, loadPlayTrainingMirrorScores, saveLocalTrainingGameSnapshot, saveRoomTrainingCompletedTurn, saveRoomTrainingDecisionScore, saveRoomTrainingState, startLocalTrainingGameActivitySession, takeOverLocalTrainingGame, writePlayTrainingMirror } from '../../services/playTrainingService.js';
+import { filterMoveScoresByStudentColor } from '../../utils/moveScoreAnnotation.js';
 
 const DEFAULT_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const DECISION_EVALUATION_DEPTH = PLAY_TRAINING_DM_EVAL_DEFAULTS.depthLimit;
@@ -45,15 +48,115 @@ function makeEngineProgressSnapshot(progress, { turnKey, originalFen, studentCol
   };
 }
 
-function readTrainingEnabledPreference(uid) {
-  try {
-    const value = localStorage.getItem(`iq4u_training_enabled_v1_${uid || 'anon'}`);
-    return value == null ? null : value === 'true';
-  } catch { return null; }
-}
-
 function trainingDraftStorageKey(uid, gameId) {
   return `iq4u_training_draft_v1_${uid || 'anon'}_${gameId || 'current'}`;
+}
+
+function trainingEnabledStorageKey(uid) {
+  return `iq4u_training_enabled_v1_${uid || 'anon'}`;
+}
+
+function localMoveScoreCacheKey(uid, gameId) {
+  return `iq4u_play_move_scores_v1_${uid || 'anon'}_${gameId || 'current'}`;
+}
+
+function toLocalMoveScoreRecords(records) {
+  return (Array.isArray(records) ? records : []).flatMap((record) => {
+    const score = record?.decision || {};
+    if (!record?.turnKey || !Number.isFinite(score.winningAccuracyCpl)) return [];
+    return [{
+      turnKey: record.turnKey,
+      originalFen: record.originalFen || null,
+      decisionMove: record.decisionMove ? {
+        from: record.decisionMove.from || null,
+        to: record.decisionMove.to || null,
+        promotion: record.decisionMove.promotion || null,
+        san: record.decisionMove.san || null,
+      } : null,
+      decision: {
+        winningAccuracyCpl: score.winningAccuracyCpl,
+        qualityTag: score.qualityTag || null,
+        dmScore: score.dmScore ?? null,
+        dmScoreStatus: score.dmScoreStatus || null,
+        cpl: score.cpl ?? null,
+      },
+      studentColor: record.studentColor || null,
+      isAutomaticScore: !!record.isAutomaticScore,
+      ply: getCompletedTurnPly(record),
+      completedAt: Number(record.completedAt || record.savedAt) || 0,
+    }];
+  });
+}
+
+function readLocalMoveScoreCache(uid, gameId) {
+  if (!uid || !gameId) return { found: false, records: [] };
+  try {
+    const raw = localStorage.getItem(localMoveScoreCacheKey(uid, gameId));
+    if (raw == null) return { found: false, records: [] };
+    const parsed = JSON.parse(raw);
+    const records = Array.isArray(parsed?.records) ? parsed.records.filter((record) => record?.turnKey) : [];
+    return { found: true, authoritative: parsed?.authoritative === true || records.length > 0, records };
+  } catch { return { found: false, records: [] }; }
+}
+
+function persistLocalMoveScoreCache(uid, gameId, records, { allowClear = false } = {}) {
+  if (!uid || !gameId) return;
+  try {
+    const scoreRecords = toLocalMoveScoreRecords(records);
+    const existingCache = readLocalMoveScoreCache(uid, gameId);
+    if (!allowClear && !scoreRecords.length && existingCache.authoritative) return;
+    localStorage.setItem(localMoveScoreCacheKey(uid, gameId), JSON.stringify({
+      version: 1,
+      authoritative: !!allowClear || scoreRecords.length > 0,
+      updatedAt: Date.now(),
+      records: scoreRecords,
+    }));
+  } catch {}
+}
+
+function getCompletedTurnPly(record) {
+  const explicitPly = Number(record?.ply);
+  if (record?.ply != null && Number.isInteger(explicitPly) && explicitPly >= 0) return explicitPly;
+  const keyPly = String(record?.turnKey || '').match(/:ply:(\d+):/);
+  return keyPly ? Number(keyPly[1]) : null;
+}
+
+function mergeMirroredMoveScores(records, mirroredScores, history, gameId, studentColor) {
+  const currentRecords = Array.isArray(records) ? records : [];
+  const studentScores = filterMoveScoresByStudentColor(mirroredScores, history, studentColor);
+  const additions = Object.entries(studentScores).flatMap(([rawPly, score]) => {
+    const ply = Number(rawPly);
+    const move = history?.[ply];
+    if (!Number.isInteger(ply) || ply < 0 || !move?.before || !move?.from || !move?.to
+      || !Number.isFinite(score?.winningAccuracyCpl)) return [];
+    const alreadyRestored = currentRecords.some((record) => {
+      const decisionMove = record?.decisionMove;
+      return getCompletedTurnPly(record) === ply
+        && record?.originalFen === move.before
+        && decisionMove?.from === move.from
+        && decisionMove?.to === move.to
+        && String(decisionMove?.promotion || '') === String(move.promotion || '');
+    });
+    if (alreadyRestored) return [];
+    const moveUci = `${move.from}${move.to}${move.promotion || ''}`;
+    const baseTurnKey = buildTurnKey({ game: { kind: 'local', gameId }, ply, originalFen: move.before });
+    return [{
+      turnKey: `auto:${baseTurnKey}:move:${moveUci}`,
+      originalFen: move.before,
+      decisionMove: { from: move.from, to: move.to, promotion: move.promotion || null, san: move.san || null },
+      studentColor,
+      decision: { winningAccuracyCpl: score.winningAccuracyCpl, qualityTag: score.qualityTag || null },
+      isAutomaticScore: true,
+      ply,
+      completedAt: Number(score.completedAt) || 0,
+    }];
+  });
+  return [...currentRecords, ...additions];
+}
+
+function readLocalTrainingGameId(uid) {
+  if (!uid) return '';
+  try { return localStorage.getItem(`iq4u_play_saved_game_id_${uid}`) || ''; } catch { return ''; }
 }
 
 function sameTurn(a, b) {
@@ -68,8 +171,8 @@ function getMissedOpportunities(analysis, submissions = [], topics = []) {
     const to = String(submission.to || '').trim().toLowerCase();
     const promotion = String(submission.promotion || '').trim().toLowerCase();
     const san = String(submission.san || '').trim();
-    if (from && to) submittedKeys.add(`${topicId}::${from}${to}${promotion}`);
-    if (san) submittedKeys.add(`${topicId}::san:${san}`);
+    if (from && to) submittedKeys.add(`${from}${to}${promotion}`);
+    if (san) submittedKeys.add(`san:${san}`);
   }
   const topicLabels = new Map((Array.isArray(topics) ? topics : []).map((topic) => [topic.id, topic.label || topic.name || topic.id]));
   const directTopics = Array.isArray(analysis?.topics) ? analysis.topics : [];
@@ -86,8 +189,8 @@ function getMissedOpportunities(analysis, submissions = [], topics = []) {
         const to = String(candidate.to || '').trim().toLowerCase();
         const promotion = String(candidate.promotion || '').trim().toLowerCase();
         const san = String(candidate.san || '').trim();
-        return (from && to && submittedKeys.has(`${topicId}::${from}${to}${promotion}`))
-          || (san && submittedKeys.has(`${topicId}::san:${san}`));
+        return (from && to && submittedKeys.has(`${from}${to}${promotion}`))
+          || (san && submittedKeys.has(`san:${san}`));
       });
     }).map((opportunity) => ({
       ...opportunity,
@@ -98,11 +201,34 @@ function getMissedOpportunities(analysis, submissions = [], topics = []) {
   });
 }
 
+function isStudentOpportunityDetectionEnabled(turn) {
+  if (typeof turn?.studentOpportunityDetectionEnabled === 'boolean') return turn.studentOpportunityDetectionEnabled;
+  return !!turn?.opportunityValidationEnabled;
+}
+
+function buildManualSubmissionBatch(submissions = []) {
+  const list = Array.isArray(submissions) ? submissions : [];
+  const results = list.map((submission) => ({
+    submission,
+    status: submission?.chessLegal === true ? 'legal' : 'illegal',
+  }));
+  return {
+    mode: 'manual-self-review',
+    analysis: null,
+    results,
+    summary: {
+      legalSubmissionCount: list.filter((submission) => submission?.chessLegal === true).length,
+      illegalSubmissionCount: list.filter((submission) => submission?.chessLegal !== true).length,
+    },
+  };
+}
+
 function buildCompletedTurnRecord({ turn, draft, batch, dmResult }) {
-  const validationResults = turn?.opportunityValidationEnabled ? (batch?.results || []) : [];
+  const studentDetectionEnabled = isStudentOpportunityDetectionEnabled(turn);
+  const validationResults = studentDetectionEnabled ? (batch?.results || []) : [];
   const validationSummary = batch?.summary || null;
   const analysisTopics = batch?.analysis?.topics || Object.values(batch?.analysis?.opportunitiesByTopic || {});
-  const actualOpportunities = turn?.opportunityValidationEnabled
+  const actualOpportunities = studentDetectionEnabled
     ? analysisTopics.filter((topicResult) => !SEARCH_SCORE_EXCLUDED_TOPIC_IDS.has(topicResult.topicId || topicResult.id)).flatMap((topicResult) => (topicResult.opportunities || []).map((opportunity) => ({
       ...opportunity,
       topicId: opportunity.topicId || topicResult.topicId,
@@ -112,18 +238,23 @@ function buildCompletedTurnRecord({ turn, draft, batch, dmResult }) {
     : [];
   return {
     turnKey: turn?.turnKey || draft?.turnKey || null,
+    game: turn?.game || draft?.game || null,
+    ply: Number.isFinite(Number(turn?.ply ?? draft?.ply)) ? Number(turn?.ply ?? draft?.ply) : null,
+    studentColor: turn?.studentColor || draft?.studentColor || null,
+    scoreOnly: !!turn?.scoreOnly,
     originalFen: turn?.originalFen || draft?.originalFen || null,
     level: turn?.level ?? draft?.level ?? null,
     topicIds: Array.isArray(turn?.topicIds) ? turn.topicIds.slice() : (draft?.topicIds || []),
     opportunityValidationEnabled: !!turn?.opportunityValidationEnabled,
+    studentOpportunityDetectionEnabled: studentDetectionEnabled,
     rawSubmissions: Array.isArray(draft?.submissions) ? draft.submissions.slice() : [],
     submissions: validationResults.map((result) => ({ ...(result.submission || {}), resultStatus: result.status, matchedOpportunityId: result.matchedOpportunityId || null })),
     actualOpportunities,
-    missedOpportunities: turn?.missedOpportunities || getMissedOpportunities({ topics: analysisTopics }, draft?.submissions || [], []),
-    missedAnalysisAvailable: turn?.missedAnalysisAvailable ?? !!batch?.analysis?.ok,
+    missedOpportunities: studentDetectionEnabled ? (turn?.missedOpportunities || getMissedOpportunities({ topics: analysisTopics }, draft?.submissions || [], [])) : [],
+    missedAnalysisAvailable: studentDetectionEnabled ? (turn?.missedAnalysisAvailable ?? !!batch?.analysis?.ok) : false,
     decisionMove: dmResult?.decisionMove || null,
     search: { finalizedAt: Date.now(), submissionCount: Array.isArray(draft?.submissions) ? draft.submissions.length : 0 },
-    ...(turn?.opportunityValidationEnabled ? {
+    ...(studentDetectionEnabled ? {
       validation: { summary: validationSummary, analysisStatus: batch?.analysis?.status || (batch?.ok ? 'complete' : 'pending') },
       searchAccuracy: calculateSearchAccuracyForBatch(batch),
     } : {}),
@@ -190,8 +321,55 @@ function buildCompletedTurnRecord({ turn, draft, batch, dmResult }) {
   };
 }
 
+function buildAutomaticScoreEngineResult({ playScore = null, error = null, pending = false, move = null } = {}) {
+  const hasScore = Number.isFinite(playScore?.decisionMakingScore);
+  const moveUci = move?.uci || `${move?.from || ''}${move?.to || ''}${move?.promotion || ''}`;
+  return {
+    ok: hasScore && playScore?.ok !== false,
+    decisionScoreMethod: 'cpl-exp-v1',
+    winningAccuracyCpl: playScore?.winningAccuracyCpl ?? null,
+    winningAccuracyIsBest: playScore?.winningAccuracyIsBest ?? null,
+    winningAccuracyStatus: playScore?.winningAccuracyStatus ?? null,
+    winningAccuracyBestRawScore: playScore?.winningAccuracyBestRawScore ?? null,
+    winningAccuracyStudentRawScore: playScore?.winningAccuracyStudentRawScore ?? null,
+    winningAccuracyStudentDepth: playScore?.winningAccuracyStudentDepth ?? null,
+    requestedDepth: playScore?.requestedDepth ?? playScore?.depthLimit ?? null,
+    bestCompletedDepth: playScore?.bestCompletedDepth ?? null,
+    bestReportedDepth: playScore?.bestReportedDepth ?? playScore?.bestDepth ?? null,
+    studentCompletedDepth: playScore?.studentCompletedDepth ?? null,
+    studentReportedDepth: playScore?.studentReportedDepth ?? playScore?.selectedDepth ?? null,
+    cpl: playScore?.cpl ?? null,
+    studentMoveCpl: playScore?.studentMoveCpl ?? playScore?.cpl ?? null,
+    bestMoveUci: playScore?.bestMoveUci || null,
+    studentMoveUci: playScore?.candidateMoveUci || moveUci,
+    bestMoveSan: playScore?.bestMoveSan || null,
+    studentMoveSan: playScore?.studentMoveSan || move?.san || null,
+    qualityTag: playScore?.qualityTag ?? null,
+    qualityTagStatus: playScore?.qualityTagStatus ?? null,
+    qualityTagError: playScore?.qualityTagError ?? null,
+    engineLossCp: playScore?.engineLossCp ?? null,
+    qualityBestEvalCp: playScore?.qualityBestEvalCp ?? null,
+    qualityStudentEvalCp: playScore?.qualityStudentEvalCp ?? null,
+    qualityBestRawScore: playScore?.qualityBestRawScore ?? null,
+    qualityStudentRawScore: playScore?.qualityStudentRawScore ?? null,
+    qualityBestDepth: playScore?.qualityBestDepth ?? null,
+    qualityStudentDepth: playScore?.qualityStudentDepth ?? null,
+    qualitySearchDepthLimit: playScore?.qualitySearchDepthLimit ?? null,
+    qualitySearchMode: playScore?.qualitySearchMode ?? null,
+    sharedAnalysis: playScore?.analysis ?? null,
+    consistencyError: playScore?.consistencyError ?? null,
+    mateComparison: playScore?.mateComparison ?? null,
+    decisionMakingScore: hasScore ? playScore.decisionMakingScore : null,
+    decisionMakingScoreStatus: pending ? 'evaluating' : hasScore ? (playScore.decisionMakingScoreStatus || 'ok') : 'evaluation-failed',
+    depth: playScore?.depth ?? null,
+    error: error?.message || playScore?.error || null,
+  };
+}
+
 function computeGameSummary(records) {
-  const validated = (Array.isArray(records) ? records : []).filter((record) => record?.opportunityValidationEnabled);
+  const validated = (Array.isArray(records) ? records : []).filter((record) => (
+    record?.opportunityValidationEnabled && record?.studentOpportunityDetectionEnabled !== false
+  ));
   if (!validated.length) return null;
   return scoreTrainingGame({
     positions: validated.map((record) => {
@@ -212,6 +390,8 @@ function computeGameSummary(records) {
 
 export function usePlayTraining(deps) {
   const winningAccuracyMode = deps?.winningAccuracyMode || 'win-probability';
+  const opportunityDetectionEnabled = deps?.opportunityDetectionEnabled !== false;
+  const persistOpportunityDetectionPreference = deps?.persistOpportunityDetectionPreference;
   const {
     user,
     currentRoom,
@@ -242,7 +422,9 @@ export function usePlayTraining(deps) {
     resetPositionPlayState,
   } = deps;
 
-  const [trainingEnabled, setTrainingEnabledState] = useState(() => readTrainingEnabledPreference(user?.uid) ?? false);
+  const [trainingEnabled, setTrainingEnabledState] = useState(() => {
+    try { return localStorage.getItem(trainingEnabledStorageKey(user?.uid)) === 'true'; } catch { return false; }
+  });
   const [trainingLevel, setTrainingLevelState] = useState(3);
   const [trainingColor, setTrainingColorState] = useState(() => {
     try { return localStorage.getItem(`iq4u_training_color_v1_${user?.uid || 'anon'}`) === 'black' ? 'black' : 'white'; } catch { return 'white'; }
@@ -254,8 +436,22 @@ export function usePlayTraining(deps) {
       return value == null ? true : value === 'true';
     } catch { return true; }
   });
-  const [localTrainingGameId, setLocalTrainingGameId] = useState('');
+  const localTrainingGameIdentityRef = useRef({ uid: user?.uid || null, gameId: readLocalTrainingGameId(user?.uid) });
+  if (localTrainingGameIdentityRef.current.uid !== (user?.uid || null)) {
+    localTrainingGameIdentityRef.current = { uid: user?.uid || null, gameId: readLocalTrainingGameId(user?.uid) };
+  }
+  const [localTrainingGameId, setLocalTrainingGameId] = useState(() => localTrainingGameIdentityRef.current.gameId);
   const [activeTurn, setActiveTurn] = useState(null);
+  const activeTurnRef = useRef(activeTurn);
+  activeTurnRef.current = activeTurn;
+  const opportunityDetectionEnabledRef = useRef(opportunityDetectionEnabled);
+  opportunityDetectionEnabledRef.current = opportunityDetectionEnabled;
+  const opportunityAnalysisEpochRef = useRef(0);
+  const searchValidationTimerRef = useRef(null);
+  const clearSearchValidationTimer = () => {
+    if (searchValidationTimerRef.current) clearTimeout(searchValidationTimerRef.current);
+    searchValidationTimerRef.current = null;
+  };
   const [searchBatch, setSearchBatch] = useState(null);
   const [dmIllegalAttempts, setDmIllegalAttempts] = useState(0);
   const [dmStatus, setDmStatus] = useState({ state: 'idle', message: '' });
@@ -266,15 +462,9 @@ export function usePlayTraining(deps) {
   const [panelOpen, setPanelOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState({ state: 'idle', message: '' });
   const [syncOwner, setSyncOwner] = useState({ gameOwner: true, trainingOwner: true, stale: false, reason: null });
+  const [localSessionEpoch, setLocalSessionEpoch] = useState(0);
   const [gameSummary, setGameSummary] = useState(null);
   const [completedTurnRecords, setCompletedTurnRecords] = useState([]);
-
-  useEffect(() => {
-    const preferred = readTrainingEnabledPreference(user?.uid);
-    if (preferred == null) return;
-    setTrainingEnabledState(preferred);
-    setTrainingState((prev) => ({ ...prev, config: { ...(prev.config || {}), enabled: preferred } }));
-  }, [user?.uid]);
 
   const trainingSessionIdRef = useRef(createTrainingOwnerSessionId());
   const gameSessionIdRef = useRef(createGameSessionId());
@@ -287,6 +477,10 @@ export function usePlayTraining(deps) {
   const decisionPrefetchRef = useRef(null);
   const decisionCoordinatorRef = useRef(null);
   const completedTurnRecordsRef = useRef([]);
+  const autoScoreTurnKeysRef = useRef(new Set());
+  const autoScoreRequestsRef = useRef(new Map());
+  const autoScoreEpochRef = useRef(0);
+  const autoScoreContextRef = useRef('');
   const dmStatusTurnKeyRef = useRef(null);
   const restoreAttemptRef = useRef({ key: '', done: false });
   const localDraftRestoreRef = useRef('');
@@ -294,11 +488,47 @@ export function usePlayTraining(deps) {
   const trainingMirrorWriteRef = useRef(Promise.resolve());
   const processedAdminRemovalIdsRef = useRef(new Set());
 
+  const setOpportunityDetectionEnabled = (enabled) => {
+    const next = !!enabled;
+    opportunityDetectionEnabledRef.current = next;
+    persistOpportunityDetectionPreference?.(next);
+    opportunityAnalysisEpochRef.current += 1;
+    clearSearchValidationTimer();
+    if (!next) cancelOpportunityAnalysis();
+
+    const currentTurn = activeTurnRef.current;
+    if (!currentTurn || ![
+      PLAY_TRAINING_PHASE.SEARCH,
+      PLAY_TRAINING_PHASE.SEARCH_RESULTS,
+      PLAY_TRAINING_PHASE.DECISION,
+    ].includes(currentTurn.phase)) return;
+
+    const studentDetectionEnabled = next && currentTurn.opportunityValidationEnabled !== false;
+    const nextTurn = {
+      ...currentTurn,
+      studentOpportunityDetectionEnabled: studentDetectionEnabled,
+      searchAnalysis: null,
+      searchAccuracy: null,
+      missedOpportunities: [],
+      missedAnalysisAvailable: false,
+    };
+    activeTurnRef.current = nextTurn;
+    setActiveTurn(nextTurn);
+    setSearchBatch(currentTurn.phase === PLAY_TRAINING_PHASE.SEARCH
+      ? null
+      : (studentDetectionEnabled ? null : buildManualSubmissionBatch(currentTurn.draft?.submissions || [])));
+    setTrainingNotice(next
+      ? 'Opportunity Detection enabled for this turn.'
+      : 'Opportunity Detection off. Legal moves can be submitted without opportunity checks.');
+  };
+
   const studentColor = trainingColor;
 
   const currentFen = chessRef?.current?.fen?.() || DEFAULT_FEN;
   const currentPly = Array.isArray(moveHistory) ? moveHistory.length : 0;
   const currentGame = getTrainingGameIdentity({ roomId: currentRoom, localTrainingGameId: localTrainingGameId || null });
+  const autoScoreContextKey = currentGame ? `${currentGame.kind}:${currentGame.gameId}` : 'nogame';
+  autoScoreContextRef.current = autoScoreContextKey;
   const levelTopics = useMemo(() => resolveTrainingLevel(trainingLevel), [trainingLevel]);
   const topicIds = levelTopics.ok ? levelTopics.topicIds : [];
 
@@ -384,6 +614,12 @@ export function usePlayTraining(deps) {
   useEffect(() => {
     if (trainingGateRef) trainingGateRef.current = null;
   }, [trainingGateRef]);
+  useEffect(() => () => {
+    if (searchValidationTimerRef.current) clearTimeout(searchValidationTimerRef.current);
+    searchValidationTimerRef.current = null;
+    opportunityAnalysisEpochRef.current += 1;
+    cancelOpportunityAnalysis();
+  }, []);
 
   const markStale = (reason) => {
     setSyncOwner({ gameOwner: false, trainingOwner: false, stale: true, reason: reason || 'owner-mismatch' });
@@ -391,10 +627,14 @@ export function usePlayTraining(deps) {
   };
 
   const clearActiveTurnState = ({ notice = '' } = {}) => {
+    clearSearchValidationTimer();
+    opportunityAnalysisEpochRef.current += 1;
+    cancelOpportunityAnalysis();
     if (trainingGateRef) trainingGateRef.current = null;
     if (decisionPrefetchRef.current?.status === 'searching') decisionCoordinatorRef.current?.cancelActive();
     decisionPrefetchRef.current = null;
     dmStatusTurnKeyRef.current = null;
+    activeTurnRef.current = null;
     setActiveTurn(null);
     setSearchBatch(null);
     setDmIllegalAttempts(0);
@@ -420,6 +660,17 @@ export function usePlayTraining(deps) {
   };
 
   const resetTrainingForNewGame = ({ fenLoadedStart = false, keepIdentity = false } = {}) => {
+    if (!currentRoom && user?.uid) {
+      const persistedGameId = readLocalTrainingGameId(user.uid);
+      if (persistedGameId && persistedGameId !== localTrainingGameId) {
+        localTrainingGameIdentityRef.current = { uid: user.uid, gameId: persistedGameId };
+        setLocalTrainingGameId(persistedGameId);
+      }
+    }
+    autoScoreEpochRef.current += 1;
+    autoScoreTurnKeysRef.current = new Set();
+    autoScoreRequestsRef.current.clear();
+    decisionCoordinatorRef.current?.cancelActive();
     activationRef.current = createInitialActivationState({ fenLoaded: !!fenLoadedStart });
     fenLoadedStartRef.current = !!fenLoadedStart;
     prevMoveCountRef.current = 0;
@@ -440,6 +691,14 @@ export function usePlayTraining(deps) {
 
   const startNewLocalTrainingGame = ({ fenLoadedStart = false, gameId = null } = {}) => {
     const id = gameId || `ltg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    localTrainingGameIdentityRef.current = { uid: user?.uid || null, gameId: id };
+    try {
+      if (user?.uid) {
+        localStorage.setItem(`iq4u_play_saved_game_id_${user.uid}`, id);
+        localStorage.setItem(`iq4u_play_saved_game_ply_${user.uid}`, "0");
+        localStorage.setItem(`iq4u_play_saved_game_started_${user.uid}`, String(Date.now()));
+      }
+    } catch {}
     setLocalTrainingGameId(id);
     resetTrainingForNewGame({ fenLoadedStart, keepIdentity: !!gameId });
     return id;
@@ -450,6 +709,26 @@ export function usePlayTraining(deps) {
     if (currentRoom) return;
     if (!localTrainingGameId) startNewLocalTrainingGame({ fenLoadedStart: false });
   }, [currentRoom, localTrainingGameId]);
+
+  useEffect(() => {
+    if (!user?.uid || currentRoom || !localTrainingGameId) return;
+    let cancelled = false;
+    let stopSession = null;
+    startLocalTrainingGameActivitySession({ uid: user.uid, gameId: localTrainingGameId,
+      gameSessionId: gameSessionIdRef.current, trainingSessionId: trainingSessionIdRef.current }).then((session) => {
+      if (cancelled) session?.stop?.();
+      else stopSession = session?.stop || null;
+    }).catch((error) => {
+      if (!cancelled && error?.code === 'functions/failed-precondition') {
+        setSyncOwner({ gameOwner: false, trainingOwner: false, stale: true, reason: 'resume-requires-takeover' });
+        setSyncStatus({ state: 'restored-stale', message: 'This saved game is open in another session. Take over to continue.' });
+      }
+    });
+    return () => {
+      cancelled = true;
+      try { stopSession?.(); } catch {}
+    };
+  }, [user?.uid, currentRoom, localTrainingGameId, localSessionEpoch]);
 
   // Reset local context on room change.
   useEffect(() => {
@@ -466,6 +745,52 @@ export function usePlayTraining(deps) {
       appliedMoveCountRef.current = count;
       activationRef.current = createInitialActivationState({ fenLoaded: fenLoadedStartRef.current && count === 0 });
       discardIncompleteDraft({ reason: 'position-context-changed', notice: 'Training turn reset because the position changed.' });
+      const previousRecords = completedTurnRecordsRef.current || [];
+      const retainedRecords = previousRecords.filter((record) => {
+        const ply = getCompletedTurnPly(record);
+        return ply == null || ply < count;
+      });
+      if (retainedRecords.length !== previousRecords.length) {
+        const retainedKeys = new Set(retainedRecords.map((record) => record?.turnKey).filter(Boolean));
+        const removedRecords = previousRecords.filter((record) => record?.turnKey && !retainedKeys.has(record.turnKey));
+        for (const record of removedRecords) {
+          autoScoreTurnKeysRef.current.delete(record.turnKey);
+          autoScoreRequestsRef.current.delete(record.turnKey);
+        }
+        completedTurnRecordsRef.current = retainedRecords;
+        completedTurnKeysRef.current = new Set(retainedRecords.map((record) => record?.turnKey).filter(Boolean));
+        setCompletedTurnRecords(retainedRecords);
+        setLastCompletedTurn(retainedRecords.reduce((latest, record) => (
+          !latest || Number(record?.completedAt || record?.savedAt || 0) >= Number(latest?.completedAt || latest?.savedAt || 0)
+            ? record
+            : latest
+        ), null));
+        const nextSummary = computeGameSummary(retainedRecords);
+        setGameSummary(nextSummary);
+        setTrainingState((previous) => ({
+          ...previous,
+          completedTurnKeys: Array.from(completedTurnKeysRef.current),
+          updatedAt: Date.now(),
+        }));
+        if (currentRoom && user?.uid && !syncOwner.stale) {
+          saveRoomTrainingState({
+            uid: user.uid,
+            roomId: currentRoom,
+            trainingState: {
+              ...trainingState,
+              completedTurnKeys: Array.from(completedTurnKeysRef.current),
+              completedTurns: Object.fromEntries(retainedRecords.map((record) => [encodeURIComponent(String(record.turnKey)), record]).filter(([key]) => !!key)),
+              summary: nextSummary,
+            },
+            trainingSessionId: trainingSessionIdRef.current,
+          }).then((result) => {
+            if (!result?.ok) setSyncStatus({ state: 'error', message: `Could not save undone move scores (${result?.reason || result?.errorCode || 'unknown error'}).` });
+          }).catch(() => setSyncStatus({ state: 'error', message: 'Could not save undone move scores.' }));
+        } else if (!currentRoom) {
+          persistLocalMoveScoreCache(user?.uid, localTrainingGameId, retainedRecords, { allowClear: true });
+          persistLocalSnapshot({ reason: 'undo-score-prune' }).catch(() => {});
+        }
+      }
       return;
     }
     for (let i = prevMoveCountRef.current; i < count; i++) {
@@ -483,7 +808,9 @@ export function usePlayTraining(deps) {
 
 
   const persistLocalSnapshot = async ({ reason = 'update' } = {}) => {
-    if (!user?.uid || currentRoom || !localTrainingGameId || syncOwner.stale) return { ok: false, reason: syncOwner.stale ? 'stale-owner' : 'not-local' };
+    if (!user?.uid || currentRoom || !localTrainingGameId) return { ok: false, reason: 'not-local' };
+    persistLocalMoveScoreCache(user.uid, localTrainingGameId, completedTurnRecordsRef.current);
+    if (syncOwner.stale) return { ok: false, reason: 'stale-owner' };
     const fen = chessRef?.current?.fen?.() || DEFAULT_FEN;
     const gameState = {
       fen,
@@ -509,7 +836,9 @@ export function usePlayTraining(deps) {
       level: trainingLevel || 1,
       config: { ...(trainingState.config || {}), enabled: !!trainingEnabled, level: trainingLevel || 1, trainingColor, opportunityValidationEnabled },
       state: { ...trainingState, activation: activationRef.current, completedTurnKeys: Array.from(completedTurnKeysRef.current), activeTurnKey: activeTurn?.turnKey || null, draft: activeTurn?.draft || trainingState?.draft || null, phase: activeTurn?.phase || trainingState?.phase || PLAY_TRAINING_PHASE.IDLE },
-      completedTurns: Object.fromEntries(completedTurnRecords.map((r) => [r.turnKey, r]).filter(([k]) => !!k)),
+      completedTurns: Object.fromEntries((completedTurnRecordsRef.current || [])
+        .filter((record) => !!record?.turnKey)
+        .map((record) => [encodeURIComponent(String(record.turnKey)), record])),
       summary: gameSummary,
     };
     try {
@@ -531,6 +860,7 @@ export function usePlayTraining(deps) {
   useEffect(() => () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current); }, []);
   useEffect(() => {
     if (!user?.uid || currentRoom || !localTrainingGameId) return;
+    persistLocalMoveScoreCache(user.uid, localTrainingGameId, completedTurnRecords);
     scheduleLocalSave('state-change');
   }, [user?.uid, currentRoom, localTrainingGameId, moveHistory, notation, trainingEnabled, trainingLevel, trainingColor, opportunityValidationEnabled, activeTurn?.turnKey, activeTurn?.phase, activeTurn?.draft?.revision, completedTurnRecords, clockState?.status, clockState?.activeColor, gameEnded, aiMode, aiHumanColor, orientation]);
 
@@ -542,38 +872,142 @@ export function usePlayTraining(deps) {
     let cancelled = false;
     (async () => {
       try {
-        const loaded = await loadLocalTrainingGame({ uid: user.uid });
-        if (cancelled || !loaded?.ok || !loaded.snapshot) return;
-        const snap = loaded.snapshot; const game = snap.game || {}; const training = snap.training || {};
+        const preferredGameId = readLocalTrainingGameId(user.uid);
+        let loaded = await loadLocalTrainingGame({ uid: user.uid, ...(preferredGameId ? { gameId: preferredGameId } : {}) });
+        if ((!loaded?.ok || !loaded.snapshot) && preferredGameId) {
+          loaded = await loadLocalTrainingGame({ uid: user.uid });
+        }
+        if (cancelled) return;
+        if (loaded?.reason === 'abandoned') {
+          try { localStorage.removeItem(`iq4u_play_saved_game_id_${user.uid}`); localStorage.removeItem(`iq4u_play_saved_game_started_${user.uid}`); } catch {}
+          startNewLocalTrainingGame({ fenLoadedStart: false });
+          return;
+        }
+        if (!loaded?.ok || !loaded.snapshot) {
+          const cachedGameId = loaded?.gameId || preferredGameId;
+          const cachedScores = readLocalMoveScoreCache(user.uid, cachedGameId);
+          let restoredScores = cachedScores.records;
+          if (!cachedScores.authoritative && cachedGameId) {
+            try {
+              const mirroredScores = await loadPlayTrainingMirrorScores({ uid: user.uid, gameId: cachedGameId });
+              let savedHistory = [];
+              try {
+                const boardSnapshot = JSON.parse(localStorage.getItem(`iq4u_play_fen_${user.uid}`) || 'null');
+                savedHistory = Array.isArray(boardSnapshot?.moveHistory) ? boardSnapshot.moveHistory : [];
+              } catch {}
+              restoredScores = mergeMirroredMoveScores(restoredScores, mirroredScores, savedHistory, cachedGameId, trainingColor);
+            } catch {}
+          }
+          if (!cachedScores.found && !restoredScores.length) return;
+          restoreAttemptRef.current.done = true;
+          if (cachedGameId) {
+            localTrainingGameIdentityRef.current = { uid: user.uid, gameId: cachedGameId };
+            setLocalTrainingGameId(cachedGameId);
+          }
+          persistLocalMoveScoreCache(user.uid, cachedGameId, restoredScores);
+          completedTurnKeysRef.current = new Set(restoredScores.map((record) => record.turnKey).filter(Boolean));
+          completedTurnRecordsRef.current = restoredScores;
+          setCompletedTurnRecords(restoredScores);
+          setLastCompletedTurn(restoredScores[restoredScores.length - 1] || null);
+          setGameSummary(computeGameSummary(restoredScores));
+          return;
+        }
+        const snap = loaded.snapshot; const game = snap.game || snap.gameState || {}; const training = snap.training || {};
+        const restoredTrainingColor = training.config?.trainingColor ?? training.state?.config?.trainingColor ?? trainingColor;
         const liveCount = Array.isArray(moveHistory) ? moveHistory.length : 0; const liveFen = chessRef?.current?.fen?.();
-        if (liveCount > 0 || (liveFen && liveFen !== DEFAULT_FEN)) { restoreAttemptRef.current.done = true; return; }
+        const liveGamePresent = liveCount > 0 || (liveFen && liveFen !== DEFAULT_FEN);
         const gameId = loaded.gameId || snap.gameId; if (!gameId) return;
         restoreAttemptRef.current.done = true;
-        if (snap.sync?.gameOwnerSessionId) gameSessionIdRef.current = String(snap.sync.gameOwnerSessionId);
-        if (snap.sync?.trainingOwnerSessionId) trainingSessionIdRef.current = String(snap.sync.trainingOwnerSessionId);
+        try {
+          const previousSavedGameId = localStorage.getItem(`iq4u_play_saved_game_id_${user.uid}`);
+          localStorage.setItem(`iq4u_play_saved_game_id_${user.uid}`, gameId);
+          localStorage.setItem(`iq4u_play_saved_game_ply_${user.uid}`, String(Array.isArray(game.moveHistory) ? game.moveHistory.length : 0));
+          if (previousSavedGameId !== gameId) {
+            localStorage.setItem(`iq4u_play_saved_game_started_${user.uid}`, String(Number(game.startedAt) > 0 ? Number(game.startedAt) : Date.now()));
+          }
+        } catch {}
+        localTrainingGameIdentityRef.current = { uid: user.uid, gameId };
         setLocalTrainingGameId(gameId);
         fenLoadedStartRef.current = !!game.fenLoadedStart;
         activationRef.current = game.activation && typeof game.activation === 'object' ? game.activation : createInitialActivationState({ fenLoaded: !!game.fenLoadedStart });
-        const records = Object.values(training.completedTurns || {}).filter(Boolean).sort((a,b)=>(a.completedAt||0)-(b.completedAt||0));
+        let records = Object.values(training.completedTurns || {}).filter(Boolean);
+        const cachedScores = readLocalMoveScoreCache(user.uid, gameId);
+        if (cachedScores.authoritative) {
+          const cachedByTurnKey = new Map(cachedScores.records.map((record) => [record.turnKey, record]));
+          records = records.filter((record) => !record?.isAutomaticScore || cachedByTurnKey.has(record.turnKey));
+          const restoredByTurnKey = new Map(records.map((record) => [record.turnKey, record]));
+          for (const cachedRecord of cachedScores.records) {
+            const remoteRecord = restoredByTurnKey.get(cachedRecord.turnKey);
+            if (!remoteRecord) {
+              restoredByTurnKey.set(cachedRecord.turnKey, cachedRecord);
+              continue;
+            }
+            const cachedDecision = cachedRecord.decision || {};
+            const remoteDecision = remoteRecord.decision || {};
+            restoredByTurnKey.set(cachedRecord.turnKey, {
+              ...cachedRecord,
+              ...remoteRecord,
+              decision: {
+                ...cachedDecision,
+                ...remoteDecision,
+                winningAccuracyCpl: Number.isFinite(remoteDecision.winningAccuracyCpl)
+                  ? remoteDecision.winningAccuracyCpl
+                  : cachedDecision.winningAccuracyCpl,
+                qualityTag: remoteDecision.qualityTag || cachedDecision.qualityTag || null,
+              },
+            });
+          }
+          records = Array.from(restoredByTurnKey.values());
+        } else {
+          try {
+            const mirroredScores = await loadPlayTrainingMirrorScores({ uid: user.uid, gameId });
+            if (cancelled) return;
+            const history = Array.isArray(game.moveHistory) ? game.moveHistory : [];
+            records = mergeMirroredMoveScores(records, mirroredScores, history, gameId, restoredTrainingColor);
+          } catch {}
+        }
+        records.sort((a,b)=>(a.completedAt||0)-(b.completedAt||0));
+        persistLocalMoveScoreCache(user.uid, gameId, records);
         completedTurnKeysRef.current = new Set(records.map((r) => r.turnKey).filter(Boolean));
         completedTurnRecordsRef.current = records;
         setCompletedTurnRecords(records); setLastCompletedTurn(records[records.length - 1] || null); setGameSummary(training.summary || computeGameSummary(records));
-        const savedEnabledPreference = readTrainingEnabledPreference(user?.uid);
-        const restoredTrainingEnabled = savedEnabledPreference ?? !!training.enabled;
-        setTrainingEnabledState(restoredTrainingEnabled); setTrainingLevel(Number(training.level) || 3);
-        const restoredTrainingColor = training.config?.trainingColor ?? training.state?.config?.trainingColor;
+        let savedTrainingEnabled = null;
+        try {
+          const storedPreference = localStorage.getItem(trainingEnabledStorageKey(user.uid));
+          if (storedPreference != null) savedTrainingEnabled = storedPreference === 'true';
+        } catch {}
+        const snapshotTrainingEnabled = typeof training.enabled === 'boolean'
+          ? training.enabled
+          : typeof game.trainingEnabled === 'boolean'
+            ? game.trainingEnabled
+            : typeof training.state?.config?.enabled === 'boolean'
+              ? training.state.config.enabled
+              : false;
+        const restoredTrainingEnabled = savedTrainingEnabled ?? snapshotTrainingEnabled;
+        if (savedTrainingEnabled == null) {
+          try { localStorage.setItem(trainingEnabledStorageKey(user.uid), String(restoredTrainingEnabled)); } catch {}
+        }
+        setTrainingEnabledState(restoredTrainingEnabled);
+        setTrainingLevel(Number(training.level) || 3);
         if (restoredTrainingColor === 'white' || restoredTrainingColor === 'black') setTrainingColorState(restoredTrainingColor);
         const savedValidationSetting = training.config?.opportunityValidationEnabled ?? training.state?.config?.opportunityValidationEnabled;
-        const restoredValidationSetting = restoredTrainingEnabled ? true : savedValidationSetting;
+        const restoredValidationSetting = savedValidationSetting;
         if (typeof restoredValidationSetting === 'boolean') setOpportunityValidationEnabledState(restoredValidationSetting);
         setTrainingState(training.state && typeof training.state === 'object'
-          ? { ...training.state, config: { ...(training.state.config || {}), enabled: restoredTrainingEnabled } }
+          ? {
+              ...training.state,
+              phase: PLAY_TRAINING_PHASE.IDLE,
+              activeTurnKey: null,
+              draft: null,
+              config: { ...(training.state.config || {}), enabled: restoredTrainingEnabled },
+            }
           : createInitialTrainingState({ enabled: restoredTrainingEnabled, level: Number(training.level) || 3 }));
         const fen = typeof game.fen === 'string' && game.fen ? game.fen : DEFAULT_FEN;
         let cachedWorkflow = null;
         try { cachedWorkflow = JSON.parse(localStorage.getItem(trainingDraftStorageKey(user?.uid, gameId)) || 'null'); } catch {}
         const cachedTurn = cachedWorkflow?.activeTurn;
         const cachedTurnIsRestorable = restoredTrainingEnabled
+          && (!liveGamePresent || liveFen === fen)
           && cachedTurn?.draft
           && cachedTurn.originalFen === fen
           && ![PLAY_TRAINING_PHASE.COMPLETE, PLAY_TRAINING_PHASE.DISQUALIFIED].includes(cachedTurn.phase);
@@ -583,6 +1017,10 @@ export function usePlayTraining(deps) {
           && savedDraft.originalFen === fen
           && !!savedDraft.turnKey;
         if (restoreSearchDraft) {
+          const restoredStudentDetectionEnabled = opportunityDetectionEnabledRef.current && (restoredValidationSetting ?? true);
+          const restoredPhase = cachedTurnIsRestorable
+            ? (cachedTurn.phase === PLAY_TRAINING_PHASE.EVALUATING ? PLAY_TRAINING_PHASE.DECISION : cachedTurn.phase)
+            : PLAY_TRAINING_PHASE.SEARCH;
           setActiveTurn({
             ...(cachedTurnIsRestorable ? cachedTurn : {}),
             ...buildTrainingTurnContext({
@@ -596,28 +1034,69 @@ export function usePlayTraining(deps) {
             }),
             turnKey: savedDraft.turnKey,
             draft: savedDraft,
-            phase: cachedTurnIsRestorable ? (cachedTurn.phase === PLAY_TRAINING_PHASE.EVALUATING ? PLAY_TRAINING_PHASE.DECISION : cachedTurn.phase) : PLAY_TRAINING_PHASE.SEARCH,
+            phase: restoredPhase,
             opportunityValidationEnabled: restoredValidationSetting ?? true,
+            studentOpportunityDetectionEnabled: restoredStudentDetectionEnabled,
+            searchAnalysis: restoredStudentDetectionEnabled ? cachedTurn?.searchAnalysis || null : null,
+            searchAccuracy: restoredStudentDetectionEnabled ? cachedTurn?.searchAccuracy || null : null,
+            missedOpportunities: restoredStudentDetectionEnabled ? cachedTurn?.missedOpportunities || [] : [],
+            missedAnalysisAvailable: restoredStudentDetectionEnabled && !!cachedTurn?.missedAnalysisAvailable,
           });
+          setSearchBatch(restoredStudentDetectionEnabled
+            ? (cachedTurnIsRestorable ? cachedWorkflow.searchBatch || null : null)
+            : restoredPhase === PLAY_TRAINING_PHASE.SEARCH
+              ? null
+              : buildManualSubmissionBatch(savedDraft?.submissions || []));
         } else {
           setActiveTurn(null);
+          setSearchBatch(null);
         }
-        setSearchBatch(cachedTurnIsRestorable ? (cachedWorkflow.searchBatch || null) : null); setDmIllegalAttempts(0); setDmStatus({ state: 'idle', message: '' });
-        try { chessRef?.current?.load?.(fen); } catch {}
-        try { if (typeof setAiMode === 'function' && game.aiMode) setAiMode(game.aiMode); } catch {}
-        try { if (typeof setAiHumanColor === 'function' && game.aiHumanColor) setAiHumanColor(game.aiHumanColor); } catch {}
-        try { if (typeof setOrientation === 'function' && (game.orientation === 'white' || game.orientation === 'black')) setOrientation(game.orientation); } catch {}
-        try { if (typeof setClockState === 'function' && game.clockState) setClockState(game.clockState); } catch {}
-        try { if (typeof setClockMinutesInput === 'function' && typeof game.clockMinutesInput === 'string') setClockMinutesInput(game.clockMinutesInput); } catch {}
-        try { if (drawingsRef && Array.isArray(game.drawings)) drawingsRef.current = game.drawings; } catch {}
-        try { if (groundRef?.current && Array.isArray(game.drawings)) groundRef.current.set({ drawable: { shapes: game.drawings } }); } catch {}
-        try { if (typeof updateNotation === 'function') updateNotation(); } catch {}
-        try { if (typeof updateGround === 'function') updateGround(); } catch {}
-        try { if (typeof setSelectedMoveIndex === 'function') setSelectedMoveIndex(Number.isFinite(game.selectedMoveIndex) ? game.selectedMoveIndex : -1); } catch {}
-        if (game.aiMode === 'vs' && typeof triggerAiMoveSoon === 'function') { try { triggerAiMoveSoon(); } catch {} }
+        setDmIllegalAttempts(0); setDmStatus({ state: 'idle', message: '' });
+        if (!liveGamePresent) {
+          try { chessRef?.current?.load?.(fen); } catch {}
+          try { if (typeof setAiMode === 'function' && game.aiMode) setAiMode(game.aiMode); } catch {}
+          try { if (typeof setAiHumanColor === 'function' && game.aiHumanColor) setAiHumanColor(game.aiHumanColor); } catch {}
+          try { if (typeof setOrientation === 'function' && (game.orientation === 'white' || game.orientation === 'black')) setOrientation(game.orientation); } catch {}
+          try { if (typeof setClockState === 'function' && game.clockState) setClockState(game.clockState); } catch {}
+          try { if (typeof setClockMinutesInput === 'function' && typeof game.clockMinutesInput === 'string') setClockMinutesInput(game.clockMinutesInput); } catch {}
+          try { if (drawingsRef && Array.isArray(game.drawings)) drawingsRef.current = game.drawings; } catch {}
+          try { if (groundRef?.current && Array.isArray(game.drawings)) groundRef.current.set({ drawable: { shapes: game.drawings } }); } catch {}
+          try { if (typeof updateNotation === 'function') updateNotation(); } catch {}
+          try { if (typeof updateGround === 'function') updateGround(); } catch {}
+          try { if (typeof setSelectedMoveIndex === 'function') setSelectedMoveIndex(Number.isFinite(game.selectedMoveIndex) ? game.selectedMoveIndex : -1); } catch {}
+          if (game.aiMode === 'vs' && typeof triggerAiMoveSoon === 'function') { try { triggerAiMoveSoon(); } catch {} }
+        }
         setSyncOwner({ gameOwner: false, trainingOwner: false, stale: true, reason: 'restored-needs-takeover' });
         setSyncStatus({ state: 'restored-stale', message: 'Restored saved game. Take over to continue saving on this device.' });
-      } catch {}
+      } catch {
+        if (cancelled || !user?.uid) return;
+        const cachedGameId = readLocalTrainingGameId(user.uid);
+        const cachedScores = readLocalMoveScoreCache(user.uid, cachedGameId);
+        let restoredScores = cachedScores.records;
+        if (!cachedScores.authoritative && cachedGameId) {
+          try {
+            const mirroredScores = await loadPlayTrainingMirrorScores({ uid: user.uid, gameId: cachedGameId });
+            let savedHistory = [];
+            try {
+              const boardSnapshot = JSON.parse(localStorage.getItem(`iq4u_play_fen_${user.uid}`) || 'null');
+              savedHistory = Array.isArray(boardSnapshot?.moveHistory) ? boardSnapshot.moveHistory : [];
+            } catch {}
+            restoredScores = mergeMirroredMoveScores(restoredScores, mirroredScores, savedHistory, cachedGameId);
+          } catch {}
+        }
+        if (!cachedScores.found && !restoredScores.length) return;
+        restoreAttemptRef.current.done = true;
+        if (cachedGameId) {
+          localTrainingGameIdentityRef.current = { uid: user.uid, gameId: cachedGameId };
+          setLocalTrainingGameId(cachedGameId);
+        }
+        persistLocalMoveScoreCache(user.uid, cachedGameId, restoredScores);
+        completedTurnKeysRef.current = new Set(restoredScores.map((record) => record.turnKey).filter(Boolean));
+        completedTurnRecordsRef.current = restoredScores;
+        setCompletedTurnRecords(restoredScores);
+        setLastCompletedTurn(restoredScores[restoredScores.length - 1] || null);
+        setGameSummary(computeGameSummary(restoredScores));
+      }
     })();
     return () => { cancelled = true; };
   }, [user?.uid, currentRoom]);
@@ -633,8 +1112,22 @@ export function usePlayTraining(deps) {
     const cachedTurn = cachedWorkflow?.activeTurn;
     if (!cachedTurn?.draft || cachedTurn.originalFen !== currentFen || [PLAY_TRAINING_PHASE.COMPLETE, PLAY_TRAINING_PHASE.DISQUALIFIED].includes(cachedTurn.phase)) return;
     localDraftRestoreRef.current = key;
-    setActiveTurn(cachedTurn);
-    setSearchBatch(cachedWorkflow.searchBatch || null);
+    const studentDetectionEnabled = opportunityDetectionEnabledRef.current
+      && isStudentOpportunityDetectionEnabled(cachedTurn);
+    const restoredTurn = {
+      ...cachedTurn,
+      studentOpportunityDetectionEnabled: studentDetectionEnabled,
+      searchAnalysis: studentDetectionEnabled ? cachedTurn.searchAnalysis || null : null,
+      searchAccuracy: studentDetectionEnabled ? cachedTurn.searchAccuracy || null : null,
+      missedOpportunities: studentDetectionEnabled ? cachedTurn.missedOpportunities || [] : [],
+      missedAnalysisAvailable: studentDetectionEnabled && !!cachedTurn.missedAnalysisAvailable,
+    };
+    setActiveTurn(restoredTurn);
+    setSearchBatch(studentDetectionEnabled
+      ? (cachedWorkflow.searchBatch || null)
+      : cachedTurn.phase === PLAY_TRAINING_PHASE.SEARCH
+        ? null
+        : buildManualSubmissionBatch(cachedTurn.draft.submissions || []));
     setTrainingState((prev) => ({ ...prev, phase: cachedTurn.phase || PLAY_TRAINING_PHASE.SEARCH, activeTurnKey: cachedTurn.turnKey, draft: cachedTurn.draft, updatedAt: Date.now() }));
   }, [user?.uid, currentRoom, localTrainingGameId, trainingEnabled, currentFen]);
 
@@ -654,7 +1147,7 @@ export function usePlayTraining(deps) {
     gameSessionIdRef.current = createGameSessionId(); trainingSessionIdRef.current = createTrainingOwnerSessionId();
     try {
       const res = await takeOverLocalTrainingGame({ uid: user.uid, gameId: localTrainingGameId, gameSessionId: gameSessionIdRef.current, trainingSessionId: trainingSessionIdRef.current });
-      if (res?.ok) { setSyncOwner({ gameOwner: true, trainingOwner: true, stale: false, reason: null }); setSyncStatus({ state: 'owned', message: 'This device now owns the training game.' }); scheduleLocalSave('takeover'); }
+      if (res?.ok) { setLocalSessionEpoch((value) => value + 1); setSyncOwner({ gameOwner: true, trainingOwner: true, stale: false, reason: null }); setSyncStatus({ state: 'owned', message: 'This device now owns the training game.' }); scheduleLocalSave('takeover'); }
       else setSyncStatus({ state: 'error', message: 'Could not take over training ownership.' });
       return res;
     } catch { setSyncStatus({ state: 'error', message: 'Could not take over training ownership.' }); return { ok: false, reason: 'takeover-error' }; }
@@ -681,20 +1174,13 @@ export function usePlayTraining(deps) {
     if (completedTurnKeysRef.current.has(turnKey)) return;
     const ctx = buildTrainingTurnContext({ originalFen: fen, studentColor, level: trainingLevel, topicIds, game: currentGame, ply });
     const draft = createSearchDraft({ ...ctx, turnKey });
-    const initialBatch = opportunityValidationEnabled
-      ? validateSubmissionBatch({ fen, topics: levelTopics.topics || [], submissions: [], moveHistory })
-      : null;
-    const initialSearchAccuracy = opportunityValidationEnabled
-      ? calculateSearchAccuracyForBatch(initialBatch)
-      : null;
     const nextTurn = {
       ...ctx,
       turnKey,
       draft,
       phase: PLAY_TRAINING_PHASE.SEARCH,
       opportunityValidationEnabled,
-      ...(opportunityValidationEnabled ? { searchAnalysis: initialBatch?.analysis || null } : {}),
-      ...(initialSearchAccuracy ? { searchAccuracy: initialSearchAccuracy } : {}),
+      studentOpportunityDetectionEnabled: opportunityDetectionEnabled && opportunityValidationEnabled,
     };
     setActiveTurn(nextTurn);
     dmStatusTurnKeyRef.current = turnKey;
@@ -703,7 +1189,58 @@ export function usePlayTraining(deps) {
     setDmStatus({ state: 'idle', message: '' });
     setTrainingState((prev) => ({ ...prev, phase: PLAY_TRAINING_PHASE.SEARCH, activeTurnKey: turnKey, draft, activation, updatedAt: Date.now() }));
     setTrainingNotice('Move submission started for this position.');
-  }, [trainingEnabled, trainingState.disqualified, gameEnded, studentColor, levelTopics.ok, topicIds, activeTurn, moveHistory, currentFen, currentGame, trainingLevel, chessRef]);
+  }, [trainingEnabled, trainingState.disqualified, gameEnded, studentColor, levelTopics.ok, topicIds, activeTurn, moveHistory, currentFen, currentGame, trainingLevel, chessRef, opportunityValidationEnabled, opportunityDetectionEnabled]);
+
+  useEffect(() => {
+    const turn = activeTurn;
+    const activePhase = [PLAY_TRAINING_PHASE.SEARCH, PLAY_TRAINING_PHASE.SEARCH_RESULTS, PLAY_TRAINING_PHASE.DECISION].includes(turn?.phase);
+    if (!trainingEnabled || !turn || !activePhase
+      || !opportunityDetectionEnabled
+      || !opportunityDetectionEnabledRef.current
+      || !isStudentOpportunityDetectionEnabled(turn)
+      || turn.searchAnalysis) return;
+
+    const turnKey = turn.turnKey;
+    const fen = turn.originalFen;
+    const requestEpoch = ++opportunityAnalysisEpochRef.current;
+    let cancelled = false;
+    analyzePositionAsync({ fen, topics: levelTopics.topics || [], moveHistory })
+      .then((analysis) => {
+        const currentTurn = activeTurnRef.current;
+        if (cancelled
+          || requestEpoch !== opportunityAnalysisEpochRef.current
+          || !opportunityDetectionEnabledRef.current
+          || chessRef?.current?.fen?.() !== fen
+          || !trainingEnabled
+          || currentTurn?.turnKey !== turnKey
+          || !isStudentOpportunityDetectionEnabled(currentTurn)) return;
+        const submissions = currentTurn.draft?.submissions || [];
+        const batch = validateSubmissionBatch({ fen, topics: levelTopics.topics || [], submissions, moveHistory, analysis });
+        const accuracy = calculateSearchAccuracyForBatch(batch);
+        const missedOpportunities = currentTurn.phase === PLAY_TRAINING_PHASE.SEARCH
+          ? []
+          : getMissedOpportunities(batch.analysis, submissions, levelTopics.topics || []);
+        setSearchBatch(batch);
+        setActiveTurn((previous) => previous?.turnKey === turnKey && isStudentOpportunityDetectionEnabled(previous)
+          ? {
+              ...previous,
+              searchAnalysis: analysis,
+              ...(accuracy ? { searchAccuracy: accuracy } : {}),
+              ...(previous.phase !== PLAY_TRAINING_PHASE.SEARCH ? {
+                missedOpportunities,
+                missedAnalysisAvailable: !!analysis?.ok,
+              } : {}),
+            }
+          : previous);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+      if (requestEpoch === opportunityAnalysisEpochRef.current) opportunityAnalysisEpochRef.current += 1;
+      cancelOpportunityAnalysis();
+    };
+  }, [trainingEnabled, activeTurn?.turnKey, activeTurn?.originalFen, activeTurn?.phase, activeTurn?.studentOpportunityDetectionEnabled, activeTurn?.opportunityValidationEnabled, opportunityDetectionEnabled, levelTopics.topics, moveHistory, chessRef]);
 
   // The completed turn remains visible while the opponent is to move. Once the
   // board returns to the selected side, clear that terminal turn so the normal
@@ -727,7 +1264,34 @@ export function usePlayTraining(deps) {
     }
   }, [currentFen, activeTurn, moveHistory, chessRef]);
 
-  const getGateDecision = ({ orig, dest, promotion = 'q', isRoom } = {}) => {
+  const scheduleSearchSubmissionValidation = ({ turnKey, revision } = {}) => {
+    clearSearchValidationTimer();
+    if (!opportunityDetectionEnabledRef.current) return;
+    searchValidationTimerRef.current = setTimeout(() => {
+      searchValidationTimerRef.current = null;
+      const turn = activeTurnRef.current;
+      if (!trainingEnabled || turn?.turnKey !== turnKey || turn?.phase !== PLAY_TRAINING_PHASE.SEARCH
+        || turn?.draft?.revision !== revision || !turn?.draft || !turn.searchAnalysis
+        || !opportunityDetectionEnabledRef.current || !isStudentOpportunityDetectionEnabled(turn)) return;
+
+      const batch = validateSubmissionBatch({
+        fen: turn.originalFen,
+        topics: levelTopics.ok ? levelTopics.topics : [],
+        submissions: turn.draft.submissions || [],
+        moveHistory,
+        analysis: turn.searchAnalysis,
+      });
+      const accuracy = calculateSearchAccuracyForBatch(batch);
+      setSearchBatch(batch);
+      setActiveTurn((previous) => previous?.turnKey === turnKey
+        && previous?.phase === PLAY_TRAINING_PHASE.SEARCH
+        && previous?.draft?.revision === revision
+        ? { ...previous, ...(accuracy ? { searchAccuracy: accuracy } : {}) }
+        : previous);
+    }, 0);
+  };
+
+  const getGateDecision = ({ orig, dest, promotion = 'q', isRoom, boardConfig = false } = {}) => {
     if (!trainingEnabled) return { kind: 'allow' };
     const currentMover = sideToMove(chessRef?.current?.fen?.() || currentFen);
     if (currentMover !== studentColor) return { kind: 'allow' };
@@ -737,35 +1301,49 @@ export function usePlayTraining(deps) {
     if (activeTurn.phase === PLAY_TRAINING_PHASE.COMPLETE) return { kind: 'block', reason: 'training-turn-complete' };
     if (activeTurn.phase === PLAY_TRAINING_PHASE.DISQUALIFIED) return { kind: 'block', reason: 'training-disqualified' };
     if (activeTurn.phase === PLAY_TRAINING_PHASE.SEARCH) {
+      const studentDetectionEnabled = opportunityDetectionEnabledRef.current && isStudentOpportunityDetectionEnabled(activeTurn);
+      if (!activeTurn.searchAnalysis && studentDetectionEnabled) {
+        return { kind: 'block', reason: 'training-analysis-pending', message: 'Preparing move opportunities…' };
+      }
       return {
         kind: 'capture-search',
+        ...(boardConfig ? { allowFreeMoves: true } : {}),
         onCapture: () => {
+          const currentTurn = activeTurnRef.current;
+          if (!currentTurn?.draft || currentTurn.turnKey !== activeTurn.turnKey
+            || currentTurn.phase !== PLAY_TRAINING_PHASE.SEARCH) return;
           const submission = captureSearchSubmission({
-            originalFen: activeTurn.originalFen,
-            topicId: activeTurn.draft?.selectedTopicId || activeTurn.topicIds?.[0] || null,
+            originalFen: currentTurn.originalFen,
+            topicId: currentTurn.draft.selectedTopicId || currentTurn.topicIds?.[0] || null,
             from: orig,
             to: dest,
             promotion,
-            order: (activeTurn.draft?.submissions?.length || 0) + 1,
+            order: (currentTurn.draft.submissions?.length || 0) + 1,
           });
-          setActiveTurn((prev) => {
-            if (!prev?.draft) return prev;
-            const nextDraft = {
-              ...prev.draft,
-              submissions: [...(prev.draft.submissions || []), submission],
-              updatedAt: Date.now(),
-              revision: (Number(prev.draft.revision) || 0) + 1,
-            };
-            const nextBatch = prev.opportunityValidationEnabled
-              ? validateSubmissionBatch({ fen: prev.originalFen, topics: levelTopics.ok ? levelTopics.topics : [], submissions: nextDraft.submissions, moveHistory, analysis: prev.searchAnalysis })
-              : null;
-            const liveSearchAccuracy = nextBatch ? calculateSearchAccuracyForBatch(nextBatch) : null;
-            const visibleSearchAccuracy = prev.opportunityValidationEnabled ? liveSearchAccuracy : null;
-            if (nextBatch) setSearchBatch(nextBatch);
-            setTrainingState((s) => ({ ...s, draft: nextDraft, phase: PLAY_TRAINING_PHASE.SEARCH, activeTurnKey: prev.turnKey, updatedAt: Date.now() }));
-            return { ...prev, draft: nextDraft, ...(visibleSearchAccuracy ? { searchAccuracy: visibleSearchAccuracy } : {}) };
-          });
-          setTrainingNotice(submission.chessLegal ? 'Move added for review.' : 'Illegal Move');
+          if (!submission.chessLegal) {
+            setTrainingNotice('Illegal Move');
+            return;
+          }
+          const nextDraft = {
+            ...currentTurn.draft,
+            submissions: [...(currentTurn.draft.submissions || []), submission],
+            updatedAt: Date.now(),
+            revision: (Number(currentTurn.draft.revision) || 0) + 1,
+          };
+          const nextTurn = { ...currentTurn, draft: nextDraft };
+          activeTurnRef.current = nextTurn;
+          flushSync(() => setActiveTurn(nextTurn));
+          setTrainingState((state) => ({
+            ...state,
+            draft: nextDraft,
+            phase: PLAY_TRAINING_PHASE.SEARCH,
+            activeTurnKey: currentTurn.turnKey,
+            updatedAt: Date.now(),
+          }));
+          if (opportunityDetectionEnabledRef.current && isStudentOpportunityDetectionEnabled(currentTurn) && currentTurn.searchAnalysis) {
+            scheduleSearchSubmissionValidation({ turnKey: currentTurn.turnKey, revision: nextDraft.revision });
+          }
+          setTrainingNotice('Move added for review.');
         },
       };
     }
@@ -781,6 +1359,7 @@ export function usePlayTraining(deps) {
   useEffect(() => {
     if (!trainingGateRef) return;
     trainingGateRef.current = trainingEnabled ? getGateDecision : null;
+    try { updateGround?.(); } catch {}
     return () => {
       if (trainingGateRef?.current === getGateDecision) trainingGateRef.current = null;
     };
@@ -798,6 +1377,7 @@ export function usePlayTraining(deps) {
   const removeSearchSubmissions = (submissionIds, notice = 'Move removed.') => {
     const ids = new Set((Array.isArray(submissionIds) ? submissionIds : [submissionIds]).filter(Boolean));
     if (!ids.size || ![PLAY_TRAINING_PHASE.SEARCH, PLAY_TRAINING_PHASE.SEARCH_RESULTS, PLAY_TRAINING_PHASE.DECISION].includes(activeTurn?.phase) || !activeTurn.draft) return;
+    clearSearchValidationTimer();
     const nextDraft = {
       ...activeTurn.draft,
       submissions: (activeTurn.draft.submissions || []).filter((submission) => !ids.has(submission.submissionId)),
@@ -805,25 +1385,30 @@ export function usePlayTraining(deps) {
       revision: (Number(activeTurn.draft.revision) || 0) + 1,
     };
     let nextBatch = null;
-    if (activeTurn.opportunityValidationEnabled) {
+    const studentDetectionEnabled = opportunityDetectionEnabledRef.current
+      && isStudentOpportunityDetectionEnabled(activeTurn);
+    if (studentDetectionEnabled) {
       const submissions = nextDraft.submissions || [];
       nextBatch = validateSubmissionBatch({ fen: activeTurn.originalFen, topics: levelTopics.ok ? levelTopics.topics : [], submissions, moveHistory, analysis: activeTurn.searchAnalysis });
       if (activeTurn.phase === PLAY_TRAINING_PHASE.SEARCH_RESULTS) setSearchBatch(nextBatch);
+    } else if (activeTurn.phase !== PLAY_TRAINING_PHASE.SEARCH) {
+      nextBatch = buildManualSubmissionBatch(nextDraft.submissions || []);
+      setSearchBatch(nextBatch);
     }
-    const nextMissedOpportunities = nextBatch
+    const nextMissedOpportunities = studentDetectionEnabled && nextBatch
       ? getMissedOpportunities(nextBatch.analysis, nextDraft.submissions || [], levelTopics.topics || [])
       : null;
-    const updatedSearchAccuracy = nextBatch ? calculateSearchAccuracyForBatch(nextBatch) : null;
+    const updatedSearchAccuracy = studentDetectionEnabled && nextBatch ? calculateSearchAccuracyForBatch(nextBatch) : null;
     setActiveTurn((prev) => {
       if (!prev?.draft || prev.turnKey !== activeTurn.turnKey) return prev;
       return {
         ...prev,
         draft: nextDraft,
-        ...(updatedSearchAccuracy ? { searchAccuracy: updatedSearchAccuracy } : {}),
-        ...(nextMissedOpportunities ? {
+        ...(studentDetectionEnabled && updatedSearchAccuracy ? { searchAccuracy: updatedSearchAccuracy } : { searchAccuracy: null }),
+        ...(studentDetectionEnabled && nextMissedOpportunities ? {
           missedOpportunities: nextMissedOpportunities,
           missedAnalysisAvailable: !!nextBatch?.analysis?.ok,
-        } : {}),
+        } : !studentDetectionEnabled ? { missedOpportunities: [], missedAnalysisAvailable: false } : {}),
       };
     });
     setTrainingState((state) => ({ ...state, draft: nextDraft, phase: activeTurn.phase, activeTurnKey: activeTurn.turnKey, updatedAt: Date.now() }));
@@ -843,43 +1428,37 @@ export function usePlayTraining(deps) {
   const finishAnalysis = () => {
     if (!activeTurn?.draft || activeTurn.phase !== PLAY_TRAINING_PHASE.SEARCH) return null;
     const submissions = activeTurn.draft.submissions || [];
-    if (submissions.length > 0 && submissions.every((submission) => !submission?.chessLegal)) {
-      const at = Date.now();
-      const disqualification = { reason: 'all_submitted_moves_illegal', at, originalFen: activeTurn.originalFen, attempts: submissions.slice() };
-      const finalizedDraft = { ...activeTurn.draft, searchStatus: 'finalized', finalizedAt: at, disqualification };
-      const nextTurn = { ...activeTurn, draft: finalizedDraft, phase: PLAY_TRAINING_PHASE.DISQUALIFIED, disqualification };
-      setActiveTurn(nextTurn);
-      setTrainingState((prev) => ({ ...prev, phase: PLAY_TRAINING_PHASE.DISQUALIFIED, draft: finalizedDraft, activeTurnKey: nextTurn.turnKey, disqualified: true, disqualification, updatedAt: at }));
-      setTrainingNotice('Illegal Move. You are disqualified.');
-      try { globalThis.alert?.('Illegal Move. You are disqualified.'); } catch {}
-      try { chessRef?.current?.load?.(activeTurn.originalFen); resetPositionPlayState?.(); updateNotation?.(); updateGround?.(); } catch {}
-      if (currentRoom && user?.uid) {
-        saveRoomTrainingState({ uid: user.uid, roomId: currentRoom, trainingState: { ...trainingState, phase: PLAY_TRAINING_PHASE.DISQUALIFIED, draft: finalizedDraft, activeTurnKey: nextTurn.turnKey, disqualified: true, disqualification }, trainingSessionId: trainingSessionIdRef.current }).then((res) => {
-          if (!res?.ok) setSyncStatus({ state: 'error', message: `Could not save training (${res?.errorCode || res?.reason || 'unknown error'}).` });
-        }).catch((error) => setSyncStatus({ state: 'error', message: `Could not save training (${error?.code || 'unknown error'}).` }));
-      }
-      return { disqualified: true, reason: 'all_submitted_moves_illegal', attempts: submissions };
+    if (!submissions.some((submission) => submission?.chessLegal === true)) {
+      setTrainingNotice('Add at least one legal move to continue.');
+      return null;
     }
-    const batch = activeTurn.opportunityValidationEnabled
+    clearSearchValidationTimer();
+    const studentDetectionRequested = opportunityDetectionEnabledRef.current
+      && isStudentOpportunityDetectionEnabled(activeTurn);
+    const studentDetectionEnabled = studentDetectionRequested;
+    const batch = studentDetectionEnabled
       ? validateSubmissionBatch({ fen: activeTurn.originalFen, topics: levelTopics.ok ? levelTopics.topics : [], submissions, moveHistory, analysis: activeTurn.searchAnalysis })
-      : { mode: 'manual-self-review', results: submissions.map((submission) => ({ submission, status: submission.chessLegal ? 'legal' : 'illegal' })), summary: { legalSubmissionCount: submissions.filter((s) => s.chessLegal).length, illegalSubmissionCount: submissions.filter((s) => !s.chessLegal).length } };
+      : buildManualSubmissionBatch(submissions);
     setSearchBatch(batch);
     const finalizedDraft = { ...activeTurn.draft, searchStatus: 'finalized', finalizedAt: Date.now(), batchSummary: batch?.summary || null };
-    const searchAccuracy = activeTurn.opportunityValidationEnabled
+    const searchAccuracy = studentDetectionEnabled
       ? calculateSearchAccuracyForBatch(batch)
       : null;
-    const missedOpportunities = getMissedOpportunities(batch?.analysis, submissions, levelTopics.topics || []);
+    const missedOpportunities = studentDetectionEnabled
+      ? getMissedOpportunities(batch?.analysis, submissions, levelTopics.topics || [])
+      : [];
     const nextTurn = {
       ...activeTurn,
+      studentOpportunityDetectionEnabled: studentDetectionEnabled,
       draft: finalizedDraft,
       missedOpportunities,
-      missedAnalysisAvailable: !!batch?.analysis?.ok,
+      missedAnalysisAvailable: studentDetectionEnabled && !!batch?.analysis?.ok,
       ...(searchAccuracy ? { searchAccuracy } : {}),
       phase: PLAY_TRAINING_PHASE.SEARCH_RESULTS,
     };
     setActiveTurn(nextTurn);
     setTrainingState((prev) => ({ ...prev, phase: PLAY_TRAINING_PHASE.SEARCH_RESULTS, draft: finalizedDraft, activeTurnKey: nextTurn.turnKey, updatedAt: Date.now() }));
-    setTrainingNotice(activeTurn.opportunityValidationEnabled ? 'Opportunity validation results ready.' : 'Move submissions ready for review.');
+    setTrainingNotice(studentDetectionEnabled ? 'Opportunity validation results ready.' : 'Move submissions ready for review.');
     return batch;
   };
 
@@ -894,6 +1473,7 @@ export function usePlayTraining(deps) {
 
   const startDecisionMaking = () => {
     if (!activeTurn || activeTurn.phase !== PLAY_TRAINING_PHASE.SEARCH_RESULTS) return;
+    if (!(activeTurn.draft?.submissions || []).some((submission) => submission?.chessLegal === true)) return;
     const nextTurn = { ...activeTurn, phase: PLAY_TRAINING_PHASE.DECISION };
     setActiveTurn(nextTurn);
     dmStatusTurnKeyRef.current = nextTurn.turnKey;
@@ -1217,9 +1797,180 @@ export function usePlayTraining(deps) {
     return executeConfirmedMove({ move, source: 'dm-recovery', isRecovery: true, ...helpers });
   };
 
+  // Only the configured student's moves receive notation scores. Training Mode
+  // uses its dedicated decision workflow for student moves; opponent moves are
+  // never analyzed for the student's accuracy display.
+  const scoreCommittedMove = ({ originalFen, ply, move, isRoom = false } = {}) => {
+    if (!originalFen || !move) return null;
+    const moverColor = sideToMove(originalFen);
+    if (moverColor !== studentColor || trainingEnabled) return null;
+    const legality = validateTrainingMove({
+      fen: originalFen,
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion || null,
+    });
+    if (!legality.ok) return null;
+    const normalized = normalizeChessMoveResult(move);
+    if (!normalized) return null;
+    const moveUci = normalized.uci || `${normalized.from}${normalized.to}${normalized.promotion || ''}`;
+    const baseTurnKey = buildTurnKey({ game: currentGame, ply, originalFen });
+    const turnKey = `auto:${baseTurnKey}:move:${moveUci}`;
+    if (autoScoreTurnKeysRef.current.has(turnKey)) return null;
+    autoScoreTurnKeysRef.current.add(turnKey);
+
+    const turn = {
+      ...buildTrainingTurnContext({
+        originalFen,
+        studentColor: moverColor,
+        level: trainingLevel,
+        topicIds: [],
+        game: currentGame,
+        ply,
+      }),
+      turnKey,
+      scoreOnly: true,
+      opportunityValidationEnabled: false,
+    };
+    const draft = {
+      turnKey,
+      game: currentGame,
+      originalFen,
+      studentColor: moverColor,
+      level: trainingLevel,
+      topicIds: [],
+      submissions: [],
+    };
+    const decisionMove = {
+      from: normalized.from,
+      to: normalized.to,
+      promotion: normalized.promotion || null,
+      san: normalized.san || move.san || legality.san || `${normalized.from}-${normalized.to}`,
+      opportunityName: 'Student move',
+      submissionId: null,
+    };
+    const dmResult = {
+      candidateMoveUci: moveUci,
+      legality,
+      decisionMove,
+      engine: buildAutomaticScoreEngineResult({ pending: true, move: normalized }),
+    };
+    const before = completedTurnRecordsRef.current;
+    const latestCompletedAt = before.reduce((latest, record) => Math.max(latest, Number(record?.completedAt) || 0), 0);
+    const pendingRecord = {
+      ...buildCompletedTurnRecord({ turn, draft, batch: null, dmResult }),
+      isAutomaticScore: true,
+      ply: Number.isFinite(Number(ply)) ? Number(ply) : null,
+      completedAt: Math.max(Date.now(), latestCompletedAt + 1),
+    };
+    const pendingRecords = [...before.filter((record) => record.turnKey !== turnKey), pendingRecord];
+    completedTurnRecordsRef.current = pendingRecords;
+    setCompletedTurnRecords(pendingRecords);
+    if (!isRoom) persistLocalSnapshot({ reason: 'move-score-pending' }).catch(() => {});
+    setLastCompletedTurn((previous) => !previous || (pendingRecord.completedAt || 0) >= (previous.completedAt || 0) ? pendingRecord : previous);
+
+    const requestEpoch = autoScoreEpochRef.current;
+    const requestContext = autoScoreContextKey;
+    const scoringRequestToken = {};
+    autoScoreRequestsRef.current.set(turnKey, scoringRequestToken);
+    const roomId = isRoom ? currentRoom : null;
+    let roomSavePromise = Promise.resolve({ ok: true });
+    if (roomId && user?.uid && !syncOwner.stale) {
+      roomSavePromise = saveRoomTrainingCompletedTurn({
+        uid: user.uid,
+        roomId,
+        turnKey,
+        completedTurn: pendingRecord,
+        trainingSessionId: trainingSessionIdRef.current,
+      }).catch((error) => ({ ok: false, reason: error?.code || error?.message || 'save-error' }));
+    }
+
+    const evaluationRequestId = `${turnKey}::${moveUci}`;
+    dmStatusTurnKeyRef.current = turnKey;
+    setDmStatus({ state: 'evaluating', message: `Stockfish is scoring ${decisionMove.san}.` });
+    const scoringPromise = evaluateDecisionMove({
+      fen: originalFen,
+      studentColor: moverColor,
+      candidateMoveUci: moveUci,
+      illegalAttempts: 0,
+      depthLimit: DECISION_EVALUATION_DEPTH,
+      winningAccuracyMode,
+      evaluationRequestId,
+      onProgress: (progress) => {
+        if (requestEpoch !== autoScoreEpochRef.current
+          || autoScoreContextRef.current !== requestContext
+          || autoScoreRequestsRef.current.get(turnKey) !== scoringRequestToken) return;
+        const stage = progress.searchMoves?.length
+          ? 'student-move search'
+          : progress.fen === originalFen ? 'root search' : 'after-move search';
+        setEngineAnalysisProgress(makeEngineProgressSnapshot(progress, {
+          turnKey,
+          originalFen,
+          studentColor: moverColor,
+          stage,
+        }));
+        if (dmStatusTurnKeyRef.current === turnKey) {
+          setDmStatus({ state: 'evaluating', message: `Stockfish ${stage} depth ${progress.depth}/${DECISION_EVALUATION_DEPTH}…` });
+        }
+      },
+      coordinator: decisionCoordinatorRef.current,
+    }).then((playScore) => ({ playScore })).catch((error) => ({ error }));
+
+    scoringPromise.then(async ({ playScore, error }) => {
+      if (requestEpoch !== autoScoreEpochRef.current
+        || autoScoreContextRef.current !== requestContext
+        || autoScoreRequestsRef.current.get(turnKey) !== scoringRequestToken) return;
+      const currentRecords = completedTurnRecordsRef.current;
+      const recordIndex = currentRecords.findIndex((record) => record.turnKey === turnKey);
+      if (recordIndex < 0) return;
+      const scoredDmResult = {
+        ...dmResult,
+        engine: buildAutomaticScoreEngineResult({ playScore, error, move: normalized }),
+      };
+      const scoredRecord = {
+        ...buildCompletedTurnRecord({ turn, draft, batch: null, dmResult: scoredDmResult }),
+        isAutomaticScore: true,
+        ply: Number.isFinite(Number(ply)) ? Number(ply) : null,
+        completedAt: pendingRecord.completedAt,
+      };
+      const nextRecords = currentRecords.slice();
+      nextRecords[recordIndex] = scoredRecord;
+      completedTurnRecordsRef.current = nextRecords;
+      setCompletedTurnRecords(nextRecords);
+      if (!roomId) persistLocalSnapshot({ reason: 'move-score-complete' }).catch(() => {});
+      if (autoScoreRequestsRef.current.get(turnKey) === scoringRequestToken) autoScoreRequestsRef.current.delete(turnKey);
+      setLastCompletedTurn((previous) => {
+        const latest = nextRecords.reduce((best, record) => (record.completedAt || 0) > (best?.completedAt || 0) ? record : best, null);
+        return latest && (!previous || (latest.completedAt || 0) >= (previous.completedAt || 0)) ? latest : previous;
+      });
+      if (dmStatusTurnKeyRef.current === turnKey) {
+        setDmStatus(Number.isFinite(playScore?.decisionMakingScore)
+          ? { state: 'complete', message: `${decisionMove.san} score saved.` }
+          : { state: 'error', message: `Score unavailable for ${decisionMove.san}.` });
+      }
+      if (roomId && user?.uid && !syncOwner.stale) {
+        const saved = await roomSavePromise;
+        if (!saved?.ok) {
+          setSyncStatus({ state: 'error', message: `Could not save move score (${saved?.reason || saved?.errorCode || 'unknown error'}).` });
+          return;
+        }
+        saveRoomTrainingDecisionScore({
+          uid: user.uid,
+          roomId,
+          turnKey,
+          decision: scoredRecord.decision,
+          trainingSessionId: trainingSessionIdRef.current,
+        }).then((result) => {
+          if (!result?.ok) setSyncStatus({ state: 'error', message: `Could not update move score (${result?.reason || result?.errorCode || 'unknown error'}).` });
+        }).catch((saveError) => setSyncStatus({ state: 'error', message: `Could not update move score (${saveError?.code || 'unknown error'}).` }));
+      }
+    }).catch(() => {});
+    return turnKey;
+  };
+
   const setTrainingEnabled = (enabled) => {
     const next = !!enabled;
-    try { localStorage.setItem(`iq4u_training_enabled_v1_${user?.uid || 'anon'}`, String(next)); } catch {}
+    try { localStorage.setItem(trainingEnabledStorageKey(user?.uid), String(next)); } catch {}
     if (!next) {
       try { localStorage.removeItem(trainingDraftStorageKey(user?.uid, localTrainingGameId)); } catch {}
       discardIncompleteDraft({ reason: 'training-off', notice: 'Training turned off. Incomplete move submission discarded.' });
@@ -1307,9 +2058,29 @@ export function usePlayTraining(deps) {
     const activeVisibleTurn = trainingEnabled && activeTurn && ![PLAY_TRAINING_PHASE.COMPLETE, PLAY_TRAINING_PHASE.DISQUALIFIED].includes(activeTurn.phase)
       ? activeTurn
       : null;
+    // The completed record list is restored from the saved game after refresh.
+    // Use its last record as a fallback so the Admin mirror is republished with
+    // the most recent score even when training has since been switched off.
+    const latestCompletedTurn = completedTurnRecords[completedTurnRecords.length - 1] || lastCompletedTurn;
+    const scoresByPly = Object.fromEntries(completedTurnRecords.flatMap((record) => {
+      if (record?.studentColor !== trainingColor) return [];
+      const keyPly = String(record?.turnKey || '').match(/:ply:(\d+):/);
+      const ply = Number.isFinite(Number(record?.ply)) ? Number(record.ply) : Number(keyPly?.[1]);
+      const score = record?.decision || null;
+      return Number.isInteger(ply) && ply >= 0 && Number.isFinite(score?.winningAccuracyCpl)
+        ? [[String(ply), {
+            turnKey: record.turnKey,
+            game: record.game || currentGame,
+            studentColor: record.studentColor,
+            winningAccuracyCpl: score.winningAccuracyCpl,
+            qualityTag: score.qualityTag || null,
+            completedAt: record.completedAt || 0,
+          }]]
+        : [];
+    }));
     const completedSnapshot = trainingEnabled
-      ? (activeTurn?.phase === PLAY_TRAINING_PHASE.COMPLETE ? activeTurn.completedTurn || lastCompletedTurn : lastCompletedTurn)
-      : null;
+      ? (activeTurn?.phase === PLAY_TRAINING_PHASE.COMPLETE ? activeTurn.completedTurn || latestCompletedTurn : latestCompletedTurn)
+      : latestCompletedTurn;
     const activeSubmissions = activeVisibleTurn?.draft?.submissions || [];
     const activeBatch = activeVisibleTurn && searchBatch?.fen === activeVisibleTurn.originalFen ? searchBatch : null;
     // Keep the previous decision/opportunity snapshot until the student makes
@@ -1335,7 +2106,11 @@ export function usePlayTraining(deps) {
       || visibleTurn?.topicIds?.[0]
       || null;
     const currentTopic = (levelTopics.topics || []).find((topic) => topic.id === currentTopicId);
-    const phase = visibleTurn?.phase || (completedTurn ? PLAY_TRAINING_PHASE.COMPLETE : null);
+    const phase = visibleTurn?.phase || (completedTurn
+      ? completedTurn.isAutomaticScore && completedTurn.decision?.dmScoreStatus === 'evaluating'
+        ? PLAY_TRAINING_PHASE.EVALUATING
+        : PLAY_TRAINING_PHASE.COMPLETE
+      : null);
     const currentTopicName = currentTopic?.label || currentTopic?.name || currentTopicId || null;
     const analysisTurnKey = visibleTurn?.turnKey || completedTurn?.turnKey || null;
     const mirroredEngineAnalysis = engineAnalysisProgress?.turnKey === analysisTurnKey ? engineAnalysisProgress : null;
@@ -1348,15 +2123,23 @@ export function usePlayTraining(deps) {
       [PLAY_TRAINING_PHASE.COMPLETE]: 'Completed',
       [PLAY_TRAINING_PHASE.DISQUALIFIED]: 'Disqualified',
     })[phase] || (trainingEnabled ? 'Waiting for student turn' : 'Training off');
-    const stageLabel = currentTopicName && [PLAY_TRAINING_PHASE.SEARCH, PLAY_TRAINING_PHASE.SEARCH_RESULTS, PLAY_TRAINING_PHASE.DECISION, PLAY_TRAINING_PHASE.EVALUATING, 'dm-recovery'].includes(phase)
-      ? `${stageName} · ${currentTopicName}`
+    const stageLabel = scoreTurn?.isAutomaticScore
+      ? (currentTurnDecision?.dmScoreStatus === 'evaluating' ? 'Scoring move' : 'Move score ready')
+      : currentTopicName && [PLAY_TRAINING_PHASE.SEARCH, PLAY_TRAINING_PHASE.SEARCH_RESULTS, PLAY_TRAINING_PHASE.DECISION, PLAY_TRAINING_PHASE.EVALUATING, 'dm-recovery'].includes(phase)
+        ? `${stageName} · ${currentTopicName}`
         : stageName;
     const session = {
       enabled: !!trainingEnabled,
       opportunityValidationEnabled: !!opportunityValidationEnabled,
+      studentOpportunityDetectionEnabled: visibleTurn
+        ? isStudentOpportunityDetectionEnabled(visibleTurn)
+        : completedTurn
+          ? isStudentOpportunityDetectionEnabled(completedTurn)
+          : opportunityDetectionEnabled && !!opportunityValidationEnabled,
+      trainingColor,
       gameId: currentRoom || localTrainingGameId || null,
       roomId: currentRoom || null,
-      level: trainingLevel || 1,
+      level: (visibleTurn?.level ?? completedTurn?.level ?? trainingLevel) || 1,
       originalFen: visibleTurn?.originalFen || completedTurn?.originalFen || null,
       phase,
       stageLabel,
@@ -1374,10 +2157,12 @@ export function usePlayTraining(deps) {
       })),
       decisionMove: completedTurn?.decisionMove || null,
       decisionCandidate: visibleTurn?.decisionCandidate || null,
+      scoreOnly: !!scoreTurn?.isAutomaticScore,
       decisionOriginalFen: completedTurn?.originalFen
         || (visibleTurn?.decisionCandidate ? visibleTurn.originalFen : null),
       decisionTurnKey: completedTurn?.turnKey
         || (visibleTurn?.decisionCandidate ? visibleTurn.turnKey : null),
+      scoresByPly,
       scores: scoreTurn ? {
         searchAccuracy: scoreSearchAccuracy,
         decisionScoreMethod: currentTurnDecision?.decisionScoreMethod ?? null,
@@ -1444,7 +2229,7 @@ export function usePlayTraining(deps) {
       .catch((error) => {
         console.error('[playTraining] Admin mirror write failed', error?.code || error?.message || error);
       });
-  }, [user?.uid, currentRoom, localTrainingGameId, trainingEnabled, trainingLevel, activeTurn, searchBatch, lastCompletedTurn, engineAnalysisProgress, levelTopics.topics]);
+  }, [user?.uid, currentRoom, localTrainingGameId, trainingEnabled, trainingLevel, opportunityDetectionEnabled, opportunityValidationEnabled, activeTurn, searchBatch, lastCompletedTurn, completedTurnRecords, engineAnalysisProgress, levelTopics.topics]);
 
   // Listen for teacher deletions. The student state remains the source of truth:
   // apply the requested removal here, then local/room persistence and the mirror update.
@@ -1509,8 +2294,11 @@ export function usePlayTraining(deps) {
     trainingLevel,
     trainingColor,
     setTrainingColor,
+    opportunityDetectionEnabled,
+    setOpportunityDetectionEnabled,
     opportunityValidationEnabled,
     setOpportunityValidationEnabled,
+    scoreCommittedMove,
     setTrainingLevel,
     setTrainingEnabled,
     trainingState,

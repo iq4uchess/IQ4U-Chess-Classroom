@@ -44,6 +44,7 @@ function AiCard({
   levelOptions,
   aiMode,
   maiaPreloadState,
+  stockfishStatus,
   onRetryMaiaPreload,
   currentRoom,
   getAiTurnStatus,
@@ -104,6 +105,11 @@ function AiCard({
               AI failed to load — <button type="button" onClick={onRetryMaiaPreload} title={maiaPreloadState.error || "Retry Maia model loading"} style={{ border: 0, padding: 0, background: "transparent", color: "inherit", textDecoration: "underline", cursor: "pointer" }}>retry</button>
             </>
           ) : null}
+        </div>
+      ) : null}
+      {stockfishStatus?.message ? (
+        <div aria-live="assertive" role="alert" style={{ marginTop: 6, fontSize: 12, color: "#b91c1c" }}>
+          {stockfishStatus.message}
         </div>
       ) : null}
       {aiMode === "vs" && !currentRoom && (

@@ -6,7 +6,6 @@ function TrainingCard({
   trainingEnabled,
   trainingLevel,
   levelOptions = [1, 2, 3],
-  boardControlsLocked = false,
   onToggleTraining,
   onLevelChange,
   onOpenPanel,
@@ -31,7 +30,7 @@ function TrainingCard({
   return (
     <div className="play-card play-training-card" style={{ order: 3, minWidth: 220 }} data-testid="play-training-card">
       <h3 style={{ margin: 0 }}>Training Mode</h3>
-      {!boardControlsLocked && <div className="card-row" style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="card-row" style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <button
           type="button"
           role="switch"
@@ -53,7 +52,7 @@ function TrainingCard({
           }} />
         </button>
         <label style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4 }}>
-          Level
+          Depth
           <input
             type="number"
             min={1}
@@ -72,7 +71,7 @@ function TrainingCard({
             data-testid="training-level"
           />
         </label>
-      </div>}
+      </div>
       <div style={{ marginTop: 8 }}>
         <button type="button" onClick={onOpenPanel} data-testid="training-open-panel">
           {trainingEnabled ? 'Open Training Panel' : 'Training Settings'}

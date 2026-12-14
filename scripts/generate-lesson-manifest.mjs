@@ -11,11 +11,11 @@ const files = (await readdir(lessonsDir))
 const rows = [];
 for (const file of files) {
   const source = await readFile(path.join(lessonsDir, file), "utf8");
-  const meta = source.match(/meta\s*:\s*\{([\s\S]*?)\n\s*\}/)?.[1] ?? "";
-  const field = (name) => meta.match(new RegExp(`\\b${name}\\s*:\\s*(["'])(.*?)\\1`))?.[2];
+  const meta = source.match(/["']?meta["']?\s*:\s*\{([\s\S]*?)\}/)?.[1] ?? "";
+  const field = (name) => meta.match(new RegExp(`["']?\\b${name}\\b["']?\\s*:\\s*(["'])(.*?)\\1`))?.[2];
   const id = field("id");
   const title = field("title");
-  const order = Number(meta.match(/\border\s*:\s*(\d+)/)?.[1]);
+  const order = Number(meta.match(/["']?\border\b["']?\s*:\s*(\d+)/)?.[1]);
   const passcode = field("passcode");
   if (!id || !title || !order) {
     throw new Error(`Could not read lesson metadata from ${file}`);

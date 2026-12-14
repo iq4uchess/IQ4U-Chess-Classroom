@@ -1,7 +1,9 @@
-import { lazy, Suspense, useEffect } from "react";
-import { Navigate, Routes, Route, useLocation } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Navigate, Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
+import { LanguageProvider } from "./i18n/LanguageProvider";
 import { setPresencePage } from "./services/firebase";
+import { consumeLichessOAuthCallback } from "./engine/matchLab/lichessBotClient.js";
 
 const Dashboard = lazy(() => import("./pages/dashboard.jsx"));
 const Level = lazy(() => import("./pages/level.jsx"));
@@ -38,17 +40,40 @@ function PresencePageReporter() {
   return null;
 }
 
+function LichessOAuthCallback() {
+  const navigate = useNavigate();
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const search = window.location.search;
+    if (!search.includes("code=") && !search.includes("error=")) return undefined;
+    let active = true;
+    consumeLichessOAuthCallback({ search, navigate: () => navigate("/games", { replace: true }) })
+      .then((account) => { if (active && account) setMessage(`Connected Lichess Bot: ${account.username}`); })
+      .catch((callbackError) => { if (active) setError(callbackError?.message || "Lichess authorization failed."); });
+    return () => { active = false; };
+  }, [navigate]);
+
+  if (!message && !error) return null;
+  return <div role={error ? "alert" : "status"} style={{ position: "fixed", zIndex: 10000, top: 12, left: "50%", transform: "translateX(-50%)", maxWidth: "calc(100vw - 24px)", padding: "10px 14px", borderRadius: 8, color: error ? "#7f1d1d" : "#14532d", background: error ? "#fee2e2" : "#dcfce7", boxShadow: "0 4px 16px #0002" }}>{error || message}</div>;
+}
+
 export default function App() {
   return (
     <AuthProvider>
       <PresencePageReporter />
+      <LichessOAuthCallback />
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/level/:levelId" element={<Level />} />
           <Route
             path="/classroom/:levelId/:lessonId"
-            element={<Classroom />}
+            element={
+              <LanguageProvider>
+                <Classroom />
+              </LanguageProvider>
+            }
           />
 
           {/* ===== NEW PAGES ===== */}

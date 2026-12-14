@@ -1,5 +1,5 @@
 import { SUBMISSION_STATUS, okResult, randomIncorrectResult } from './ruleContract.js';
-import { assessSubmissionLegality, cloneFromFen, makeOpportunityId, topicMeta } from './chessHelpers.js';
+import { allowsPinnedPieceOpportunity, assessSubmissionLegality, cloneFromFen, makeOpportunityId, topicMeta } from './chessHelpers.js';
 
 const FILES = 'abcdefgh';
 const PIECE_VALUES = Object.freeze({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 });
@@ -432,7 +432,8 @@ function analyzePositionInternal(fen, moveHistory = []) {
   const chess = cloneFromFen(fen);
   if (!chess) return null;
   const color = chess.turn();
-  const legalMoves = chess.moves({ verbose: true });
+  const legalMoves = chess.moves({ verbose: true })
+    .filter((move) => allowsPinnedPieceOpportunity(chess, move));
   const activityCache = new Map();
   const priorityOne = [];
 

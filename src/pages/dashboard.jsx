@@ -9,7 +9,7 @@ import logoImage from "../assets/android-chrome-512x512.png";
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { user, loading, roles, accountStatus, authorizationReady, authorizationError } = useAuth();
+  const { user, loading, roles, accountStatus, authorizationReady, authorizationError, canAccessLesson } = useAuth();
 
   /* ================= UI STATE ================= */
   const [showLogin, setShowLogin] = useState(false);
@@ -244,13 +244,18 @@ export default function Dashboard() {
 
         {/* ===== LEVELS & PRACTICE ===== */}
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          {[ 
+          {[
             { label: "Beginner Level 1", route: "/level/beginner-1" },
             { label: "Beginner Level 2", route: "/level/beginner-2" },
             { label: "Intermediate Level 1", route: "/level/intermediate-1" },
             { label: "Intermediate Level 2", route: "/level/intermediate-2" },
             { label: "Advanced Level", route: "/level/advanced" }
-          ].map((level) => (
+          ]
+            .filter((level) => {
+              const isTeacher = roles?.teacher === true && roles?.platformAdmin !== true;
+              return isTeacher ? canAccessLesson(level.route).allowed : true;
+            })
+            .map((level) => (
             <div
               key={level.route}
               className="card"

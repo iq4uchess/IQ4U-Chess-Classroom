@@ -1,8 +1,8 @@
 Module: Firebase
 Document: Schema
-Version: 1.8
-Last Updated: 2026-11-23
-Last Verified: 2026-11-23
+Version: 2.4
+Last Updated: 2026-12-09
+Last Verified: 2026-12-09
 Verified Against: working-tree source
 Lifecycle: Current
 Priority: 2
@@ -11,10 +11,11 @@ Owner: Docs System
 
 # Firebase Realtime Database Schema
 
-The app uses **Firebase Realtime Database only** (no Firestore/Storage). Auth + DB are
-initialized in `src/services/firebase.js:27-41`. This document is the SINGLE source of
-truth for RTDB paths (blueprint §2.4, §17). Every path below is verified against
-`database.rules.json` and the helper that writes it in `src/services/firebase.js`.
+The app uses Firebase Auth and Realtime Database for client/server state, plus Cloud Functions
+and Secret Manager for trusted operations and encrypted credentials (no Firestore/Storage). Auth,
+DB, and Functions are initialized in `src/services/firebase.js`. This document is the SINGLE
+source of truth for RTDB paths (blueprint §2.4, §17). Every path below is verified against
+`database.rules.json` and its source writer.
 
 > SECURITY CAVEAT (read `RULES.md`): the rules are effectively "any authenticated user can
 > read/write almost everything". Never treat a client-side gate as authorization.
@@ -39,19 +40,64 @@ truth for RTDB paths (blueprint §2.4, §17). Every path below is verified again
 | `rooms/{id}/spectators` | `auth != null` | `auth != null` | spectator uids | `addSpectator` (`firebase.js:282`); `spectateGame` (`src/services/playRoomService.js`, SVC5) |
 | `rooms/{id}/board` | `auth != null` | `auth != null` | **authoritative FEN + drawings** | `updateRoomBoard` (`firebase.js:300`) |
 | `rooms/{id}/history` | `auth != null` | `auth != null` | move-history pushes | `listenRoomHistory` (`firebase.js:853`) |
-| `rooms/{id}/requests` | `auth != null` | `auth != null` | action requests (undo/redo) | `requestAction` (`firebase.js:867`) |
-| `rooms/{id}/clockState` | `auth != null` | `auth != null` | clock tick state; Admin-generated matches store per-side milliseconds, minutes and `autoStartOnFirstMove` here | `startRoomClock` (`firebase.js:588`); `setClockFromInputSynced` (`src/services/playClockService.js`, SVC3); first accepted move starts Admin match clock (`advanceRoomClock`) |
+| `rooms/{id}/requests` | `auth != null` | `auth != null` | action requests (undo/redo) and shared `gameResult` (`type`, `winnerColor`, `by`, `ts`) | `requestAction` (`firebase.js:867`); `applyRoomMove` / `claimRoomDraw` (`functions/src/rooms.js`) |
+| `rooms/{id}/clockState` | `auth != null` | `auth != null` | clock tick state; Admin-generated matches store per-side milliseconds, minutes, `clockMode` (`minutes` or `unlimited`) and `autoStartOnFirstMove` here; unlimited mode stores zero milliseconds | `startRoomClock` (`firebase.js:588`); `setClockFromInputSynced` (`src/services/playClockService.js`, SVC3); first accepted move starts Admin match clock (`advanceRoomClock`) |
 | `rooms/{id}/clockResult` | `auth != null` | `auth != null` | flag-fall result (transaction) | `startRoomClock`; `recordClockResult` (`src/services/playClockService.js`, SVC3) |
 | `rooms/{id}/redoStack` | `auth != null` | `auth != null` | redo stack | `performRedo` (`firebase.js:1053`) |
 | `rooms/{id}/voiceCall` | `auth != null` | `auth != null` | WebRTC signalling (SDP/ICE) | Play voice block (`src/services/playVoiceService.js`, SVC4 — `startRoomVoiceCall`/`acceptRoomVoiceCall`/`endRoomVoiceCall`/`rejectRoomVoiceCall`/`bindVoiceAnswer`/`bindRemoteVoiceCandidates`/`listenVoiceCall`; the E39 listener effect stays in `play.jsx`) |
 | `rooms/{id}/permissions` | `auth != null` | `auth != null` | granted perms | `grantPermission` (`firebase.js:1113`) |
 | `userRooms/{uid}` | `$uid === auth.uid \|\| auth != null` | (effectively any) | room ids a user belongs to | `createRoom` (`firebase.js:220`); `createSharedInviteRoom`/`ensureSharedInviteRoom`/`acceptChallenge`/`cancelRoom` (`src/services/playRoomService.js`, SVC5) |
-| `liveBoards/{uid}` | `auth != null` | `$uid === auth.uid \|\| auth != null` | **student→admin board mirror** (fen, drawings, stats, moveHistory, and retained local/AI `savedPlay` snapshot) | `updateLiveBoard` (`firebase.js:716`) |
+| `liveBoards/{uid}` | `auth != null` | `$uid === auth.uid \|\| auth != null` | **student→admin board mirror** (fen, drawings, stats, moveHistory, retained local/AI `savedPlay` and `savedPlayGames` snapshots, and Play training score session). Offline `savedPlayGames/{gameId}/scoresByPly/{ply}` keeps the move CPL, quality tag, and completion time for notation/PGN export. | `updateLiveBoard` (`firebase.js:716`); `writePlayTrainingMirror` (`playTrainingService.js`) |
+| `adminWatchIndex/students/{uid}` | `auth != null` | `$uid === auth.uid` (owner) or Cloud Function | **compact student summary** derived from `liveBoards/{uid}` (`SUMMARY_FIELDS`: fen, drawings, lastMove/San/Uci, page, roomId, source, adminAction, updatedAt, email, label, puzzles/incorrect counts, rating, balance, playTraining). Written atomically with the board by `updateLiveBoard` and reconciled by the `onStudentLiveBoardWritten` trigger. | `updateLiveBoard` (`firebase.js:913`); `buildAdminWatchIndexUpdates` (`functions/src/adminWatchIndex.js`) |
+| `adminWatchIndex/savedGames/{uid}/{gameId}` | `auth != null` | `$uid === auth.uid` (owner) or Cloud Function | **compact archive summary** per saved game (fen, startingFen, finished/status, result, roomId, moveCount, updatedAt, and `email`/`label` carried from the board for offline labels). Omits moveHistory and scoresByPly. | `summarizeAdminSavedGames` (`functions/src/adminWatchIndex.js`); `toAdminSavedGamesSummary` (`src/utils/adminWatchIndex.js`) |
+| `serverSecrets/lichessTokens/{uid}` | denied to RTDB clients | denied to RTDB clients | `{ version: 1, iv, tag, ciphertext, account, updatedAt }`; OAuth token ciphertext encrypted with AES-256-GCM. Functions Admin SDK only. | `storeLichessToken` / `getLichessAccount` (`functions/src/matchLab.js`) |
+| `boardAnnotations/students/{uid}` / `boardAnnotations/rooms/{roomId}` | `auth != null` | `auth != null` | User arrow/circle shapes shared between Play and Admin; room annotations use room id, local annotations use student uid | `writeBoardAnnotations` / `listenBoardAnnotations` (`firebase.js`) |
 | `undoLocks/{uid}` | `auth != null` | `auth != null` (bool validate) | admin undo lock | `setUndoLock` (`firebase.js:766`) |
 | `answerLocks/{uid}` | `auth != null` | `auth != null` (bool validate) | admin answer lock | `setAnswerLock` (`firebase.js:813`) |
 | `boardControlsLocks/{uid}` | `auth != null` | `auth != null` (bool validate) | admin board-controls lock | `setBoardControlsLock` (`firebase.js:858+`) |
+| `studentTeachingControl/{studentUid}` | Functions Admin SDK only | Functions Admin SDK only | Active teaching-session state: generation, primary teacher, member roster, per-teacher view generations, lease and transient pending event. `teacherViews/{teacherUid}/generations/{n}/data` carries the teacher's current student-board projection. | `claimTeachingSessionCallable`, `requestCoTeacherCallable`, `decideCoTeacherCallable`, `revokeSessionMemberCallable`, `endTeachingSessionCallable` (`functions/src/teachingSessions.js`); projector (`functions/src/teacherViews.js`) |
+| `authorization/teacherStudentPairs/{teacherUid}/{studentUid}` | authenticated callable/server path | Cloud Functions Admin SDK | Teacher/student assignment and teacher-view generation metadata. | `setTeacherAssignmentCallable` (`functions/src/assignments.js`); projector (`functions/src/teacherViews.js`) |
+| `authorization/controlOperations/{teacherUid}/{operationHash}` | Cloud Functions Admin SDK only | Cloud Functions Admin SDK only | Idempotency receipt for a teacher lock-control operation. | `setTeacherControlCallable` (`functions/src/assignments.js`) |
+| `authorization/sessionOperationReceipts/{teacherUid}/{operationHash}`, `authorization/sessionAudit/{studentUid}/{eventKey}`, `authorization/sessionCleanup/{studentUid}` | Cloud Functions Admin SDK only | Cloud Functions Admin SDK only | Idempotency receipts, session audit events and a generation-scoped cleanup marker used when ending a session. | `functions/src/teachingSessions.js` |
+| `users/{uid}/playTraining/localGames/{gameId}` | owner | owner unless a permanent retention fence exists | Local chess snapshot, verified lifecycle status, last activity, completed training turns and summary | `saveLocalTrainingGameSnapshot` (`src/services/playTrainingService.js`); `permanentlyDeleteLocalGame` (`functions/src/rtdbRetentionCleanup.js`) |
+| `users/{uid}/playTraining/localGames/{gameId}/activeSessions/{sessionId}` | owner | owner unless the game is retention-fenced | Temporary per-tab presence marker; registered with RTDB `onDisconnect` removal. Session heartbeats do not extend game activity. | `startLocalTrainingGameActivitySession` (`src/services/playTrainingService.js`) |
+| `expiryQueue/{queueKey}` / `retentionFences/{category}/{owner}/{key}` | Cloud Functions only | Cloud Functions only | Due-time queue plus generation fences required to prevent stale writers, rematch races and resurrection of expired records. No permanent gameplay archive is written. | `functions/src/rtdbRetention.js`; `functions/src/rtdbRetentionCleanup.js` |
 | `users/{uid}/progress/{levelId}/{lessonId}` | (auth) | (auth) | `{ lessonTitle, completed, score, status }` | `saveLessonProgress` (`firebase.js:1182`) |
 | `.info/serverTimeOffset` | (rtdb meta) | n/a | clock offset vs server | `play.jsx` clock (offset read, reconciled against `clockServerOffsetRef`) |
+
+## Retention schedule and local-game lifecycle
+
+The alternate-day schedule is anchored at **2026-12-06 08:00 Asia/Kolkata** in
+`functions/src/rtdbRetention.js`. A daily scheduler tick skips slots that are not exactly
+48 hours apart from that fixed anchor; retries and failures do not move it. `eligibleAt` is
+the verified completion, closure, expiry, or last-activity timestamp plus 48 hours. Deletion
+is disabled unless `RTDB_RETENTION_DELETE_ENABLED=true` is explicitly configured.
+
+Local game snapshots write `meta.lastActivityAt` with actual saved game/training state. A
+current browser tab separately holds an `activeSessions/{sessionId}` marker; RTDB removes it
+on disconnect. The canonical full move record remains in `liveBoards/{uid}/savedPlayGames`
+for offline Teacher review; the local training snapshot drops its duplicate move list after a
+matching verified save while retaining scores and resume metadata. Completed games expire 48
+hours after completion; unfinished games expire 48 hours after verified activity, subject to
+the live-session marker and current-writer fences. Expiry never creates a permanent archive.
+
+## Teacher controls and teaching-session cleanup
+
+Teacher lock controls are submitted through `setTeacherControlCallable`; it writes the existing
+boolean projection at `undoLocks/{studentUid}`, `answerLocks/{studentUid}` or
+`boardControlsLocks/{studentUid}` and records an idempotency receipt under
+`authorization/controlOperations`. Student clients continue to subscribe to those boolean lock
+nodes. The RTDB rules still allow any authenticated client to write these legacy lock projections,
+so the callable is the intended path rather than an RTDB security boundary.
+
+Teaching-session membership and teacher board views live under
+`studentTeachingControl/{studentUid}`. Each session generation and teacher view generation is
+checked before the server publishes or a teacher listens to its view. Ending a session increments
+the generation, clears its active roster/views and lease, then removes that student's three lock
+projections, board annotations, selected live-board summary fields, and the compact
+`adminWatchIndex/students/{uid}` entry. Saved-game archives remain intact. A temporary
+`authorization/sessionCleanup/{studentUid}` marker protects cleanup from a newer session; audit
+and idempotency receipts remain for recovery/retention and are pruned separately.
 
 ## The four sources of truth (repeated from ARCHITECTURE)
 

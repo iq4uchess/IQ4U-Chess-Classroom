@@ -1,8 +1,8 @@
 Module: Firebase
 Document: Rules
-Version: 1.4
-Last Updated: 2026-11-23
-Last Verified: 2026-11-23
+Version: 1.6
+Last Updated: 2026-12-09
+Last Verified: 2026-12-09
 Verified Against: working-tree source
 Lifecycle: Current
 Priority: 2
@@ -11,15 +11,20 @@ Owner: Docs System
 
 # Firebase Security Rules
 
-Source of truth: `database.rules.json` (131 lines). When adding a Firebase feature, follow
-the repo checklist: service fn in `firebase.js` → update `database.rules.json` →
+Source of truth: `database.rules.json`. For client Firebase paths, follow the repo checklist:
+service function in `firebase.js` → update `database.rules.json` →
 `firebase deploy --only database` → runtime-verify no `PERMISSION_DENIED` (see
-`GETTING-STARTED.md`).
+`GETTING-STARTED.md`). Server-only operations use Cloud Functions/Admin SDK and require their own
+authentication and role checks.
 
 ## What the rules enforce
 
-- **Root:** `".read": false, ".write": false` (lines 128-129) — everything is denied unless
+- **Root:** `".read": false, ".write": false` — everything is denied unless
   explicitly allowed.
+- **Lichess token vault:** `serverSecrets` explicitly denies RTDB client reads and writes. Only
+  authenticated Cloud Functions access `serverSecrets/lichessTokens/{uid}` through the Admin SDK;
+  the OAuth token is AES-256-GCM encrypted with a Secret Manager key before storage. Admin SDK
+  access bypasses RTDB rules, so each callable scopes the record to the authenticated UID.
 - **Auth required:** almost every subtree requires `auth != null` (e.g. `presence` write
   line 5; `rooms/$roomId` read/write lines 31-32; `profiles/$uid` lines 24-28).
 - **Room creation** is gated: `rooms/$roomId` write requires `!data.exists() &&
@@ -29,6 +34,11 @@ the repo checklist: service fn in `firebase.js` → update `database.rules.json`
 - **Locks are validated** as booleans: `undoLocks/$uid`, `answerLocks/$uid` and
   `boardControlsLocks/$uid` use `.validate: newData.isBoolean()` (lines 115, 124,
   `boardControlsLocks` block).
+- Teacher/student assignment, teaching-session state, teacher-view projections, and operation
+  receipts have no client-write grant beneath the root deny; trusted writes use Cloud Functions
+  Admin SDK. `setTeacherControlCallable` projects an authorized request into a lock node, but the
+  existing lock rules still permit any authenticated client to write those boolean nodes directly.
+  Do not treat the callable as enforcement against a modified client until lock-node rules tighten.
 
 ## Critical caveat — rules are effectively OPEN
 
@@ -45,6 +55,8 @@ gameplay nodes. Concrete examples:
   double claims, but any authenticated modified client can still alter them.
 - `liveBoards/$uid` write is `"$uid === auth.uid || auth != null"` (line 106) — also
   effectively any authenticated user.
+- `serverSecrets` is intentionally excluded from that client access: its explicit false rules and
+  the root deny prevent clients from reading or writing credential records.
 
 **Implication for AI assistants (per `AI-RULES.md` Hard DON'T #2):** client-side move
 gating such as `getRoomMovePermission` (`src/utils/playRoomPerm.js` since Play-refactor

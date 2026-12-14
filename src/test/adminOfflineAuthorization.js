@@ -93,8 +93,20 @@ export async function configurePlayInvite(payload) {
   return { success: true };
 }
 
-export async function acceptPlayInvite({ challengeId }) {
-  return { success: true };
+export async function sendPlayInvite({ targetUid }) {
+  return { inviteId: `synthetic-invite-${targetUid}`, status: "pending", expiresAt: Date.now() + 600000 };
+}
+
+export async function acceptPlayInvite({ inviteId }) {
+  return { success: true, inviteId, roomId: "synthetic-play-room" };
+}
+
+export async function cancelPlayInvite({ inviteId }) {
+  return { closed: true, inviteId };
+}
+
+export async function declinePlayInvite({ inviteId }) {
+  return { closed: true, inviteId };
 }
 
 export async function joinPlayInviteRoom({ roomId, seat = null }) {
@@ -128,3 +140,4 @@ export async function createOperationId() {
 export async function setTeacherWatch({ studentUid, enabled }) {
   return { generation: 1, studentUid, enabled };
 }
+

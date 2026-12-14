@@ -17,8 +17,10 @@
 // is replaced by `() => onSelectMove(idx)` — the same call with the same `idx`). `boardSize`,
 // `moveHistory`, `selectedMoveIndex` and `gameEnded` are values only.
 
-function MoveList({ boardSize, moveHistory, selectedMoveIndex, gameEnded, onSelectMove, boardControlsLocked }) {
-  if (boardControlsLocked) return null;
+import CopyPgnButton from "../chess/CopyPgnButton.jsx";
+import { getMoveScoreAnnotation, getMoveScoreForPly } from "../../utils/moveScoreAnnotation.js";
+
+function MoveList({ boardSize, moveHistory, selectedMoveIndex, gameEnded, onSelectMove, scoresByPly = {} }) {
   return (
     <div
       style={{
@@ -35,9 +37,14 @@ function MoveList({ boardSize, moveHistory, selectedMoveIndex, gameEnded, onSele
         marginTop: 10
       }}
     >
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 4 }}>
+        <CopyPgnButton moves={moveHistory} scoresByPly={scoresByPly} compact />
+      </div>
       {moveHistory.length ? (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-          {moveHistory.map((m, idx) => (
+          {moveHistory.map((m, idx) => {
+            const annotation = getMoveScoreAnnotation(getMoveScoreForPly(scoresByPly, idx));
+            return (
             <span key={`${idx}-${m.san}`} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
               {idx % 2 === 0 && (
                 <span style={{ color: "#666", fontSize: 11 }}>{Math.floor(idx / 2) + 1}.</span>
@@ -60,8 +67,22 @@ function MoveList({ boardSize, moveHistory, selectedMoveIndex, gameEnded, onSele
               >
                 {m.san}
               </button>
+              {annotation ? (
+                  <span
+                    role="status"
+                    aria-label={`Move ${idx + 1}: ${annotation.text}`}
+                    data-testid={`play-move-score-${idx}`}
+                    className="move-notation__score"
+                  >
+                    {annotation.percentage}%
+                    {annotation.qualityLabel ? (
+                      <span className={`move-notation__quality move-notation__quality--${annotation.qualityLabel.toLowerCase()}`}>{annotation.qualityLabel}</span>
+                    ) : null}
+                  </span>
+              ) : null}
             </span>
-          ))}
+            );
+          })}
         </div>
       ) : "—"}
     </div>

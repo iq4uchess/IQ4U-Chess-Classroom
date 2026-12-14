@@ -22,6 +22,7 @@ import { useTacticsStatsEmit } from "../hooks/tactics/useTacticsStatsEmit.js";
 import { useTacticsSessionRestore } from "../hooks/tactics/useTacticsSessionRestore.js";
 import { useTacticsAnswerLock } from "../hooks/tactics/useTacticsAnswerLock.js";
 import { useTacticsBoardControlsLock } from "../hooks/tactics/useTacticsBoardControlsLock.js";
+import { usePlayTouchAnnotations } from "../hooks/play/usePlayTouchAnnotations.js";
 import { validatePuzzleMove } from "../components/tactics/PuzzleValidator.js";
 import TacticsLayout from "../components/tactics/TacticsLayout.jsx";
 import "./styles/play.css";
@@ -49,6 +50,7 @@ export default function Tactics() {
 
   const [sessionStarted, setSessionStarted] = useState(false);
   const [boardClickLocked, setBoardClickLocked] = useState(false);
+  const [engineError, setEngineError] = useState("");
 
   // Mirror refs/state (phase H6) are owned by useTacticsMirror, which §12 fixes LAST in the
   // effect-free order — see its call below, just above E03. The three hooks that need
@@ -260,7 +262,13 @@ export default function Tactics() {
     setDrawings,
     suppressLiveWriteRef,
     boardSize,
-    handlePlayerMove: (orig, dest) => handlePlayerMove(orig, dest)
+    handlePlayerMove: (orig, dest) => handlePlayerMove(orig, dest),
+    onEngineError: (error) => {
+      const detail = error?.message || "Stockfish could not initialize.";
+      setEngineError(error?.name === "StockfishMemoryAllocationError"
+        ? "The Tactics engine could not allocate browser memory. Engine-validated moves are paused and are not counted as wrong."
+        : `The Tactics engine is unavailable (${detail}). Engine-validated moves are paused and are not counted as wrong.`);
+    }
   });
 
   // E08, E09, E10 — student→admin live-board push: mount push, 5s heartbeat and
@@ -475,6 +483,15 @@ export default function Tactics() {
       return;
     }
 
+    if (result.reason === "engine_unavailable") {
+      const detail = result.error?.message || "Stockfish analysis failed.";
+      setEngineError(result.error?.name === "StockfishMemoryAllocationError"
+        ? "The Tactics engine could not allocate browser memory. This move was not counted as wrong."
+        : `The Tactics engine is unavailable (${detail}). This move was not counted as wrong.`);
+      updateGround(true);
+      return;
+    }
+
     if (!result.accepted) {
       setIncorrectCountSafe((c) => c + 1);
       lifetimeIncorrectRef.current += 1;
@@ -655,10 +672,13 @@ export default function Tactics() {
   // compose — identical DOM/props, no logic). The page is a pure orchestrator: imports + the six
   // effect-free hook calls (dependency order) + the 15 effect-owning hook calls (§12 order) +
   // this render. No state/ref/effect is declared inline.
+  usePlayTouchAnnotations({ boardRef, groundRef, drawingsRef, userUid: user?.uid });
+
   return (
     <TacticsLayout
       user={user}
       navigate={navigate}
+      engineError={engineError}
       boardSize={boardSize}
       handleResize={handleResize}
       handleUndo={handleUndo}

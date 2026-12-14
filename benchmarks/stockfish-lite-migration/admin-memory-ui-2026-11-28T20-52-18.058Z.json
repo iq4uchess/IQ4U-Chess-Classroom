@@ -1,0 +1,26 @@
+{
+  "finishedAt": "2026-11-28T20:52:24.439Z",
+  "mode": "Offline Firebase alias; Chromium mobile emulation; 128 MiB WebAssembly maximum",
+  "result": {
+    "message": "Stockfish could not allocate the selected Hash. Your saved setting was kept. Choose a lower Hash and turn the engine on again.",
+    "hashSettings": 128,
+    "workerCommands": [
+      "uci",
+      "setoption name MultiPV value 1",
+      "setoption name Hash value 128",
+      "setoption name Skill Level value 20",
+      "setoption name UCI_LimitStrength value false",
+      "ucinewgame",
+      "setoption name MultiPV value 1",
+      "setoption name Hash value 128"
+    ],
+    "workers": {
+      "active": 0,
+      "terminated": 1
+    },
+    "engineButtonLabels": [
+      "Engine OFF"
+    ],
+    "externalRequests": []
+  }
+}

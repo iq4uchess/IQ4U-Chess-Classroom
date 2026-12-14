@@ -291,9 +291,11 @@ export function buildLocalGameSnapshot({
       kind: 'local',
       gameId,
       status: gameState?.gameEnded ? 'ended' : 'active',
+      completedAt: gameState?.gameEnded ? (previous?.meta?.completedAt || at) : null,
       mode,
       createdAt: previous?.meta?.createdAt || at,
       updatedAt: at,
+      lastActivityAt: at,
       startingFen: startingFen || previous?.meta?.startingFen || null,
     },
     gameState: {

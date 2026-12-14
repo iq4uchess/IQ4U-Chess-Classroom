@@ -1,0 +1,189 @@
+.rtdb-management {
+  min-width: 0;
+}
+
+.rtdb-management__heading,
+.rtdb-management__toolbar,
+.rtdb-management__pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rtdb-management__heading h2,
+.rtdb-management__record h3 {
+  margin-top: 0;
+}
+
+.rtdb-management__heading p,
+.rtdb-management__note {
+  margin-bottom: 0;
+}
+
+.rtdb-management__browser {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.rtdb-management__toolbar {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.rtdb-management__toolbar label {
+  display: grid;
+  gap: 5px;
+  min-width: min(100%, 240px);
+}
+
+.rtdb-management__table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.rtdb-management__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rtdb-management__table th,
+.rtdb-management__table td {
+  padding: 8px;
+  border-bottom: 1px solid rgba(100, 116, 139, .25);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.rtdb-management__table code,
+.rtdb-management__record code {
+  overflow-wrap: anywhere;
+}
+
+.rtdb-management__pagination {
+  flex-wrap: wrap;
+}
+
+.rtdb-management__record {
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(100, 116, 139, .25);
+}
+
+.rtdb-management__toolbar input,
+.rtdb-management__toolbar select,
+.rtdb-management__editor textarea,
+.rtdb-management__delete-box input {
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid rgba(100, 116, 139, .45);
+  border-radius: 6px;
+  background: var(--input-bg, #fff);
+  color: inherit;
+}
+
+.rtdb-management__editor,
+.rtdb-management__delete-box,
+.rtdb-management__audit {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(100, 116, 139, .25);
+  border-radius: 8px;
+}
+
+.rtdb-management__editor label,
+.rtdb-management__delete-box label {
+  display: grid;
+  gap: 6px;
+}
+
+.rtdb-management__editor textarea {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  resize: vertical;
+}
+
+.rtdb-management__danger {
+  justify-self: start;
+  padding: 8px 12px;
+  border: 1px solid #991b1b;
+  border-radius: 6px;
+  background: #991b1b;
+  color: #fff;
+  font-weight: 700;
+}
+
+.rtdb-management__danger:disabled {
+  opacity: .55;
+}
+
+.rtdb-management__message {
+  color: #166534;
+  overflow-wrap: anywhere;
+}
+
+.rtdb-management__audit {
+  margin-top: 8px;
+}
+
+.rtdb-management__audit-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rtdb-management__audit-heading h3,
+.rtdb-management__audit-heading p {
+  margin: 0 0 6px;
+}
+
+.rtdb-management input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+
+.rtdb-management__record pre {
+  max-width: 100%;
+  max-height: 440px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, .06);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rtdb-management__error {
+  color: #991b1b;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .rtdb-management__heading,
+  .rtdb-management__pagination,
+  .rtdb-management__audit-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .rtdb-management__toolbar > * {
+    width: 100%;
+  }
+
+  .rtdb-management__toolbar label,
+  .rtdb-management__toolbar input,
+  .rtdb-management__toolbar select,
+  .rtdb-management__delete-box button {
+    width: 100%;
+  }
+
+  .rtdb-management__table th,
+  .rtdb-management__table td {
+    padding: 6px 4px;
+  }
+}

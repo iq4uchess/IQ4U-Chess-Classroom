@@ -26,6 +26,8 @@ import {
 } from "../domain/chessMoves.js";
 import { measurePlayFirebaseRead } from "./playFirebaseMetrics.js";
 import { recordAdminFirebase } from "../utils/adminPerformanceMetrics.js";
+import { toAdminStudentSummary } from "../utils/adminWatchIndex.js";
+import { MATCH_LINK_TTL_MS } from "../constants/adminConstants.js";
 
 /* ================= FIREBASE INIT ================= */
 
@@ -51,7 +53,7 @@ const activeFirebaseConfig = useFirebaseEmulators
     }
   : firebaseConfig;
 
-const app = initializeApp(activeFirebaseConfig);
+export const app = initializeApp(activeFirebaseConfig);
 
 export const auth = getAuth(app);
 export const db = getDatabase(app);
@@ -63,7 +65,7 @@ if (import.meta.env.PROD && !configuredFunctionsRegion) {
 }
 // Local dev uses the deployed project region unless Firebase emulators were
 // explicitly enabled above. Production still requires VITE_FUNCTIONS_REGION.
-const functionsRegion = configuredFunctionsRegion
+export const functionsRegion = configuredFunctionsRegion
   || (import.meta.env.DEV ? "asia-southeast1" : "us-central1");
 export const callableFunctions = getFunctions(app, functionsRegion);
 if (useFirebaseEmulators) {
@@ -156,79 +158,61 @@ export async function ensureUserProfile(uid, email) {
 
 /* ================= PRESENCE ================= */
 
+const presenceConnectionIds = new Map();
+function getPresenceConnectionId(uid) {
+  if (!presenceConnectionIds.has(uid)) presenceConnectionIds.set(uid, `c_${crypto.randomUUID()}`);
+  return presenceConnectionIds.get(uid);
+}
+
 /**
  * Mark user online (Play/Admin pages only)
  */
-export async function setUserOnline(uid, email) {
+export async function setUserOnline(uid) {
   if (!uid) return;
+  const connectionPath = `presence/${uid}/connections/${getPresenceConnectionId(uid)}`;
+  const connectionRef = ref(db, connectionPath);
+  const lastActive = serverTimestamp();
 
-  const pRef = ref(db, `presence/${uid}`);
-  let resolvedEmail = email || "";
-
-  // Avoid wiping email to null when auth payload is temporarily missing it.
-  if (!resolvedEmail) {
-    try {
-      const currentPresence = await get(pRef);
-      if (currentPresence.exists()) {
-        resolvedEmail = currentPresence.val()?.email || "";
-      }
-    } catch {}
-  }
-  if (!resolvedEmail) {
-    try {
-      const profileSnap = await get(ref(db, `profiles/${uid}/email`));
-      if (profileSnap.exists()) {
-        resolvedEmail = profileSnap.val() || "";
-      }
-    } catch {}
-  }
-
-  const payload = {
-    online: true,
-    lastActive: serverTimestamp()
-  };
-  if (resolvedEmail) payload.email = resolvedEmail;
-
-  await update(pRef, payload);
-  onDisconnect(pRef).remove();
+  await update(ref(db), {
+    [`presence/${uid}/online`]: true,
+    [`presence/${uid}/lastActive`]: lastActive,
+    [`presence/${uid}/connectionMode`]: 1,
+    [`${connectionPath}/online`]: true,
+    [`${connectionPath}/lastActive`]: serverTimestamp()
+  });
+  onDisconnect(connectionRef).remove();
 }
 
-export async function updateLastActive(uid, email) {
+export async function disconnectUserPresence(uid) {
+  if (!uid) return;
+  const connectionId = getPresenceConnectionId(uid);
+  const connectionRef = ref(db, `presence/${uid}/connections/${connectionId}`);
+  await remove(connectionRef).catch(() => {});
+  presenceConnectionIds.delete(uid);
+  const presenceRef = ref(db, `presence/${uid}`);
+  await runTransaction(presenceRef, (current) => {
+    if (!current) return null;
+    if (Object.keys(current.connections || {}).length) return current;
+    return null;
+  }, { applyLocally: false }).catch(() => {});
+}
+
+export async function updateLastActive(uid) {
   if (!uid) return;
 
-  const pRef = ref(db, `presence/${uid}`);
-  let resolvedEmail = email || "";
-
+  const connectionPath = `presence/${uid}/connections/${getPresenceConnectionId(uid)}`;
   // Re-assert online status on every heartbeat. If the presence node was
   // deleted externally (e.g. live data wiped) the heartbeat would otherwise
   // recreate it with only `lastActive`, leaving the user flagged offline and
   // invisible to the Admin presence list until the next full login/refresh.
-  let online = true;
+  const lastActive = serverTimestamp();
 
-  if (!resolvedEmail) {
-    try {
-      const currentPresence = await get(pRef);
-      if (currentPresence.exists()) {
-        resolvedEmail = currentPresence.val()?.email || "";
-      }
-    } catch {}
-  }
-  if (!resolvedEmail) {
-    try {
-      const profileSnap = await get(ref(db, `profiles/${uid}/email`));
-      if (profileSnap.exists()) {
-        resolvedEmail = profileSnap.val() || "";
-      }
-    } catch {}
-  }
-
-  const payload = {
-    online,
-    lastActive: serverTimestamp()
-  };
-  if (resolvedEmail) payload.email = resolvedEmail;
-
-  await update(pRef, payload);
+  await update(ref(db), {
+    [`presence/${uid}/online`]: true,
+    [`presence/${uid}/lastActive`]: lastActive,
+    [`presence/${uid}/connectionMode`]: 1,
+    [connectionPath]: { online: true, lastActive: serverTimestamp() }
+  });
 }
 
 export async function setPresencePage(uid, page) {
@@ -415,7 +399,7 @@ async function updateRoomBoardLegacy(roomId, fen, by = null, drawings = null, ex
     const state = tx.snapshot?.val() || {};
     if (parts.length) {
       const tasks = parts.map((uid) =>
-        update(ref(db, `liveBoards/${uid}`), {
+        updateLiveBoardFields(uid, {
           fen: state.fen || fen || null,
           drawings: drawings || null,
           source: options?.adminAction ? "admin" : "room",
@@ -469,6 +453,16 @@ export async function applyRoomMove(roomId, move, by = null, drawings = null, op
     );
     throw failure;
   }
+}
+
+export async function claimRoomDraw({ roomId, reason, expectedRevision }) {
+  const result = await httpsCallable(callableFunctions, "claimRoomDrawCallable")({
+    roomId,
+    reason,
+    expectedRevision: Number(expectedRevision),
+    operationId: globalThis.crypto?.randomUUID?.() || `draw-claim-${Date.now()}`,
+  });
+  return result.data;
 }
 
 async function applyRoomMoveLegacy(roomId, move, by = null, drawings = null, options = {}) {
@@ -575,7 +569,11 @@ async function applyRoomMoveLegacy(roomId, move, by = null, drawings = null, opt
   const finishMoveSideEffects = async () => {
     // Any new move creates a new history branch. Redo entries from the old branch
     // must not be re-appended after this position.
-    try { await remove(ref(db, `rooms/${roomId}/redoStack`)); } catch {}
+    try {
+      const redoSnap = await get(ref(db, `rooms/${roomId}/redoStack`));
+      const redoKeys = Object.keys(redoSnap.val() || {});
+      await Promise.all(redoKeys.map((key) => remove(ref(db, `rooms/${roomId}/redoStack/${key}`))));
+    } catch {}
     try {
       await advanceRoomClock(roomId, movingColor, getFenTurnColor(state.fen));
     } catch (clockError) {
@@ -599,7 +597,7 @@ async function applyRoomMoveLegacy(roomId, move, by = null, drawings = null, opt
       const parts = partsSnap.exists() ? Object.keys(partsSnap.val() || {}) : [];
       if (parts.length) {
         await Promise.allSettled(parts.map((uid) =>
-          update(ref(db, `liveBoards/${uid}`), {
+          updateLiveBoardFields(uid, {
             fen: state.fen || null,
             drawings: drawings || null,
             source: "room",
@@ -839,7 +837,7 @@ export async function updateRoomDrawings(roomId, drawings = null, by = null) {
     const parts = partsSnap.exists() ? Object.keys(partsSnap.val() || {}) : [];
     if (parts.length) {
       const tasks = parts.map((uid) =>
-        update(ref(db, `liveBoards/${uid}`), {
+        updateLiveBoardFields(uid, {
           drawings: drawings || null,
           source: "room",
           page: "play",
@@ -864,10 +862,9 @@ function boardAnnotationPath(scope, id) {
 export async function writeBoardAnnotations({ scope, id, shapes = [], by = null } = {}) {
   const path = boardAnnotationPath(scope, id);
   if (!path) return;
-  await set(ref(db, path), {
-    shapes: Array.isArray(shapes) ? shapes : [],
-    updatedBy: by || null,
-    updatedAt: serverTimestamp(),
+  void by; // Server derives updatedBy from the authenticated callable context.
+  await httpsCallable(callableFunctions, "writeBoardAnnotationCallable")({
+    scope, id, shapes: Array.isArray(shapes) ? shapes : [], clientAt: Date.now()
   });
 }
 
@@ -899,21 +896,58 @@ export function listenRoomBoard(roomId, callback) {
 
 /* ================= LIVE BOARDS ================= */
 
+const LIVE_BOARD_SUMMARY_FIELDS = [
+  "fen", "drawings", "lastMove", "lastSan", "lastUci", "page", "roomId",
+  "source", "adminAction", "email", "label", "gameId", "puzzlesCount",
+  "incorrectCount", "rating", "balance", "playTraining"
+];
+
+function adminStudentIndexUpdates(uid, payload, timestamp) {
+  const updates = {
+    [`adminWatchIndex/students/${uid}/uid`]: uid,
+    [`adminWatchIndex/students/${uid}/updatedAt`]: timestamp
+  };
+  const summary = toAdminStudentSummary(uid, payload);
+  for (const field of LIVE_BOARD_SUMMARY_FIELDS) {
+    if (Object.hasOwn(payload || {}, field)) updates[`adminWatchIndex/students/${uid}/${field}`] = summary[field] ?? null;
+  }
+  if (!Object.hasOwn(payload || {}, "fen") && payload?.state?.fen) {
+    updates[`adminWatchIndex/students/${uid}/fen`] = payload.state.fen;
+  }
+  return updates;
+}
+
+async function updateLiveBoardFields(uid, payload) {
+  const updates = {};
+  for (const [field, value] of Object.entries(payload || {})) {
+    updates[`liveBoards/${uid}/${field}`] = value;
+  }
+  Object.assign(updates, adminStudentIndexUpdates(uid, payload, payload?.updatedAt ?? serverTimestamp()));
+  await update(ref(db), updates);
+}
+
 export async function updateLiveBoard(uid, payload = {}) {
   if (!uid) return;
-  try { console.debug(`[firebase] updateLiveBoard uid=${uid} payload=${JSON.stringify(payload)}`); } catch (e) {}
+  const timestamp = serverTimestamp();
+  const updates = {
+    [`liveBoards/${uid}/updatedAt`]: timestamp
+  };
+  for (const [field, value] of Object.entries(payload)) {
+    updates[`liveBoards/${uid}/${field}`] = value;
+  }
+  updates[`liveBoards/${uid}/updatedAt`] = timestamp;
+  Object.assign(updates, adminStudentIndexUpdates(uid, payload, timestamp));
+  await update(ref(db), updates);
+}
+
+// Admin reset writes must not include the student-owned compact index in the
+// same multi-location update. The student's Play listener consumes the reset
+// directly from this live-board record and acknowledges it as the owner.
+export async function updateAdminLiveBoard(uid, payload = {}) {
+  if (!uid) return;
   await update(ref(db, `liveBoards/${uid}`), {
     ...payload,
     updatedAt: serverTimestamp()
-  });
-}
-
-/** Persist the canonical direct-game history/state supplied by the chess domain. */
-export async function saveMoveHistory(uid, moveHistory = [], state = {}) {
-  if (!uid) return;
-  await updateLiveBoard(uid, {
-    moveHistory: Array.isArray(moveHistory) ? moveHistory : [],
-    state: state && typeof state === "object" ? state : {}
   });
 }
 
@@ -932,19 +966,77 @@ export async function updateProfilePuzzleStats(uid, payload = {}) {
 
 export function listenLiveBoard(uid, callback) {
   if (!uid) return () => {};
-  const r = ref(db, `liveBoards/${uid}`);
-  recordAdminFirebase("subscribe", "liveBoard-selected");
+  // The compact index contains every field Admin pushes back to the active
+  // student board. Listening to the full liveBoards row also downloads every
+  // saved game and score history on each board update.
+  const r = ref(db, `adminWatchIndex/students/${uid}`);
+  recordAdminFirebase("subscribe", "admin-watch-index-student");
   const unsubscribe = onValue(r, (snap) => {
     const value = snap.exists() ? snap.val() : null;
-    recordAdminFirebase("callback", "liveBoard-selected", value);
-    if (snap.exists()) {
-      callback(value);
-    }
+    recordAdminFirebase("callback", "admin-watch-index-student", value);
+    callback(value);
   });
   return () => {
-    recordAdminFirebase("unsubscribe", "liveBoard-selected");
+    recordAdminFirebase("unsubscribe", "admin-watch-index-student");
     unsubscribe();
   };
+}
+
+export function listenAdminPlayReset(uid, callback) {
+  if (!uid) return () => {};
+  const resetRef = ref(db, `liveBoards/${uid}/adminAction`);
+  const unsubscribe = onValue(resetRef, async (snap) => {
+    if (snap.val() !== "reset") return;
+    try {
+      const [boardSnap, indexSnap] = await Promise.all([
+        get(ref(db, `liveBoards/${uid}`)),
+        get(ref(db, `adminWatchIndex/students/${uid}`))
+      ]);
+      if (!boardSnap.exists()) return;
+      const board = toAdminStudentSummary(uid, boardSnap.val());
+      if (board.source !== "admin" || board.adminAction !== "reset") return;
+      // Room resets already publish the same reset to the compact index. Let
+      // its existing listener handle those; this listener covers the direct
+      // Admin-to-student reset path only.
+      const indexed = indexSnap.exists() ? indexSnap.val() : null;
+      if (indexed?.source === "admin" && indexed?.adminAction === "reset"
+        && Number(indexed.updatedAt || 0) === Number(board.updatedAt || 0)) return;
+      callback(board);
+    } catch (error) {
+      console.warn("[play] Failed to read Admin reset signal", error?.code || error?.message || error);
+    }
+  });
+  return unsubscribe;
+}
+
+export async function getSavedPlayGame(uid, gameId) {
+  if (!uid || !gameId) return null;
+  const archivePath = `liveBoards/${uid}/savedPlayGames/${gameId}`;
+  const archiveSnapshot = await get(ref(db, archivePath));
+  if (archiveSnapshot.exists()) return archiveSnapshot.val();
+  if (gameId === "latest") {
+    const latestSnapshot = await get(ref(db, `liveBoards/${uid}/savedPlay`));
+    return latestSnapshot.exists() ? latestSnapshot.val() : null;
+  }
+  return null;
+}
+
+export function listenSavedPlayGameScores(uid, gameId, callback) {
+  if (!uid || !gameId || typeof callback !== "function") return () => {};
+  const scoresRef = ref(db, `liveBoards/${uid}/savedPlayGames/${gameId}/scoresByPly`);
+  return onValue(scoresRef, (snapshot) => callback(snapshot.exists() ? snapshot.val() : {}), () => callback({}));
+}
+
+export async function getLegacyLiveBoardSummary(uid) {
+  if (!uid) return null;
+  const snapshot = await get(ref(db, `liveBoards/${uid}`));
+  return snapshot.exists() ? toAdminStudentSummary(uid, snapshot.val()) : null;
+}
+
+export function listenAdminStudentSummary(uid, callback) {
+  if (!uid || typeof callback !== "function") return () => {};
+  const summaryRef = ref(db, `adminWatchIndex/students/${uid}`);
+  return onValue(summaryRef, (snapshot) => callback(snapshot.exists() ? snapshot.val() : null), () => callback(null));
 }
 
 export function listenTeacherStudentView(teacherUid, studentUid, generation, callback) {
@@ -1079,10 +1171,26 @@ export function listenAnswerLocks(callback) {
  */
 export async function setBoardControlsLock(uid, locked) {
   if (!uid) return;
-  await httpsCallable(callableFunctions, "setTeacherControlCallable")({
-    studentUid: uid, control: "board", enabled: locked === true,
-    operationId: globalThis.crypto?.randomUUID?.() || `op_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`
-  });
+  const lockRef = ref(db, `boardControlsLocks/${uid}`);
+  if (locked === true) {
+    // If the Admin browser closes or loses its Firebase connection before its
+    // selection cleanup runs, release this temporary lock on the server.
+    await onDisconnect(lockRef).set(false);
+  }
+  try {
+    await httpsCallable(callableFunctions, "setTeacherControlCallable")({
+      studentUid: uid, control: "board", enabled: locked === true,
+      operationId: globalThis.crypto?.randomUUID?.() || `op_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`
+    });
+  } catch (error) {
+    if (locked === true) {
+      try { await onDisconnect(lockRef).cancel(); } catch {}
+    }
+    throw error;
+  }
+  if (locked !== true) {
+    try { await onDisconnect(lockRef).cancel(); } catch {}
+  }
 }
 
 /** Subscribe to a single student's Board Controls Lock. */
@@ -1162,24 +1270,15 @@ export async function requestAction(roomId, type, by) {
     // ignore and fall through to creating request
   }
 
-  if (type === "undo") {
-    const requestRef = ref(db, `rooms/${roomId}/requests/undo`);
-    const tx = await runTransaction(
-      requestRef,
-      (current) => {
-        if (current) return;
-        return {
-          by,
-          approvals: {
-            [by]: true
-          },
-          ts: serverTimestamp()
-        };
-      },
-      { applyLocally: false }
-    );
-    if (!tx.committed) return;
+  const requestRef = ref(db, `rooms/${roomId}/requests/${type}`);
+  const tx = await runTransaction(requestRef, (current) => {
+    const requestAt = Number(current?.ts || 0);
+    if (current && requestAt > 0 && Date.now() - requestAt < 60_000) return;
+    return { by, approvals: { [by]: true }, ts: serverTimestamp() };
+  }, { applyLocally: false });
+  if (!tx.committed) return;
 
+  if (type === "undo") {
     try {
       await pauseRoomClockForUndo(roomId);
     } catch (err) {
@@ -1188,21 +1287,15 @@ export async function requestAction(roomId, type, by) {
     }
     return;
   }
-
-  await set(ref(db, `rooms/${roomId}/requests/${type}`), {
-    by,
-    approvals: {
-      [by]: true
-    },
-    ts: serverTimestamp()
-  });
 }
 
 export async function approveAction(roomId, type, uid) {
   if (!roomId || !type || !uid) return;
-  await update(ref(db, `rooms/${roomId}/requests/${type}/approvals`), {
-    [uid]: true
-  });
+  const requestRef = ref(db, `rooms/${roomId}/requests/${type}`);
+  await runTransaction(requestRef, (current) => {
+    if (!current || current.processing || Date.now() - Number(current.ts || 0) >= 60_000) return;
+    return { ...current, approvals: { ...(current.approvals || {}), [uid]: true } };
+  }, { applyLocally: false });
 }
 
 export async function clearRequest(roomId, type) {
@@ -1231,15 +1324,18 @@ export function listenMoveHistory(target, callback) {
   if (!target?.type || !target?.id || typeof callback !== "function") return () => {};
   if (target.type === "room") return listenRoomHistory(target.id, callback);
   if (target.type !== "student") return () => {};
-  const historyRef = ref(db, `liveBoards/${target.id}/moveHistory`);
-  recordAdminFirebase("subscribe", "student-history");
+  const historyPath = target.gameId
+    ? `liveBoards/${target.id}/savedPlayGames/${target.gameId}/moveHistory`
+    : `liveBoards/${target.id}/moveHistory`; // read-only compatibility for pre-canonical active sessions
+  const historyRef = ref(db, historyPath);
+  recordAdminFirebase("subscribe", "canonical-student-game-history");
   const unsubscribe = onValue(historyRef, (snap) => {
     const value = snap.exists() ? snap.val() : [];
-    recordAdminFirebase("callback", "student-history", value);
+    recordAdminFirebase("callback", "canonical-student-game-history", value);
     callback(value);
   }, () => callback([]));
   return () => {
-    recordAdminFirebase("unsubscribe", "student-history");
+    recordAdminFirebase("unsubscribe", "canonical-student-game-history");
     unsubscribe();
   };
 }
@@ -1250,7 +1346,7 @@ async function mirrorActionBoardToLiveBoards(roomId, board, by) {
     const partsSnap = await get(ref(db, `rooms/${roomId}/participants`));
     const participants = partsSnap.exists() ? Object.keys(partsSnap.val() || {}) : [];
     const updates = participants.map((uid) =>
-      update(ref(db, `liveBoards/${uid}`), {
+      updateLiveBoardFields(uid, {
         fen: board.fen || null,
         drawings: board.drawings || null,
         source: "room",
@@ -1274,6 +1370,7 @@ export async function performUndo(roomId) {
   const snap = await get(ref(db, `rooms/${roomId}`));
   if (!snap.exists()) return;
   const room = snap.val();
+  if (["ended", "cancelled", "expired", "rejected"].includes(room.status)) return;
   const participants = Object.keys(room.participants || {});
   const req = room.requests?.undo;
   const approvals = req?.approvals || {};
@@ -1291,6 +1388,9 @@ export async function performUndo(roomId) {
     requestRef,
     (current) => {
       if (!current || current.processing) return;
+      const requestAt = Number(current.ts || 0);
+      if (!Number.isSafeInteger(requestAt) || requestAt <= 0 || requestAt > Date.now()
+        || Date.now() - requestAt >= 60_000) return;
       const currentApprovals = current.approvals || {};
       if (Object.keys(currentApprovals).length < participants.length) return;
       return { ...current, processing: true };
@@ -1306,6 +1406,15 @@ export async function performUndo(roomId) {
   const last = entries[entries.length - 1];
   const prev = entries[entries.length - 2];
 
+  // Mark the current record first with an existence-checked transaction. A
+  // concurrent permanent cleanup must not let a stale undo recreate its key.
+  const historyMark = await runTransaction(
+    ref(db, `rooms/${roomId}/history/${last.key}`),
+    (current) => current ? { ...current, undone: true, undoneAt: serverTimestamp(), undoneBy: req?.by || null } : undefined,
+    { applyLocally: false }
+  );
+  if (!historyMark.committed) return;
+
   // Move last to redoStack, retaining enough metadata for redo to restore it.
   const redoEntry = {
     ...last,
@@ -1314,10 +1423,6 @@ export async function performUndo(roomId) {
       : (inferLastMoveBetweenFens(prev.fen, last.fen) || null)
   };
   await set(ref(db, `rooms/${roomId}/redoStack/${last.key}`), redoEntry);
-
-  // remove last history entry
-  // Preserve every move for later room review; the active line excludes this entry.
-  await update(ref(db, `rooms/${roomId}/history/${last.key}`), { undone: true, undoneAt: serverTimestamp(), undoneBy: req?.by || null });
 
   // Set board to prev fen and increment rev so every undo advances the board version.
   const nextBoard = {
@@ -1343,8 +1448,18 @@ export async function performRedo(roomId) {
   const snap = await get(ref(db, `rooms/${roomId}`));
   if (!snap.exists()) return;
   const room = snap.val();
+  if (["ended", "cancelled", "expired", "rejected"].includes(room.status)) return;
   const participants = Object.keys(room.participants || {});
-  const req = room.requests?.redo;
+  const requestRef = ref(db, `rooms/${roomId}/requests/redo`);
+  const claimTx = await runTransaction(requestRef, (current) => {
+    const requestAt = Number(current?.ts || 0);
+    if (!current || current.processing || !Number.isSafeInteger(requestAt) || requestAt <= 0
+      || requestAt > Date.now() || Date.now() - requestAt >= 60_000
+      || Object.keys(current.approvals || {}).length < participants.length) return;
+    return { ...current, processing: true };
+  }, { applyLocally: false });
+  if (!claimTx.committed) return;
+  const req = claimTx.snapshot.val();
   const approvals = req?.approvals || {};
 
   const approvedCount = Object.keys(approvals).length;
@@ -1352,7 +1467,7 @@ export async function performRedo(roomId) {
 
   const redo = room.redoStack || {};
   const entries = Object.entries(redo).map(([k, v]) => ({ key: k, ...v }));
-  if (entries.length === 0) return;
+  if (entries.length === 0) { await remove(requestRef); return; }
 
   // Redo the oldest currently undone move first, so the sequence is replayed
   // forward from the position left by the last Undo.
@@ -1367,8 +1482,8 @@ export async function performRedo(roomId) {
   if (!redoLastMove) {
     // A redo is valid only if it continues the currently displayed position.
     // Drop stale branch entries instead of corrupting the move list/FEN sequence.
-    await remove(ref(db, `rooms/${roomId}/redoStack`));
-    await remove(ref(db, `rooms/${roomId}/requests/redo`));
+    await Promise.all(Object.keys(redo).map((key) => remove(ref(db, `rooms/${roomId}/redoStack/${key}`))));
+    await remove(requestRef);
     return;
   }
 
@@ -1401,7 +1516,7 @@ export async function performRedo(roomId) {
   await mirrorActionBoardToLiveBoards(roomId, nextBoard, req?.by || null);
 
   // clear the redo request
-  await remove(ref(db, `rooms/${roomId}/requests/redo`));
+  await remove(requestRef);
 }
 
 /**
@@ -1436,7 +1551,7 @@ export async function createInviteLink(roomId) {
 
   await set(linkRef, {
     roomId,
-    expiresAt: Date.now() + 12 * 60 * 60 * 1000
+    expiresAt: Date.now() + MATCH_LINK_TTL_MS
   });
 
   return linkRef.key;

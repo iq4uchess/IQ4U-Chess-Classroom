@@ -18,101 +18,61 @@
 // PRESERVED DEFECT D3: `onStatus` is `setPresenceStatus`, a write-only churn state — nothing
 // reads it, but the re-renders it causes are part of the preserved behavior (blueprint §24).
 
-import { ref, onDisconnect, update, get, serverTimestamp } from "firebase/database";
-import { db, getLiveRooms } from "./firebase";
+import { getLiveRooms } from "./firebase";
 import { listOnlinePlayPeers } from "./authorizationClient.js";
 
-// E24 — presence write + 15s heartbeat + onDisconnect. Caller guards on `uid`.
-export const startPresence = (uid, userEmail, onStatus) => {
-  let cancelled = false;
-  const presenceRef = ref(db, `presence/${uid}`);
+// AuthProvider owns the single per-tab connection heartbeat for the entire
+// signed-in session. Play consumes that presence instead of opening a second
+// heartbeat stream for the same tab.
+export const startPresence = () => () => {};
 
-  const writePresence = async () => {
-    if (cancelled) return;
-    let email = userEmail || "";
-    if (!email) {
-      try {
-        const snap = await get(ref(db, `profiles/${uid}/email`));
-        if (snap.exists()) email = snap.val() || "";
-      } catch {}
-    }
-    if (!email) {
-      try {
-        const snap = await get(presenceRef);
-        if (snap.exists()) email = snap.val()?.email || "";
-      } catch {}
-    }
-    try {
-      const payload = {
-        online: true,
-        lastActive: serverTimestamp()
-      };
-      // Never overwrite presence email with null/empty.
-      if (email) payload.email = email;
-      await update(presenceRef, payload);
-      onStatus({
-        ok: true,
-        at: Date.now(),
-        uid,
-        email: email || ""
-      });
-    } catch (err) {
-      console.warn("presence write failed", err?.code || err);
-      onStatus({
-        ok: false,
-        at: Date.now(),
-        uid,
-        email: email || "",
-        err: err?.code || err?.message || String(err)
-      });
-    }
-  };
-
-  writePresence();
-  onDisconnect(presenceRef)
-    .update({
-      online: false,
-      lastActive: serverTimestamp()
-    })
-    .catch(() => {});
-  const hb = setInterval(writePresence, 15000);
+// The online-user and profile projections consume the same callable result.
+// Share one poll among both subscribers so mounting both effects does not
+// double the 30-second callable and RTDB read load.
+const peerSubscribers = new Set();
+let peerTimer = null;
+let peerRequest = null;
+let latestPeers = [];
+function refreshOnlinePeers() {
+  if (peerRequest) return peerRequest;
+  peerRequest = listOnlinePlayPeers().then((users) => {
+    latestPeers = Array.isArray(users) ? users : [];
+    peerSubscribers.forEach((listener) => listener(latestPeers));
+  }).catch(() => {
+    latestPeers = [];
+    peerSubscribers.forEach((listener) => listener(latestPeers));
+  }).finally(() => { peerRequest = null; });
+  return peerRequest;
+}
+function subscribeOnlinePeers(listener) {
+  peerSubscribers.add(listener);
+  listener(latestPeers);
+  if (!peerTimer) {
+    refreshOnlinePeers();
+    peerTimer = setInterval(refreshOnlinePeers, 30_000);
+  }
   return () => {
-    cancelled = true;
-    clearInterval(hb);
-    update(presenceRef, {
-      online: false,
-      lastActive: serverTimestamp()
-    }).catch(() => {});
+    peerSubscribers.delete(listener);
+    if (!peerSubscribers.size && peerTimer) {
+      clearInterval(peerTimer);
+      peerTimer = null;
+    }
   };
-};
+}
 
 // E25 — the `presence` list listener. `profilesMap` is the render-closure value the original
 // effect captured; it is re-passed on every run because it is in the effect's dep list.
 export const listenOnlineUsers = (profilesMap, onUsers) => {
-  let disposed = false;
-  const refresh = async () => {
-    try {
-      const users = await listOnlinePlayPeers();
-      if (!disposed) onUsers(users.map((user) => ({ ...user, email: user.email || profilesMap?.[user.uid] || "" })));
-    } catch { if (!disposed) onUsers([]); }
-  };
-  refresh();
-  const timer = setInterval(refresh, 30_000);
-  return () => { disposed = true; clearInterval(timer); };
+  return subscribeOnlinePeers((users) => onUsers(users.map((user) => ({
+    ...user, email: user.email || profilesMap?.[user.uid] || ""
+  }))));
 };
 
 // E26 — the `profiles` listener (uid -> email map).
 export const listenProfiles = (onProfiles) => {
-  let disposed = false;
-  const refresh = async () => {
-    try {
-      const users = await listOnlinePlayPeers();
-      if (!disposed) onProfiles(Object.fromEntries(users.map((user) => [user.uid, user.email || user.displayName || ""])));
-    } catch { if (!disposed) onProfiles({}); }
-  };
-  refresh();
-  const timer = setInterval(refresh, 30_000);
-  return () => { disposed = true; clearInterval(timer); };
+  return subscribeOnlinePeers((users) => onProfiles(Object.fromEntries(
+    users.map((user) => [user.uid, user.email || user.displayName || ""])
+  )));
 };
 
 // E28 — one-shot live-games fetch (mount only; no listener, no cleanup).

@@ -6,6 +6,7 @@ import { getDatabase } from "firebase-admin/database";
 import { createActors, makeSessionControl } from "./fixtures/sessionFixtures.js";
 
 const PROJECT = "demo-iq4u-admin";
+const DATABASE_NAMESPACE = `${PROJECT}-default-rtdb`;
 const enabled = process.env.RUN_FIREBASE_EMULATOR_TESTS === "true";
 if (enabled && process.env.GCLOUD_PROJECT !== PROJECT) {
   throw new Error(`Refusing Emulator tests outside explicit project ${PROJECT}.`);
@@ -25,12 +26,16 @@ let actorSequence = 0;
 const seededAuthUids = [];
 const testOrSkip = (name, options, fn) => test(name, { ...options, skip: !enabled }, fn);
 const controlPath = (uid) => `studentTeachingControl/${uid}`;
+async function transactionAgainstCurrent(ref, update) {
+  const observed = (await ref.once("value")).val();
+  return ref.transaction((current) => update(current ?? observed), undefined, false);
+}
 
 before(async () => {
   if (!enabled) return;
   app = initializeApp({
     projectId: PROJECT,
-    databaseURL: `http://127.0.0.1:9000?ns=${PROJECT}`
+    databaseURL: `http://127.0.0.1:9000?ns=${DATABASE_NAMESPACE}`
   }, `authorization-fixtures-${Date.now()}`);
   auth = getAuth(app);
   db = getDatabase(app);
@@ -149,7 +154,7 @@ testOrSkip("approved co-teacher shares the same session; unapproved Teacher is d
     teacherViews: { [users.teacher.uid]: { 1: { 1: { data: { studentUid: users.student.uid } } } } }
   });
   await db.ref(path).set(initial);
-  const decision = await db.ref(path).transaction((current) => {
+  const decision = await transactionAgainstCurrent(db.ref(path), (current) => {
     if (current?.primaryTeacherUid !== users.teacher.uid || current.members?.[users.superAdmin.uid]?.status !== "requested") return;
     const member = { ...current.members[users.superAdmin.uid], status: "active", viewGeneration: 1 };
     return {
@@ -175,14 +180,16 @@ testOrSkip("ending a session revokes all member views and a new session cannot r
     members: { [users.teacher.uid]: { status: "active", role: "primary", sessionId: oldSession, viewGeneration: 2 } },
     teacherViews: { [users.teacher.uid]: { 7: { 2: { data: { studentUid: users.student.uid } } } } }
   }));
-  await db.ref(path).transaction((current) => ({
+  await transactionAgainstCurrent(db.ref(path), (current) => ({
     ...current, status: "ended", generation: current.generation + 1, activeSessionId: null,
     primaryTeacherUid: null, members: {}, teacherViews: {}
   }), undefined, false);
   const ended = (await db.ref(path).get()).val();
   assert.equal(sessionTeacherCanRead(ended, users.teacher.uid, 7, 2), false);
-  assert.deepEqual(ended.teacherViews, {});
-  await db.ref(path).transaction((current) => ({
+  // RTDB removes empty objects during serialization, so a cleared map reads
+  // back as undefined rather than {}.
+  assert.deepEqual(ended.teacherViews ?? {}, {});
+  await transactionAgainstCurrent(db.ref(path), (current) => ({
     ...current, status: "active", generation: current.generation + 1, activeSessionId: `new_${suffix}`,
     primaryTeacherUid: users.superAdmin.uid,
     members: { [users.superAdmin.uid]: { status: "active", role: "primary", sessionId: `new_${suffix}`, viewGeneration: 1 } },
@@ -208,7 +215,7 @@ testOrSkip("revoking one co-teacher fences only that view; other active members 
       [users.superAdmin.uid]: { 4: { 5: { data: { studentUid: users.student.uid } } } }
     }
   }));
-  await db.ref(path).transaction((current) => {
+  await transactionAgainstCurrent(db.ref(path), (current) => {
     const members = { ...current.members, [users.superAdmin.uid]: { ...current.members[users.superAdmin.uid], status: "revoked", viewGeneration: 6 } };
     const teacherViews = { ...current.teacherViews };
     delete teacherViews[users.superAdmin.uid];
@@ -228,13 +235,13 @@ testOrSkip("delayed old-generation publisher cannot commit after session revocat
     members: { [users.teacher.uid]: { status: "active", role: "primary", sessionId: oldSession, viewGeneration: 3 } },
     teacherViews: {}
   }));
-  await db.ref(path).transaction((current) => ({ ...current, status: "ended", generation: 10, activeSessionId: null, members: {}, teacherViews: {} }), undefined, false);
-  const stalePublish = await db.ref(path).transaction((current) => {
+  await transactionAgainstCurrent(db.ref(path), (current) => ({ ...current, status: "ended", generation: 10, activeSessionId: null, members: {}, teacherViews: {} }));
+  const stalePublish = await transactionAgainstCurrent(db.ref(path), (current) => {
     if (!sessionTeacherCanRead(current, users.teacher.uid, 9, 3)) return;
     return { ...current, teacherViews: { ...current.teacherViews, [users.teacher.uid]: { 9: { 3: { data: { stale: true } } } } } };
   }, undefined, false);
   assert.equal(stalePublish.committed, false);
-  assert.deepEqual((await db.ref(path).child("teacherViews").get()).val(), {});
+  assert.deepEqual((await db.ref(path).child("teacherViews").get()).val() ?? {}, {});
 });
 
 testOrSkip("Platform Admin may inspect canonical session state through an Admin operation model without membership", {}, async () => {

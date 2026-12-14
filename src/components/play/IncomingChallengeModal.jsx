@@ -66,7 +66,6 @@ function IncomingChallengeModal({
         justifyContent: "center",
         zIndex: 9997
       }}
-      onClick={onReject}
     >
       <div
         style={{
@@ -102,10 +101,10 @@ function IncomingChallengeModal({
               <br />
               Time control: <strong>{getInviteTimeLabel(gameConfig)}</strong>.
               <br />
-              Accept to join, or reject to dismiss this invite.
+              Accept to join the shared room, or decline this invite.
             </>
           ) : (
-            "Accept to join the room now, or reject to dismiss this invite."
+            "Accept to join the shared room, or decline this invite."
           )}
         </div>
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
@@ -120,7 +119,7 @@ function IncomingChallengeModal({
               fontWeight: 600
             }}
           >
-            Approve
+            Accept
           </button>
           <button
             onClick={onReject}
@@ -133,7 +132,7 @@ function IncomingChallengeModal({
               fontWeight: 600
             }}
           >
-            Reject
+            Decline
           </button>
         </div>
       </div>

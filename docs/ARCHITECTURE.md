@@ -1,8 +1,8 @@
 Module: Root
 Document: Architecture
-Version: 1.4
-Last Updated: 2026-11-23
-Last Verified: 2026-11-23
+Version: 1.5
+Last Updated: 2026-11-29
+Last Verified: 2026-11-29
 Verified Against: working-tree source
 Lifecycle: Current
 Priority: 1
@@ -20,7 +20,7 @@ Owner: Docs System
 | Routing | react-router-dom 7 (HashRouter) | `package.json:24`; `src/main.jsx:3` |
 | Chess rules | chess.js 1.4 | `package.json:19` |
 | Board UI | chessground 9.2.1 | `package.json:20` |
-| Backend | Firebase 12 — Realtime Database + Auth only (no Firestore/Storage) | `package.json:21`; `src/services/firebase.js:27-41` |
+| Backend | Firebase 12: Realtime Database, Auth, Cloud Functions, and Secret Manager (no Firestore/Storage) | `package.json:21`; `src/services/firebase.js`; `functions/src/` |
 | Engine | Stockfish 17.1 **asm.js** (single-threaded, no WASM/SAB) | `package.json:25`; `src/shared/stockfish/StockfishWorker.js:7` |
 
 ## Routing table
@@ -35,7 +35,7 @@ All pages are lazy-loaded in `src/App.jsx` and mounted under `<HashRouter>` (`sr
 | `/play` | Play | `src/App.jsx:8`, `src/App.jsx:27` |
 | `/tactics` | Tactic Trainer | `src/App.jsx:9`, `src/App.jsx:28` |
 | `/openings` | Openings (placeholder) | `src/App.jsx:10`, `src/App.jsx:29` |
-| `/games` | Games (placeholder) | `src/App.jsx:11`, `src/App.jsx:30` |
+| `/games` | AI Match Lab | `src/App.jsx:11`, `src/App.jsx:30` |
 | `/admin` | Admin (teacher panel) | `src/App.jsx:12`, `src/App.jsx:31` |
 
 ## The four sources of truth
@@ -65,6 +65,7 @@ Shared services:
   src/shared/stockfish/StockfishWorker.js  (engine factory used by Admin, Tactics, Play training, and Play AI opening turns)
   src/engine/stockfish/consumers/playOpeningAdapter.js  (Play-only Stockfish search for Levels 3-10 first five AI moves)
   src/engine/maia/handlers/openingRules.js  (Play-only first-move pawn restriction)
+  functions/src/matchLab.js  (authenticated Lichess proxy + encrypted token vault)
 ```
 
 ## Cross-cutting concerns
@@ -80,6 +81,13 @@ Shared services:
 - **Admin `liveBoards` mirror:** Play and Tactics push their board/FEN/drawings to
   `liveBoards/{uid}` so the Admin page can watch students (evidence:
   `src/services/firebase.js:716`). Admin can also push positions and locks back.
+- **AI Match Lab credentials and resume:** Lichess credentials are encrypted by authenticated
+  Cloud Functions using the stable `LICHESS_TOKEN_ENCRYPTION_KEY` Secret Manager value; clients
+  cannot read the server-only `serverSecrets` path. Credential-free active match snapshots remain
+  in browser storage so `/games` can resume after reload and reattach to the same Lichess game.
+- **Admin offline game discovery:** Platform admins can resolve saved student game UIDs to email
+  prefixes through the authorization-account callable. Admin game analysis runs Stockfish Lite
+  only on submission and keeps PGN/SAN plus results in page memory for that session.
 - **Answer Lock `[AL]` / Undo Lock:** server-flagged locks that disable student input. They
   MUST fail open (never trap a student). Evidence: `src/services/firebase.js:766`
   (`setUndoLock`), `src/services/firebase.js:813` (`setAnswerLock`); the "fail open" contract

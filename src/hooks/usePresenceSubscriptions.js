@@ -18,25 +18,27 @@ export function usePresenceSubscriptions({
   setOnlineTeachers,
   setLiveGames,
   setProfileMap,
-  setLiveBoardsMap
+  setLiveBoardsMap,
+  setSavedGamesMap
 }) {
   useEffect(() => {
     const unsubPresence = listenAdminPresence({ user, setOnlineUsers, setOnlineTeachers, setProfileMap });
     const unsubRooms = listenAdminRooms({ user, setLiveGames });
 
     return () => {
-      console.log("[ROOM DEBUG] LISTENER CLEANUP", JSON.stringify({
-        timestamp: Date.now(),
-        reason: "effect cleanup: component unmount or dependency change",
-        userUid: user?.uid || null
-      }));
+      if (import.meta.env?.DEV) {
+        console.log("[ROOM DEBUG] LISTENER CLEANUP", JSON.stringify({
+          timestamp: Date.now(),
+          reason: "effect cleanup: component unmount or dependency change",
+          userUid: user?.uid || null
+        }));
+      }
       unsubPresence();
       unsubRooms();
     };
   }, [user?.uid]);
 
   useEffect(() => {
-    const peerUids = [...(onlineUsers || []), ...(onlineTeachers || [])].map((peer) => peer?.uid).filter(Boolean);
-    return listenAdminLiveBoards({ user, setLiveBoardsMap, peerUids });
-  }, [user?.uid, onlineUsers, onlineTeachers]);
+    return listenAdminLiveBoards({ user, setLiveBoardsMap, setSavedGamesMap });
+  }, [user?.uid]);
 }

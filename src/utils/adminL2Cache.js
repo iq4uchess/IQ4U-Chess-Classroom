@@ -59,7 +59,14 @@ const openDb = () => {
         store.createIndex("expiry", "expiry", { unique: false });
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const database = request.result;
+      database.onversionchange = () => {
+        database.close();
+        dbPromise = null;
+      };
+      resolve(database);
+    };
     request.onerror = () => {
       initError = request.error;
       reject(request.error);
@@ -69,10 +76,6 @@ const openDb = () => {
     };
   });
   return dbPromise;
-};
-
-const closeDb = (database) => {
-  try { database.close(); } catch {}
 };
 
 export class AdminL2Cache {
@@ -131,8 +134,6 @@ export class AdminL2Cache {
       this.stats.errors += 1;
       this.stats.misses += 1;
       return null;
-    } finally {
-      closeDb(database);
     }
   }
 
@@ -170,8 +171,6 @@ export class AdminL2Cache {
     } catch (err) {
       this.stats.errors += 1;
       if (this._isQuotaError(err)) this.stats.quotaErrors += 1;
-    } finally {
-      closeDb(database);
     }
   }
 
@@ -195,8 +194,6 @@ export class AdminL2Cache {
       });
     } catch (err) {
       this.stats.errors += 1;
-    } finally {
-      closeDb(database);
     }
   }
 
@@ -229,8 +226,6 @@ export class AdminL2Cache {
       }
     } catch (err) {
       this.stats.errors += 1;
-    } finally {
-      closeDb(database);
     }
     return count;
   }
@@ -263,8 +258,6 @@ export class AdminL2Cache {
       }
     } catch (err) {
       this.stats.errors += 1;
-    } finally {
-      closeDb(database);
     }
     return count;
   }

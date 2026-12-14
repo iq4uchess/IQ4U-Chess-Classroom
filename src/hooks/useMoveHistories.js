@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appendMove as appendMoveEntry, normalizeCanonicalHistory } from "../domain/moveHistory.js";
+import { appendMove as appendMoveEntry } from "../domain/moveHistory.js";
+import { normalizeAdminHistory } from "../services/adminHistoryNormalization.js";
 
 export default function useMoveHistories({ boardCount, subscribe }) {
   const [histories, setHistories] = useState(() => Array.from({ length: boardCount }, () => []));
@@ -8,6 +9,7 @@ export default function useMoveHistories({ boardCount, subscribe }) {
   const selectedIndicesRef = useRef(Array.from({ length: boardCount }, () => -1));
   const redoStacksRef = useRef(Array.from({ length: boardCount }, () => []));
   const unsubscribersRef = useRef(Array.from({ length: boardCount }, () => null));
+  const normalizationTokensRef = useRef(Array.from({ length: boardCount }, () => 0));
   const subscribeRef = useRef(subscribe);
   subscribeRef.current = subscribe;
 
@@ -75,25 +77,33 @@ export default function useMoveHistories({ boardCount, subscribe }) {
   const subscribeBoard = useCallback((boardIndex, target) => {
     unsubscribersRef.current[boardIndex]?.();
     unsubscribersRef.current[boardIndex] = null;
+    normalizationTokensRef.current[boardIndex] += 1;
     if (!target) {
       setHistory(boardIndex, [], -1, { clearRedo: true });
       return;
     }
+    const token = normalizationTokensRef.current[boardIndex];
     const unsubscribe = subscribeRef.current(target, (rawHistory) => {
-      const next = normalizeCanonicalHistory(rawHistory);
-      redoStacksRef.current[boardIndex] = [];
-      setHistory(boardIndex, next, next.length - 1);
+      normalizeAdminHistory(rawHistory).then((next) => {
+        if (normalizationTokensRef.current[boardIndex] !== token) return;
+        redoStacksRef.current[boardIndex] = [];
+        setHistory(boardIndex, next, next.length - 1);
+      }).catch(() => {
+        if (normalizationTokensRef.current[boardIndex] === token) setHistory(boardIndex, [], -1);
+      });
     });
     unsubscribersRef.current[boardIndex] = typeof unsubscribe === "function" ? unsubscribe : null;
   }, [setHistory]);
 
   const unsubscribeBoard = useCallback((boardIndex) => {
+    normalizationTokensRef.current[boardIndex] += 1;
     unsubscribersRef.current[boardIndex]?.();
     unsubscribersRef.current[boardIndex] = null;
     setHistory(boardIndex, [], -1, { clearRedo: true });
   }, [setHistory]);
 
   useEffect(() => () => {
+    normalizationTokensRef.current.forEach((token, index) => { normalizationTokensRef.current[index] = token + 1; });
     unsubscribersRef.current.forEach((unsubscribe) => unsubscribe?.());
   }, []);
 

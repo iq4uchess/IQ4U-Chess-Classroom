@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import WatchSelector from "./WatchSelector.jsx";
 import BoardToolbar from "./BoardToolbar.jsx";
 import BoardCanvas from "./BoardCanvas.jsx";
@@ -7,6 +7,9 @@ import MoveNotation from "../chess/MoveNotation.jsx";
 import PuzzleStats from "./PuzzleStats.jsx";
 import BoardAnnotationSync from "../shared/BoardAnnotationSync.jsx";
 import AdminPerfProfiler from "./AdminPerfProfiler.jsx";
+import { usePlayTouchAnnotations } from "../../hooks/play/usePlayTouchAnnotations.js";
+import { onlyUserBoardShapes } from "../../utils/boardAnnotations.js";
+import { filterMoveScoresByStudentColor } from "../../utils/moveScoreAnnotation.js";
 
 function BoardCard({
   boardIndex,
@@ -17,6 +20,8 @@ function BoardCard({
   onlineTeachers,
   onlineUsers,
   savedPlayGames,
+  savedGamesMap,
+  selectedSavedGame: selectedSavedGameDetail,
   liveGames,
   liveBoardsMap,
   resolveStudentName,
@@ -60,19 +65,56 @@ function BoardCard({
   getMoveHistory
 }) {
   const [notationVisible, setNotationVisible] = useState(true);
+  const localBoardRef = useRef(null);
+  const drawingsRef = useRef([]);
+  const groundRef = useMemo(() => ({ get current() { return groundsRef.current?.[boardIndex] || null; } }), [groundsRef, boardIndex]);
+  const assignBoardRef = (element) => {
+    localBoardRef.current = element;
+    boardRefSetters[boardIndex]?.(element);
+  };
   const watchedTarget = String(watches[boardIndex] || "");
-  const annotationScope = watchedTarget.startsWith("room:") ? "room" : watchedTarget.startsWith("student:") ? "student" : null;
-  const annotationId = annotationScope ? watchedTarget.slice(watchedTarget.indexOf(":") + 1) : null;
-  const selectedUid = watchedTarget.startsWith("student:") ? watchedTarget.slice(8) : null;
+  const isSavedPlayTarget = watchedTarget.startsWith("saved:");
+  const selectedUid = watchedTarget.startsWith("student:") ? watchedTarget.slice(8) : isSavedPlayTarget ? watchedTarget.split(":")[1] : null;
+  const liveStudentBoard = selectedUid ? liveBoardsMap?.[selectedUid] : null;
+  const activeStudentRoomId = watchedTarget.startsWith("student:") && liveStudentBoard?.page === "play"
+    ? liveStudentBoard?.roomId || null
+    : null;
+  const annotationScope = watchedTarget.startsWith("room:") || activeStudentRoomId
+    ? "room"
+    : (watchedTarget.startsWith("student:") || isSavedPlayTarget) ? "student" : null;
+  const annotationId = watchedTarget.startsWith("room:")
+    ? watchedTarget.slice(watchedTarget.indexOf(":") + 1)
+    : activeStudentRoomId || (annotationScope ? watchedTarget.slice(watchedTarget.indexOf(":") + 1) : null);
+  usePlayTouchAnnotations({ boardRef: localBoardRef, groundRef, drawingsRef, userUid: selectedUid || "admin-local" });
+  const selectedSavedGameId = isSavedPlayTarget ? watchedTarget.split(":")[2] : null;
   const selectedPeer = selectedUid
     ? [...(onlineUsers || []), ...(onlineTeachers || [])].find((peer) => peer.uid === selectedUid)
     : null;
   const selectedPage = selectedPeer?.page || "";
-  const boardUnavailable = selectedPage === "/admin";
-  const boardIsStale = Boolean(selectedUid && !boardUnavailable && selectedPage !== "/play" && selectedPage !== "/tactics");
-  const hasBoardSnapshot = Boolean(liveBoardsMap?.[selectedUid]?.fen);
+  const boardUnavailable = !isSavedPlayTarget && selectedPage === "/admin";
+  const boardIsStale = Boolean(!isSavedPlayTarget && selectedUid && !boardUnavailable && selectedPage !== "/play" && selectedPage !== "/tactics");
+  const selectedSavedGame = selectedSavedGameId
+    ? selectedSavedGameDetail || savedGamesMap?.[selectedUid]?.[selectedSavedGameId] || null
+    : null;
+  const hasBoardSnapshot = Boolean(isSavedPlayTarget ? selectedSavedGame?.fen : liveBoardsMap?.[selectedUid]?.fen);
+  const liveTrainingSession = liveStudentBoard?.playTraining?.session || null;
+  const savedGameMatchesLiveSession = selectedSavedGame?.gameId === liveTrainingSession?.gameId
+    || selectedSavedGameId === liveTrainingSession?.gameId;
+  const studentColor = isSavedPlayTarget
+    ? selectedSavedGame?.trainingColor || (savedGameMatchesLiveSession ? liveTrainingSession?.trainingColor : null)
+    : liveTrainingSession?.trainingColor;
+  const notationMoves = moveHistories[boardIndex] || [];
+  const scoreSource = isSavedPlayTarget
+    ? selectedSavedGame?.scoresByPly ?? (savedGameMatchesLiveSession ? liveTrainingSession?.scoresByPly : {})
+    : liveTrainingSession?.scoresByPly ?? {};
+  const notationScoresByPly = filterMoveScoresByStudentColor(
+    scoreSource,
+    notationMoves,
+    studentColor,
+    selectedSavedGame?.startingFen || null
+  );
   return (
-    <div data-board-index={boardIndex} className="card compact-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: viewMode === "list" ? 12 : undefined, position: "relative" }}>
+    <div data-board-index={boardIndex} className="card compact-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", minWidth: 0, boxSizing: "border-box", marginBottom: viewMode === "list" ? 12 : undefined, position: "relative" }}>
       <h4>Board {boardIndex + 1}</h4>
 
       <WatchSelector
@@ -110,7 +152,7 @@ function BoardCard({
       <BoardCanvas
         boardIndex={boardIndex}
         size={sizes[boardIndex]}
-        setRef={boardRefSetters[boardIndex]}
+        setRef={assignBoardRef}
         unavailable={boardUnavailable}
       />
       {selectedUid && !boardUnavailable && (boardIsStale || !hasBoardSnapshot) && (
@@ -161,13 +203,16 @@ function BoardCard({
         </div>
         {notationVisible ? (
           <MoveNotation
-            moves={moveHistories[boardIndex] || []}
+            moves={notationMoves}
             selectedIndex={notationSelectedIndex[boardIndex]}
             onSelect={(index) => selectNotationMove(boardIndex, index)}
             onFirst={() => selectNotationMove(boardIndex, 0)}
             onPrevious={() => selectNotationMove(boardIndex, notationSelectedRef.current[boardIndex] - 1)}
             onNext={() => selectNotationMove(boardIndex, notationSelectedRef.current[boardIndex] + 1)}
             onLast={() => selectNotationMove(boardIndex, getMoveHistory(boardIndex).length - 1)}
+            scoresByPly={notationScoresByPly}
+            startingFen={selectedSavedGame?.startingFen || null}
+            result={selectedSavedGame?.result || null}
           />
         ) : null}
       </div>

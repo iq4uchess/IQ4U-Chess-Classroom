@@ -13,12 +13,11 @@
 // event handlers / the JSX render (never from a mount-only effect), they read the current-render
 // values — identical to the original `const fn = () => {}` closures that were also recreated each
 // render. No value is read through a depsRef indirection, so no behavior is "fixed" by accident.
-import { ref, set, get, update, serverTimestamp } from "firebase/database";
-import { db } from "../../services/firebase";
 import {
   sendChallenge as sendChallengeSvc,
   createSharedInviteRoom as createSharedInviteRoomSvc,
   ensureSharedInviteRoom as ensureSharedInviteRoomSvc,
+  getPendingOutgoingPlayInvite as getPendingOutgoingPlayInviteSvc,
   acceptChallenge as acceptChallengeSvc,
   declineChallenge as declineChallengeSvc,
   spectateGame as spectateGameSvc,
@@ -29,7 +28,7 @@ import {
   DEFAULT_CLOCK_MINUTES,
   INVITE_EXPIRY_MS
 } from "../../constants/playConstants.js";
-import { configurePlayInvite as configurePlayInviteRequest } from "../../services/authorizationClient.js";
+import { sendPlayInvite as sendPlayInviteRequest, cancelPlayInvite as cancelPlayInviteRequest } from "../../services/authorizationClient.js";
 
 export function usePlayRoomActions(deps) {
   const sendChallenge = async (targetUid, roomId = null, expiresAt = Date.now() + INVITE_EXPIRY_MS) => {
@@ -41,13 +40,13 @@ export function usePlayRoomActions(deps) {
   };
 
   const ensureSharedInviteRoom = async () => {
-    return ensureSharedInviteRoomSvc({ user: deps.user, currentRoomRef: deps.currentRoomRef, chessRef: deps.chessRef });
+    return ensureSharedInviteRoomSvc({ user: deps.user, chessRef: deps.chessRef });
   };
 
-  const acceptChallenge = async (challengeId) => {
-    await acceptChallengeSvc({
+  const acceptChallenge = async (inviteId) => {
+    return acceptChallengeSvc({
       user: deps.user,
-      challengeId,
+      inviteId,
       currentRoomRef: deps.currentRoomRef,
       roomStatusRef: deps.roomStatusRef,
       roomGameConfigRef: deps.roomGameConfigRef,
@@ -62,8 +61,25 @@ export function usePlayRoomActions(deps) {
     });
   };
 
-  const declineChallenge = async (challengeId) => {
-    await declineChallengeSvc({ user: deps.user, challengeId });
+  const declineChallenge = async (inviteId) => {
+    return declineChallengeSvc({ user: deps.user, inviteId });
+  };
+
+  const cancelOutgoingInvite = async (invite = deps.outgoingInvite) => {
+    if (!deps.user?.uid) return true;
+    try {
+      const currentInvite = invite?.inviteId
+        ? invite
+        : await getPendingOutgoingPlayInviteSvc({ user: deps.user });
+      if (!currentInvite?.inviteId) return true;
+      await cancelPlayInviteRequest({ inviteId: currentInvite.inviteId });
+      deps.setOutgoingInvite(null);
+      return true;
+    } catch (error) {
+      console.error("[play] invitation cancellation failed", error?.code || error);
+      alert(error?.message || "Could not cancel this invite. Please try again.");
+      return false;
+    }
   };
 
   const spectateGame = async (roomId) => {
@@ -80,15 +96,26 @@ export function usePlayRoomActions(deps) {
   const handleReset = async () => {
     if (deps.boardControlsLockedRef.current) return;
     const roomId = deps.currentRoomRef.current || deps.currentRoom;
+    const inviteClosed = await cancelOutgoingInvite();
 
-    // Detach the local room context first so late Firebase callbacks and
-    // writes cannot bring the old game back while the room is being closed.
+    // Close/detach the Firebase room before clearing local state so the
+    // userRooms listener cannot immediately attach the still-pending room again.
+    const roomClosed = await cancelRoom(roomId, deps.user?.uid || null, {
+      spectating: deps.spectatingRef.current
+    });
+
+    // Detach the local room context after the server has ended/detached it so
+    // late Firebase callbacks cannot bring the old game back.
     deps.currentRoomRef.current = null;
+    deps.roomStatusRef.current = "";
+    deps.roomGameConfigRef.current = null;
+    deps.roomGameConfigLoadedRef.current = false;
     deps.isParticipantRef.current = false;
     deps.spectatingRef.current = false;
     deps.roomMovePendingRef.current = false;
     deps.roomMoveEpochRef.current += 1;
     deps.boardRevRef.current = 0;
+    deps.gameEndedRef.current = false;
 
     deps.cleanupVoicePeer();
     deps.setVoiceIncomingCaller("");
@@ -104,6 +131,9 @@ export function usePlayRoomActions(deps) {
 
     const chess = deps.chessRef.current;
     if (chess) chess.reset();
+    deps.setClockState(null);
+    deps.setClockStartedByUid("");
+    deps.setGameEnded(false);
     deps.redoRef.current = [];
     deps.moveHistoryRef.current = [];
     deps.gameStartFenRef.current = chess?.fen?.() || DEFAULT_FEN;
@@ -121,30 +151,20 @@ export function usePlayRoomActions(deps) {
     deps.stopAi();
     deps.setAiMode("none");
 
-    if (roomId) {
-      await cancelRoom(roomId, deps.user?.uid || null);
+    if (!roomClosed || !inviteClosed) {
+      alert("Board reset locally, but the online game or invitation could not be closed. Reconnect and try Reset again.");
     }
   };
 
-  const togglePlayerSelect = (uid) => {
-    deps.setSelectedPlayers((prev) => {
-      const next = new Set(prev);
-      if (next.has(uid)) next.delete(uid);
-      else next.add(uid);
-      return next;
-    });
-  };
-
-  const getInviteTarget = () => {
-    const targets = Array.from(deps.selectedPlayers).filter((uid) => uid && uid !== deps.user?.uid);
-    return targets.length === 1 ? targets[0] : null;
-  };
-
-  const openInviteSetup = () => {
+  const openInviteSetup = (targetUid) => {
     if (!deps.user?.uid) return;
-    const targetUid = getInviteTarget();
-    if (!targetUid) {
-      alert("Select exactly one player to invite.");
+    if (!targetUid || targetUid === deps.user.uid) return;
+    if (deps.outgoingInvite?.inviteId) {
+      alert("You already have an invitation waiting. Cancel it before inviting another player.");
+      return;
+    }
+    if (deps.currentRoom && deps.roomStatus === "active") {
+      alert("Exit your current online game before sending another invite.");
       return;
     }
     deps.setInviteSetupTargetUid(targetUid);
@@ -177,48 +197,18 @@ export function usePlayRoomActions(deps) {
     deps.setInviteSetupError("");
 
     try {
-      deps.setEditorMode(false);
-      const roomId = await ensureSharedInviteRoom();
-      if (!roomId) throw new Error("Could not create an invite room.");
-
-      const whiteUid = deps.inviteSetupColor === "white" ? deps.user.uid : deps.inviteSetupTargetUid;
-      const blackUid = deps.inviteSetupColor === "white" ? deps.inviteSetupTargetUid : deps.user.uid;
-      const gameConfig = {
-        whiteUid,
-        blackUid,
+      const inviterColor = deps.inviteSetupColor === "black" ? "black" : "white";
+      const sent = await sendPlayInviteRequest({
+        targetUid: deps.inviteSetupTargetUid,
+        inviterColor,
         clockMode: deps.inviteSetupClockMode,
         minutes: deps.inviteSetupClockMode === "minutes" ? Math.floor(minutes) : null,
-        ms: deps.inviteSetupClockMode === "minutes" ? Math.floor(minutes) * 60000 : null,
-        configuredBy: deps.user.uid,
-        locked: true,
-        configuredAt: Date.now()
-      };
-      const configured = await configurePlayInviteRequest({
-        roomId,
-        targetUid: deps.inviteSetupTargetUid,
-        whiteUid,
-        blackUid,
-        clockMode: deps.inviteSetupClockMode,
-        minutes: deps.inviteSetupClockMode === "minutes" ? Math.floor(minutes) : null
+        initialFen: deps.chessRef.current?.fen?.() || DEFAULT_FEN
       });
-      const expiresAt = Number(configured?.expiresAt || Date.now() + INVITE_EXPIRY_MS);
-      await sendChallenge(deps.inviteSetupTargetUid, roomId, expiresAt);
-
-      // Keep the event-handler refs aligned with the room we just created.
-      // The room is still pending, so the move gate remains closed until the
-      // opponent accepts and the status listener observes "active".
-      deps.currentRoomRef.current = roomId;
-      deps.roomStatusRef.current = "pending";
-      deps.roomGameConfigRef.current = gameConfig;
-      deps.roomGameConfigLoadedRef.current = true;
-      deps.isParticipantRef.current = true;
-      deps.spectatingRef.current = false;
-
-      deps.setCurrentRoom(roomId);
-      deps.setIsParticipant(true);
-      deps.setSpectating(false);
-      deps.setSelectedPlayers(new Set());
+      const inviteId = sent?.inviteId;
+      if (!inviteId) throw new Error("The invitation could not be created. Please try again.");
       deps.setShowInviteSetup(false);
+      deps.setInviteSetupTargetUid("");
     } catch (err) {
       deps.setInviteSetupError(err?.message || "Could not send the invite. Please try again.");
     } finally {
@@ -232,10 +222,9 @@ export function usePlayRoomActions(deps) {
     ensureSharedInviteRoom,
     acceptChallenge,
     declineChallenge,
+    cancelOutgoingInvite,
     spectateGame,
     handleReset,
-    togglePlayerSelect,
-    getInviteTarget,
     openInviteSetup,
     closeInviteSetup,
     confirmInviteSetup

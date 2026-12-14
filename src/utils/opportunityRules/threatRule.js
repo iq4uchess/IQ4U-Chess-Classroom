@@ -1,5 +1,5 @@
 import { SUBMISSION_STATUS, okResult, randomIncorrectResult } from './ruleContract.js';
-import { assessSubmissionLegality, cloneFromFen, makeOpportunityId, topicMeta } from './chessHelpers.js';
+import { allowsPinnedPieceOpportunity, assessSubmissionLegality, cloneFromFen, makeOpportunityId, topicMeta } from './chessHelpers.js';
 
 const PIECE_VALUES = Object.freeze({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 });
 
@@ -73,6 +73,20 @@ function calculateCaptureSee(chess, move) {
   }
 }
 
+function getProfitableMajorPieceCaptureKeys(chess, movingColor) {
+  const opponentTurn = withTurn(chess, oppositeColor(movingColor));
+  if (!opponentTurn) return new Set();
+  return new Set(opponentTurn.moves({ verbose: true }).filter((move) => {
+    if (!move.captured) return false;
+    const capturedPiece = opponentTurn.get(captureSquare(move));
+    // Threat moves should not count as safe opportunities when they leave a
+    // freely capturable minor or major piece behind. SEE allows exchanges
+    // where the opponent's capturing piece can be recaptured.
+    if (!capturedPiece || !['n', 'b', 'r', 'q'].includes(capturedPiece.type)) return false;
+    return calculateCaptureSee(opponentTurn, move) > 0;
+  }).map((move) => `${move.from}:${captureSquare(move)}`));
+}
+
 function analyzeThreatTargets(position, attackerSquare, movingColor, freeCaptureTargets) {
   const attacker = position?.get(attackerSquare);
   if (!attacker || attacker.color !== movingColor) return [];
@@ -129,6 +143,7 @@ function analyzeThreatMove(fen, move, freeCaptureTargets = new Set()) {
   if (!before || !move) return null;
   const legalMove = findMove(before, move.from, move.to, move.promotion);
   if (!legalMove) return null;
+  if (!allowsPinnedPieceOpportunity(before, legalMove)) return null;
   const movingColor = before.turn();
   // Snapshot valid threats from this exact piece before it moves. Comparing
   // validated target opportunities (rather than raw attacks) lets a previously
@@ -142,10 +157,13 @@ function analyzeThreatMove(fen, move, freeCaptureTargets = new Set()) {
   ).map((target) => target.square));
   const after = cloneFromFen(fen);
   if (!after) return null;
+  const existingProfitableCaptures = getProfitableMajorPieceCaptureKeys(before, movingColor);
 
   try {
     const played = after.move({ from: legalMove.from, to: legalMove.to, promotion: legalMove.promotion || undefined });
     if (!played) return null;
+    const newProfitableCaptures = getProfitableMajorPieceCaptureKeys(after, movingColor);
+    if ([...newProfitableCaptures].some((key) => !existingProfitableCaptures.has(key))) return null;
     const targets = analyzeThreatTargets(after, legalMove.to, movingColor, freeCaptureTargets)
       .filter((target) => !existingTargets.has(target.square));
 
