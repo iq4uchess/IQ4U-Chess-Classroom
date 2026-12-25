@@ -9,7 +9,7 @@ import { enrollMissingRetentionCoverage, cleanupExpiredMutationLocks, cleanupDan
 import { RETENTION_ANCHOR_MS, RETENTION_PAGE_SIZE, RETENTION_MAX_PAGES, RETENTION_DELETE_BATCH_SIZE, RETENTION_CATEGORIES,
   eligibleAtFromVerifiedTimestamp, scheduledSlot, expiryQueueEntryFor, expiryQueueKey,
   refreshInvitationExpiryQueue, refreshChallengeExpiryQueue, retentionCursorAfterRun,
-  listDryRunCandidates, runScheduledRetention, removeExpiredRoomGameRequest, cleanupOrphanTeachingLocks, cleanupExpiredManagementGates, retentionDiscoveryHorizonMs, lifecycleGenerationFor, isAnchorEligibleScheduleTime, normalizeScheduleTimeToMinute } from "../src/rtdbRetention.js";
+  listDryRunCandidates, runScheduledRetention, removeExpiredRoomGameRequest, cleanupOrphanTeachingLocks, cleanupExpiredManagementGates, retentionDiscoveryHorizonMs, lifecycleGenerationFor, isAnchorEligibleScheduleTime, normalizeScheduleTimeToMinute, isRetentionEmergencyDisabled } from "../src/rtdbRetention.js";
 
 function stampSavedGameLifecycle(record, completedAt) {
   const next = pruneEmptyRtdbObjects({ ...record, retentionLifecycleAt: completedAt, retentionSchemaVersion: 1, retentionBytes: 0 });
@@ -267,6 +267,43 @@ test("closed-invitation deletion remains disabled unless explicitly enabled", as
   assert.deepEqual(await permanentlyDeleteClosedInvitation({ database, inviteId: "i_012345678901234567890123456789", now: 1_000 }),
     { deleted: false, reason: "deletion-disabled" });
   assert.equal(reads, 0);
+});
+
+test("emergency retention switch is read from RTDB and prevents scheduled deletion", async () => {
+  const now = Date.parse("2026-12-16T02:30:05.000Z");
+  const gameId = "play_emergency_gate";
+  const ownerUid = "student_emergency_gate";
+  const generation = `${gameId}:emergency`;
+  const queueKey = expiryQueueKey("savedPlayGames", gameId, generation, ownerUid);
+  const queueValue = { schemaVersion: 1, category: "savedPlayGames", identity: gameId, ownerUid,
+    expiresAt: now - 1, generation, phase: "retention" };
+  const { database, values } = memoryDatabase({
+    "retentionConfig/emergencyDisableDeletion": true,
+    [`expiryQueue/${queueKey}`]: queueValue,
+    [`liveBoards/${ownerUid}/savedPlayGames/${gameId}`]: { gameId, status: "finished", finished: true }
+  });
+  assert.equal(await isRetentionEmergencyDisabled({ database }), true);
+
+  const previous = process.env.RTDB_RETENTION_DELETE_ENABLED;
+  process.env.RTDB_RETENTION_DELETE_ENABLED = "true";
+  try {
+    const retention = await import(`../src/rtdbRetention.js?emergency-test=${Date.now()}`);
+    const result = await retention.runScheduledRetention({
+      event: { scheduleTime: "2026-12-16T02:30:00.000Z" }, database, now
+    });
+    assert.equal(result.mode, "dry-run");
+    assert.equal(result.deletionEnabled, false);
+    assert.equal(result.cleanup, null);
+    assert.equal(values.has(`liveBoards/${ownerUid}/savedPlayGames/${gameId}`), true,
+      "the emergency switch preserves an overdue canonical review");
+    assert.deepEqual(values.get(`expiryQueue/${queueKey}`), queueValue,
+      "the emergency switch leaves the due queue entry available for later retry");
+    assert.equal(values.has(`retentionFences/savedPlayGames/${ownerUid}/${gameId}`), false,
+      "the emergency switch must not write a deletion fence");
+  } finally {
+    if (previous === undefined) delete process.env.RTDB_RETENTION_DELETE_ENABLED;
+    else process.env.RTDB_RETENTION_DELETE_ENABLED = previous;
+  }
 });
 
 function memoryDatabase(initial = {}) {
@@ -1916,42 +1953,6 @@ test("wave6: newer completedAt overrides older retentionLifecycleAt for 48-hour 
   });
   assert.equal(atLifecycleExpiry.deleted, false, "record NOT deleted at older lifecycle-based expiry (earlier)");
   assert.equal(values2.has("liveBoards/student_wave6/savedPlayGames/play_wave6_lifecycle_override"), true, "record protected until completedAt + 48h");
-});
-
-test("wave6: emergency retention switch forces scheduled dry-run and preserves due records", async () => {
-  const previousFlag = process.env.RTDB_RETENTION_DELETE_ENABLED;
-  process.env.RTDB_RETENTION_DELETE_ENABLED = "true";
-  let emergencyModule;
-  try {
-    emergencyModule = await import("../src/rtdbRetention.js?emergency-switch");
-  } finally {
-    if (previousFlag === undefined) delete process.env.RTDB_RETENTION_DELETE_ENABLED;
-    else process.env.RTDB_RETENTION_DELETE_ENABLED = previousFlag;
-  }
-
-  const now = 2_000_000_000_000;
-  const lifecycleAt = now - 72 * 60 * 60 * 1000;
-  const uid = "student_emerg";
-  const gameId = "play_emerg";
-  const gamePath = `liveBoards/${uid}/savedPlayGames/${gameId}`;
-  const record = stampSavedGameLifecycle({
-    gameId, status: "finished", finished: true, fen: "emerg-fen", updatedAt: lifecycleAt, moveHistory: []
-  }, lifecycleAt);
-  const entry = expiryQueueEntryFor("savedPlayGames", gameId, uid, record, {});
-  assert.ok(entry, "due saved game must produce a queue entry");
-
-  const { database, values } = memoryDatabase({
-    [gamePath]: record,
-    [`expiryQueue/${entry.key}`]: entry,
-    "retentionConfig/emergencyDisableDeletion": true
-  });
-  const ran = await emergencyModule.runScheduledRetention({
-    event: { scheduleTime: "2026-12-16T02:30:00.000Z" }, database, now
-  });
-  assert.equal(ran.mode, "dry-run");
-  assert.equal(ran.deletionEnabled, false);
-  assert.equal(values.has(gamePath), true, "emergency switch preserves the due saved game");
-  assert.equal(values.has(`expiryQueue/${entry.key}`), true, "emergency switch preserves the queue entry");
 });
 
 

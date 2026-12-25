@@ -41,11 +41,7 @@ export const RETENTION_PROCESSING_CONCURRENCY = 25;
 export const RETENTION_EXECUTION_BUDGET_MS = 420_000;
 export const RETENTION_DELETE_ENABLED = process.env.RTDB_RETENTION_DELETE_ENABLED === "true";
 
-/**
- * Emergency retention switch. When true, both immediate lifecycle deletion and
- * scheduled cleanup stop; gameplay continues and existing records are kept.
- * The flag is read per operation so it can be set without redeploying Functions.
- */
+/** A live RTDB switch stops scheduled and immediate destructive retention work. */
 export async function isRetentionEmergencyDisabled({ database = db() } = {}) {
   const snapshot = await database.ref("retentionConfig/emergencyDisableDeletion").get();
   return snapshot.val() === true;
@@ -1081,7 +1077,7 @@ export async function runScheduledRetention({ event, database = db(), now = Date
     return { ...result, mode, deletionEnabled, cleanup: deletionEnabled ? cleanup : null, coverage, mutationLocks, localGameIndexes, presenceConnections, staleRoomReferences, liveBoardState, adminWatchStudents, capacityLimitHit };
   } catch (error) {
     console.error("[rtdb-retention] scheduled-run-failed", {
-      scheduledSlot: slot, deletionEnabled: RETENTION_DELETE_ENABLED,
+      scheduledSlot: slot, deletionEnabled,
       errorCode: String(error?.code || error?.name || "unknown").slice(0, 48)
     });
     await stateRef.set({ ...(claim.snapshot.val() || {}), owner: null, leaseUntil: 0,

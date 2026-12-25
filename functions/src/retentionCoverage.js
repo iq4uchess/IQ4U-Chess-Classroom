@@ -372,96 +372,111 @@ export async function enrollMissingRetentionCoverage({ database, now = Date.now(
       await enroll("localGames", expiryQueueEntryFor("localGames", gameId, uid, record, {}));
     } }));
 
-  await runCategory("savedPlayGames", () => processTwoLevel({ database, deadlineAt, cursor: cursors.savedPlayGames,
-    counts: counts.savedPlayGames, parentPath: "liveBoards", budget: COVERAGE_BUDGET_PER_CATEGORY,
-    getChildren: (board) => board?.savedPlayGames,
-    handle: async (uid, gameId, source, board) => {
-      const countsFor = counts.savedPlayGames;
-      if (!UID_RE.test(uid) || !SAFE_ID_RE.test(gameId) || !isPlainObject(source)) { countsFor.skipped += 1; return; }
-      const path = `liveBoards/${uid}/savedPlayGames/${gameId}`;
-      if (isShellSavedRecord(source)) {
-        const clone = structuredClone(source);
-        if (clone.gameId === undefined) clone.gameId = gameId;
-        const existingMigrationAt = clone.retentionMigrationVersion === 1 ? validTs(clone.retentionMigrationAt) : null;
-        if (!validTs(clone.retentionLifecycleAt) && !existingMigrationAt) {
-          clone.retentionMigrationAt = now;
-          clone.retentionMigrationVersion = 1;
-        }
-        clone.retentionSchemaVersion = 1;
-        clone.retentionBytes = 0;
-        for (let i = 0; i < 4; i += 1) {
-          const size = byteLen(clone);
-          if (clone.retentionBytes === size) break;
-          clone.retentionBytes = size;
-        }
-        if (byteLen(clone) > MAX_SAVED_BYTES) { countsFor.skipped += 1; return; }
-        const fields = {};
-        for (const key of ["gameId", "retentionMigrationAt", "retentionMigrationVersion",
-          "retentionSchemaVersion", "retentionBytes"]) {
-          if (clone[key] !== undefined && source[key] !== clone[key]) fields[key] = clone[key];
-        }
-        if (Object.keys(fields).length) {
-          if (!await hashStamp(database, path, source, fields)) { countsFor.skipped += 1; return; }
-          if (sha256(source) !== sha256(clone)) countsFor.stamped += 1;
-        }
-        await enroll("savedPlayGames", shellSavedQueueEntry(uid, gameId, clone));
-        return;
-      }
-      const isFinished = source.status === "finished" && source.finished === true;
-      const isStatuslessFull = source.status === undefined && source.finished === undefined
-        && typeof source.fen === "string" && validTs(source.updatedAt) !== null;
-      const isAbandoned = (["active", "left"].includes(source.status) && source.finished !== true) || isStatuslessFull;
-      if (!isFinished && !isAbandoned) { countsFor.skipped += 1; return; }
-      const stamped = await stampSavedRecord(database, path, gameId, source, now, { normalizeAbandoned: isAbandoned });
-      if (!stamped) { countsFor.skipped += 1; return; }
-      if (stamped.changed) countsFor.stamped += 1;
-      const record = stamped.record;
-      const migrationAt = record.retentionMigrationVersion === 1
-        ? validTs(record.retentionMigrationAt) : validTs(stamped.fields?.retentionMigrationAt);
-      // Stamp the singleton resume snapshot when it provably matches this game.
-      const singleton = board?.savedPlay;
-      if (singleton && singleton.gameId === gameId) {
-        let singletonFields = null;
-        if (isFinished && singleton.status === "finished" && singleton.finished === true
-          && record.status === "finished" && record.finished === true
-          && singleton.fen === record.fen
-          && Number(singleton.updatedAt) === Number(record.updatedAt)
-          && JSON.stringify(singleton.moveHistory || []) === JSON.stringify(record.moveHistory || [])
-          && (validTs(record.retentionLifecycleAt) || record.retentionMigrationVersion === 1)) {
-          singletonFields = {};
-          if (validTs(record.retentionLifecycleAt)) singletonFields.retentionLifecycleAt = record.retentionLifecycleAt;
-          else {
-            singletonFields.retentionMigrationAt = record.retentionMigrationAt;
-            singletonFields.retentionMigrationVersion = 1;
-          }
-        } else if (isAbandoned && migrationAt && Number(singleton.updatedAt || 0) <= migrationAt) {
-          singletonFields = { retentionMigrationAt: migrationAt, retentionMigrationVersion: 1 };
-        }
-        if (singletonFields) {
-          const next = { ...structuredClone(singleton), ...singletonFields, retentionSchemaVersion: 1, retentionBytes: 0 };
-          for (let i = 0; i < 4; i += 1) {
-            const size = byteLen(next);
-            if (next.retentionBytes === size) break;
-            next.retentionBytes = size;
-          }
-          if (byteLen(next) <= MAX_SAVED_BYTES && isBoundedSavedPlayGame(next, gameId)) {
+  await runCategory("savedPlayGames", async () => {
+    let cursor = cursors.savedPlayGames ?? null;
+    let result = null;
+    // One parent page can contain fewer than 25 owners even when more owners
+    // remain. Continue bounded owner pages in this run so overdue archives
+    // are not left unqueued until the next alternate-day cleanup slot.
+    const ownerPageLimit = Math.ceil(COVERAGE_BUDGET_PER_CATEGORY / COVERAGE_OWNER_PAGE);
+    for (let page = 0; page < ownerPageLimit; page += 1) {
+      result = await processTwoLevel({ database, deadlineAt, cursor,
+        counts: counts.savedPlayGames, parentPath: "liveBoards", budget: COVERAGE_BUDGET_PER_CATEGORY,
+        getChildren: (board) => board?.savedPlayGames,
+        handle: async (uid, gameId, source, board) => {
+          const countsFor = counts.savedPlayGames;
+          if (!UID_RE.test(uid) || !SAFE_ID_RE.test(gameId) || !isPlainObject(source)) { countsFor.skipped += 1; return; }
+          const path = `liveBoards/${uid}/savedPlayGames/${gameId}`;
+          if (isShellSavedRecord(source)) {
+            const clone = structuredClone(source);
+            if (clone.gameId === undefined) clone.gameId = gameId;
+            const existingMigrationAt = clone.retentionMigrationVersion === 1 ? validTs(clone.retentionMigrationAt) : null;
+            if (!validTs(clone.retentionLifecycleAt) && !existingMigrationAt) {
+              clone.retentionMigrationAt = now;
+              clone.retentionMigrationVersion = 1;
+            }
+            clone.retentionSchemaVersion = 1;
+            clone.retentionBytes = 0;
+            for (let i = 0; i < 4; i += 1) {
+              const size = byteLen(clone);
+              if (clone.retentionBytes === size) break;
+              clone.retentionBytes = size;
+            }
+            if (byteLen(clone) > MAX_SAVED_BYTES) { countsFor.skipped += 1; return; }
             const fields = {};
-            for (const key of ["retentionLifecycleAt", "retentionMigrationAt", "retentionMigrationVersion",
+            for (const key of ["gameId", "retentionMigrationAt", "retentionMigrationVersion",
               "retentionSchemaVersion", "retentionBytes"]) {
-              if (next[key] !== undefined && singleton[key] !== next[key]) fields[key] = next[key];
+              if (clone[key] !== undefined && source[key] !== clone[key]) fields[key] = clone[key];
             }
             if (Object.keys(fields).length) {
-              await hashStamp(database, `liveBoards/${uid}/savedPlay`, singleton, fields);
+              if (!await hashStamp(database, path, source, fields)) { countsFor.skipped += 1; return; }
+              if (sha256(source) !== sha256(clone)) countsFor.stamped += 1;
+            }
+            await enroll("savedPlayGames", shellSavedQueueEntry(uid, gameId, clone));
+            return;
+          }
+          const isFinished = source.status === "finished" && source.finished === true;
+          const isStatuslessFull = source.status === undefined && source.finished === undefined
+            && typeof source.fen === "string" && validTs(source.updatedAt) !== null;
+          const isAbandoned = (["active", "left"].includes(source.status) && source.finished !== true) || isStatuslessFull;
+          if (!isFinished && !isAbandoned) { countsFor.skipped += 1; return; }
+          const stamped = await stampSavedRecord(database, path, gameId, source, now, { normalizeAbandoned: isAbandoned });
+          if (!stamped) { countsFor.skipped += 1; return; }
+          if (stamped.changed) countsFor.stamped += 1;
+          const record = stamped.record;
+          const migrationAt = record.retentionMigrationVersion === 1
+            ? validTs(record.retentionMigrationAt) : validTs(stamped.fields?.retentionMigrationAt);
+          // Stamp the singleton resume snapshot when it provably matches this game.
+          const singleton = board?.savedPlay;
+          if (singleton && singleton.gameId === gameId) {
+            let singletonFields = null;
+            if (isFinished && singleton.status === "finished" && singleton.finished === true
+              && record.status === "finished" && record.finished === true
+              && singleton.fen === record.fen
+              && Number(singleton.updatedAt) === Number(record.updatedAt)
+              && JSON.stringify(singleton.moveHistory || []) === JSON.stringify(record.moveHistory || [])
+              && (validTs(record.retentionLifecycleAt) || record.retentionMigrationVersion === 1)) {
+              singletonFields = {};
+              if (validTs(record.retentionLifecycleAt)) singletonFields.retentionLifecycleAt = record.retentionLifecycleAt;
+              else {
+                singletonFields.retentionMigrationAt = record.retentionMigrationAt;
+                singletonFields.retentionMigrationVersion = 1;
+              }
+            } else if (isAbandoned && migrationAt && Number(singleton.updatedAt || 0) <= migrationAt) {
+              singletonFields = { retentionMigrationAt: migrationAt, retentionMigrationVersion: 1 };
+            }
+            if (singletonFields) {
+              const next = { ...structuredClone(singleton), ...singletonFields, retentionSchemaVersion: 1, retentionBytes: 0 };
+              for (let i = 0; i < 4; i += 1) {
+                const size = byteLen(next);
+                if (next.retentionBytes === size) break;
+                next.retentionBytes = size;
+              }
+              if (byteLen(next) <= MAX_SAVED_BYTES && isBoundedSavedPlayGame(next, gameId)) {
+                const fields = {};
+                for (const key of ["retentionLifecycleAt", "retentionMigrationAt", "retentionMigrationVersion",
+                  "retentionSchemaVersion", "retentionBytes"]) {
+                  if (next[key] !== undefined && singleton[key] !== next[key]) fields[key] = next[key];
+                }
+                if (Object.keys(fields).length) {
+                  await hashStamp(database, `liveBoards/${uid}/savedPlay`, singleton, fields);
+                }
+              }
             }
           }
+          if (isFinished || record.retentionSchemaVersion === 2) {
+            await enroll("savedPlayGames", expiryQueueEntryFor("savedPlayGames", gameId, uid, record, { now }));
+          } else {
+            await enroll("savedPlayGames", abandonedSavedQueueEntry(uid, gameId, record));
+          }
         }
-      }
-      if (isFinished || record.retentionSchemaVersion === 2) {
-        await enroll("savedPlayGames", expiryQueueEntryFor("savedPlayGames", gameId, uid, record, { now }));
-      } else {
-        await enroll("savedPlayGames", abandonedSavedQueueEntry(uid, gameId, record));
-      }
-    } }));
+      });
+      if (!result?.active || result.cursor == null
+        || counts.savedPlayGames.scanned >= COVERAGE_BUDGET_PER_CATEGORY || Date.now() >= deadlineAt) return result;
+      cursor = result.cursor;
+    }
+    return result;
+  });
 
   await runCategory("studentAnnotations", () => processFlat({ database, deadlineAt, cursor: cursors.studentAnnotations,
     counts: counts.studentAnnotations, path: "boardAnnotations/students",
