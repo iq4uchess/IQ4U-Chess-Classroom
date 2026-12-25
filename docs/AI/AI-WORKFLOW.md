@@ -77,6 +77,16 @@ changes. Never run the production Bugs suite as part of the isolated command.
 Post-deployment checks remain read-only Phase 7 work and require deployment
 authorization.
 
+## Permanent deployment boundary
+
+GitHub stores and reviews source. It must not publish the app through GitHub
+Pages or automatically deploy Firebase. Preserve build, test, and validation
+workflows, but do not grant them production credentials or deployment
+permissions. Firebase is the only production platform. Before any production
+Firebase command, obtain explicit owner approval that names the verified
+source and deployment scope. Never infer it from a commit, push, merge, tag,
+or CI result. See `docs/ops/DEPLOY.md`.
+
 ## Per-module context loading order (MANDATORY)
 
 For EVERY module, load context in this fixed order before touching production code

@@ -40,7 +40,7 @@ provenance, current migration phase, browser evidence, tests, and resume instruc
 - `getEngineUrl()` (`StockfishWorker.js:13-17`) resolves
   `${BASE_URL}engine/stockfish-17.1-asm-341ff22.js`. `BASE_URL` comes from
   `import.meta.env.BASE_URL` (set to `./` by `vite.config.js:6`), so the URL is stable across
-  dev, build, GitHub Pages, and Firebase Hosting.
+  dev, build, and Firebase Hosting.
 - `createStockfishWorker()` (`StockfishWorker.js:21-40`) prefers a global `Stockfish()`
   factory if present, else `new Worker(getEngineUrl())` (with a second `new Worker` attempt
   in `catch`).

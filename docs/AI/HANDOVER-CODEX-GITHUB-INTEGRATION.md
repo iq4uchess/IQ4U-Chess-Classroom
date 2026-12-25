@@ -18,8 +18,9 @@ Last updated: 2026-12-25
 
 Useful remote-only project guidance (AGENTS.md, LICENSE, migration plans,
 safe environment template) and compatible pure scoring/board-state tests were
-retained. The remote Pages workflow only deploys GitHub Pages; it has no
-Firebase deployment step or Firebase credentials.
+retained. The GitHub Pages deployment workflow and package publishing config
+have since been removed. The GitHub Pages API returned 404, confirming no
+active Pages site was configured. Firebase is the only production platform.
 
 ## Preserved safety and exclusions
 
@@ -85,10 +86,24 @@ manifest is older. No production change was made. Old
 `stockfish-19-single.js`/`.wasm` URLs return the 1,069-byte SPA fallback, not
 engine binaries.
 
-## Remaining action
+## Deployment approval policy
 
-Next safe step: open a pull request from this feature branch to `main`, review
-the complete tree diff, and merge through GitHub without rewriting history.
-The existing GitHub Pages workflow triggers on `main` and will deploy the
-static Pages site after that merge; it does not deploy Firebase. Shared AI
-Memory and Admin Reset BUG-06 remain deferred.
+GitHub is exclusively for source storage, version control, collaboration, and
+recovery. GitHub pushes, commits, and merges must not deploy Firebase or
+publish GitHub Pages. Testing and validation workflows remain allowed but
+must not receive production credentials or deployment permissions. Firebase
+is the exclusive production hosting, backend, and database platform. Every
+Firebase production deployment requires explicit owner approval of its
+verified source and scope before any deploy command. No Firebase configuration
+or production state was changed in the policy update. Shared AI Memory and
+Admin Reset BUG-06 remain deferred.
+
+## Firebase-only policy PR checkpoint (2026-12-25)
+
+- Policy work is isolated on `codex/firebase-only-deploy-policy`, based on the published consolidated integration source; the original workspace was not modified.
+- Removed `.github/workflows/deploy-pages.yml`, the `gh-pages` publishing script and package, and the GitHub Pages `homepage` setting. `package-lock.json` only removes that package and dependencies no longer needed by it; no package versions were upgraded.
+- Repository workflow inventory before this change contained only the GitHub Pages deployment workflow. No test or validation workflow existed to preserve. `npm run test:regressions:phase6` remains available locally. No Firebase deployment workflow exists.
+- Authenticated Pages configuration check previously returned HTTP 404, indicating Pages was not configured as an active site. No GitHub or Firebase production changes have been made in this policy task.
+- Policy docs updated: `docs/ops/DEPLOY.md`, `docs/AI/AI-RULES.md`, `docs/AI/AI-WORKFLOW.md`, `docs/GETTING-STARTED.md`, and `docs/engine/STOCKFISH.md`.
+- `npm ci --ignore-scripts` passed after the lockfile change. The Phase 6 integrity checker passed 11/11 checks after the policy edits; its release-readiness classification is expected to be blocked while the policy branch is uncommitted/unpinned. Re-run the integrity checker after this checkpoint edit.
+- Pending: review exact PR diff, commit policy changes, push the policy branch, open/review PR into `main`, merge normally only after integrity checks, then verify `main` and confirm no deployment occurred. Explicit owner approval remains required for every future Firebase production deployment.

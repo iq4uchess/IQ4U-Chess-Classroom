@@ -11,6 +11,24 @@ Owner: Docs System
 
 # Ops — Deploy
 
+## Permanent hosting and deployment policy
+
+- GitHub is for source storage, version control, collaboration, and recovery.
+  Do not publish the application through GitHub Pages or a GitHub Actions
+  deployment workflow.
+- Firebase is the exclusive production platform for Hosting, Functions, and
+  Realtime Database.
+- GitHub push, commit, and merge operations must not trigger production
+  deployment. Keep testing, lint, build, and validation workflows separate
+  from deployment and without Firebase production credentials or deploy
+  permissions.
+- Every Firebase production deployment requires explicit owner approval for
+  that deployment before running any Firebase deploy command. The approval
+  must identify the verified source and deployment scope. Do not infer
+  deployment approval from a merge, release tag, CI pass, or earlier approval.
+- This policy does not change Firebase project configuration or production
+  state. Deployments remain a deliberate, separately reviewed operation.
+
 ## npm scripts (evidence: `package.json:7`–`:17`)
 
 | Script | Command | Notes |
@@ -22,7 +40,6 @@ Owner: Docs System
 | `deploy` | `firebase deploy` | full Firebase deploy (hosting + any other deployed resources) |
 | `predeploy:hosting` | `npm run build` | builds fresh `dist/` before Hosting deploy |
 | `deploy:hosting` | `firebase deploy --only hosting` | Hosting-only deployment; npm runs `predeploy:hosting` first |
-| `deploy:gh` | `gh-pages -d dist` | legacy GitHub Pages script; **not the production host** and does NOT build first |
 
 ## Engine staging
 
@@ -34,15 +51,15 @@ The version string is hardcoded here **and** in `src/shared/stockfish/StockfishW
 
 ## Deploy flow
 
-1. `npm run deploy:hosting` (its predeploy hook runs `npm run build`, and prebuild copies the engine).
-2. For raw `firebase deploy --only hosting`, run `npm run build` first.
-3. The Admin match seat handler stores claims under the existing `rooms/$roomId/meta` rule, so
+1. Obtain explicit owner approval for the specific Firebase production deployment, verified source, and scope.
+2. `npm run deploy:hosting` (its predeploy hook runs `npm run build`, and prebuild copies the engine).
+3. For raw `firebase deploy --only hosting`, run `npm run build` first.
+4. The Admin match seat handler stores claims under the existing `rooms/$roomId/meta` rule, so
    this change needs a Hosting deploy only. Hosting does not publish Realtime Database rules;
    deploy database rules separately only when `database.rules.json` itself changes.
-4. Production hosting is Firebase Hosting (`.firebaserc` project `iq-4u-chess-classroom`);
-   GitHub Pages is not used for production. If `dist/` contains pre-existing work, build to a
-   temporary directory and point a temporary Firebase config's `hosting.public` to that absolute
-   directory rather than overwriting `dist/`.
+Production hosting is Firebase Hosting (`.firebaserc` project `iq-4u-chess-classroom`). If `dist/` contains pre-existing work, build to a
+temporary directory and point a temporary Firebase config's `hosting.public` to that absolute
+directory rather than overwriting `dist/`.
 
 ## Lichess Functions secret prerequisite
 
@@ -119,13 +136,12 @@ gets a new URL. The version-stable Stockfish files under `/engine/` get a one-da
 their URLs include the full engine version; this avoids keeping a replaced engine under the same
 URL for a year. A Hosting-only deployment is required for header changes to take effect.
 
-> `deploy:gh` still skips the build. If you changed source, run `npm run build` before it.
-
 ## Hosting targets
 
 - Firebase Hosting is the production host (`firebase deploy --only hosting`); the current site is
   `https://iq-4u-chess-classroom.web.app`.
-- `deploy:gh` remains in `package.json` for legacy use only and is not the production deployment.
+- GitHub Pages publishing is disabled. Do not add a Pages publishing workflow, package script, or other automatic publishing configuration.
+- Existing workflows may run tests and validation, but must not deploy Firebase or GitHub Pages.
 
 ## Related Documents
 
