@@ -58,13 +58,16 @@ compatibility and regression review beyond this source-consolidation scope.
 Functions audit reports 9: 8 moderate and 1 high. Its suggested `firebase-admin`
 fix is a major upgrade to 14.7.0, so it was not applied blindly.
 
-The complete Phase 6 runner must be run once against this integration tree
-after all overlay and handover edits are committed. The prior invocation
-failed before runner startup because Windows npm 11 interpreted the nested
-`npx --cache ... node@22` script as an invalid npm exec request (`EUSAGE`).
-The package script now invokes the existing runner directly, whose Node 22
-guard remains unchanged; put Node 22 first on `PATH` when running it. Before GitHub
-synchronization, request approval for a normal non-force push of this branch.
+The first full integration Phase 6 run reached all gates but failed two
+groups: a stale contract test expected the old nested `npx` script, and the
+exact-best browser test timed out at 60 seconds in the combined E2E sequence.
+The contract now checks the direct command plus the unchanged Node 22 guard.
+The exact-best browser scenario passed in isolation (10.1 seconds) with the
+same authenticated emulator workflows and assertions, so no application
+assertion or timeout was changed. Re-run the full Phase 6 runner after these
+regression-test updates. Put Node 22 first on `PATH`; the package script
+invokes the guarded runner directly. Before GitHub synchronization, request
+approval for a normal non-force push of this branch.
 Firebase deployment is not part of synchronization. Shared AI Memory and
 Admin Reset BUG-06 remain deferred.
 

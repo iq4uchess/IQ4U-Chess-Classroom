@@ -16,8 +16,9 @@ test("Phase 6 registry lists each of the 15 pillars exactly once", () => {
 test("one documented npm command selects the permanent Node 22 runner", () => {
   const pkg = JSON.parse(read("package.json"));
   const workflow = read("docs/AI/AI-WORKFLOW.md");
-  assert.equal(pkg.scripts["test:regressions:phase6"],
-    "npx --yes --cache .phase6-regression-tmp/npm-cache node@22 scripts/run-phase6-regressions.mjs");
+  const runner = read("scripts/run-phase6-regressions.mjs");
+  assert.equal(pkg.scripts["test:regressions:phase6"], "node scripts/run-phase6-regressions.mjs");
+  assert.match(runner, /Number\(process\.versions\.node\.split\("\."\)\[0\]\) !== 22/);
   assert.ok(workflow.includes("npm run test:regressions:phase6"));
 });
 
