@@ -8,6 +8,10 @@ Last updated: 2026-12-25
   `960abafb846c73f7731e90949440abc1aca1b897`.
 - Final integration branch: `codex/github-integration-phase6-20261225`.
 - Integration workspace: `F:\VS Code\IQ4U-GitHub-Integration-20261225`.
+- Published integration tip: `455e3173632852372756deed9fdb57927185d038`.
+- GitHub remote: `https://github.com/iq4uchess/IQ4U-Chess-Classroom.git`.
+- The remote feature ref matched the local tip after the normal push; `main`
+  remained at `90b9de1ee3b907ce074430d71549265ab6475a8d`.
 - Merge commit `fcf75ff50fbc3a4e02f1489f045cbfd6c0416bc0` has both
   `origin/main` (`90b9de1...`) and verified application (`960abafb...`) as
   parents. The verified tree takes precedence for overlapping source paths.
@@ -27,6 +31,13 @@ investigation artifacts are excluded from the integration index. No files
 were physically deleted. Candidate `.env.production` and Functions env files
 contain only non-secret runtime setting names and values; `.env.example`
 contains placeholders, not credentials.
+
+Before pushing, the 139 unique outgoing blobs were scanned for private-key
+headers, common GitHub/AWS/Slack/Google access-token forms, JWTs, and
+credential assignments. No real credential or private key was found; matches
+were synthetic emulator test passwords. The auth-state JSON already present
+on `origin/main` had zero cookies and no auth token fields; it was removed from
+the integration tree. The push did not add that existing remote blob.
 
 Dependency lockfiles are preserved. Audit findings were reviewed without
 blind upgrades. Root audit: 16 advisories (1 low, 3 moderate, 9 high, 3
@@ -76,6 +87,8 @@ engine binaries.
 
 ## Remaining action
 
-The local integration branch is ready for review. Ask for approval before a
-normal non-force GitHub push. GitHub synchronization must not deploy Firebase.
-Shared AI Memory and Admin Reset BUG-06 remain deferred.
+Next safe step: open a pull request from this feature branch to `main`, review
+the complete tree diff, and merge through GitHub without rewriting history.
+The existing GitHub Pages workflow triggers on `main` and will deploy the
+static Pages site after that merge; it does not deploy Firebase. Shared AI
+Memory and Admin Reset BUG-06 remain deferred.
