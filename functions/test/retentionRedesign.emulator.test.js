@@ -12,6 +12,7 @@ import {
   claimLocalGameSessionCallable,
   endLocalGameSessionCallable,
   finalizePreviousPlayGameCallable,
+  finalizePreviousPlayGame,
   saveFinalGameScores,
   saveFinalGameScoresCallable
 } from "../src/localGameSessions.js";
@@ -107,6 +108,13 @@ async function createUser(role, label) {
       data
     })
   };
+}
+
+async function finalizeOwnedGame(student, uid, gameId, reason, gameSessionId, trainingSessionId) {
+  const local = (await adminDb.ref(`users/${uid}/playTraining/localGames/${gameId}`).get()).val();
+  return finalizePreviousPlayGameCallable.run(student.req({ gameId, reason,
+    expectedCurrentGameId: gameId, gameSessionId, trainingSessionId,
+    expectedGeneration: local?.meta?.retentionGeneration }));
 }
 
 function legalMoves(plyCount) {
@@ -319,7 +327,8 @@ testOrSkip("finalizePreviousPlayGame enforces 30-ply rule, compact v2 review, de
   const shortId = `ltg_short_${randomUUID().replaceAll("-", "").slice(0, 14)}`;
   const gSess = `gs_${randomUUID()}`;
   const tSess = `tos_${randomUUID()}`;
-  await claimLocalGameSessionCallable.run(student.req({ gameId: shortId, gameSessionId: gSess, trainingSessionId: tSess }));
+  await claimLocalGameSessionCallable.run(student.req({ gameId: shortId, gameSessionId: gSess, trainingSessionId: tSess,
+    intent: "new-game", expectedPreviousGameId: null }));
   const shortGame = legalMoves(29);
   await adminDb.ref(`liveBoards/${student.uid}/savedPlayGames/${shortId}`).set({
     gameId: shortId,
@@ -338,7 +347,9 @@ testOrSkip("finalizePreviousPlayGame enforces 30-ply rule, compact v2 review, de
     "browser close/disconnect keeps latest unfinished game resumable"
   );
 
-  const finShort = await finalizePreviousPlayGameCallable.run(student.req({ gameId: shortId, reason: "new-game" }));
+  await claimLocalGameSessionCallable.run(student.req({ gameId: shortId, gameSessionId: gSess,
+    trainingSessionId: tSess, intent: "resume" }));
+  const finShort = await finalizeOwnedGame(student, student.uid, shortId, "new-game-started", gSess, tSess);
   assert.equal(finShort.action, "deleted-short-left-game");
   assert.equal(finShort.legalPlies, 29);
   assert.equal((await adminDb.ref(`liveBoards/${student.uid}/savedPlayGames/${shortId}`).get()).exists(), false);
@@ -357,10 +368,12 @@ testOrSkip("finalizePreviousPlayGame enforces 30-ply rule, compact v2 review, de
   // 2) 30-ply unfinished game compacts to v2 review on finalize, deletes localGames, accepts delayed final score
   const longId = `ltg_long_${randomUUID().replaceAll("-", "").slice(0, 14)}`;
   const longGame = legalMoves(30);
+  const longGameSessionId = `gs_${randomUUID()}`;
+  const longTrainingSessionId = `tos_${randomUUID()}`;
   await claimLocalGameSessionCallable.run(student.req({
     gameId: longId,
-    gameSessionId: `gs_${randomUUID()}`,
-    trainingSessionId: `tos_${randomUUID()}`
+    gameSessionId: longGameSessionId,
+    trainingSessionId: longTrainingSessionId, intent: "new-game", expectedPreviousGameId: null
   }));
   await adminDb.ref(`liveBoards/${student.uid}/savedPlayGames/${longId}`).set({
     gameId: longId,
@@ -374,7 +387,7 @@ testOrSkip("finalizePreviousPlayGame enforces 30-ply rule, compact v2 review, de
     updatedAt: Date.now()
   });
 
-  const finLong = await finalizePreviousPlayGameCallable.run(student.req({ gameId: longId, reason: "explicit-leave" }));
+  const finLong = await finalizeOwnedGame(student, student.uid, longId, "explicit-leave", longGameSessionId, longTrainingSessionId);
   assert.equal(finLong.action, "compacted-and-retained");
   assert.equal(finLong.legalPlies, 30);
 
@@ -413,7 +426,7 @@ testOrSkip("finalizePreviousPlayGame enforces 30-ply rule, compact v2 review, de
     finished: false,
     updatedAt: Date.now()
   });
-  const finBad = await finalizePreviousPlayGameCallable.run(student.req({ gameId: badId, reason: "new-game" }));
+  const finBad = await finalizePreviousPlayGame({ database: adminDb, uid: student.uid, gameId: badId, reason: "new-game" });
   assert.equal(finBad.ok, false);
   assert.equal(finBad.action, "preserved-unverified");
   assert.equal((await adminDb.ref(`liveBoards/${student.uid}/savedPlayGames/${badId}`).get()).exists(), true);
@@ -592,10 +605,12 @@ testOrSkip("Item 5 Safety: immediate <30 LEFT deletion independent of scheduled 
     // A) Physical deletion of <30-ply LEFT game even when RTDB_RETENTION_DELETE_ENABLED=false
     const leftShortId = `ltg_imm_${randomUUID().replaceAll("-", "").slice(0, 14)}`;
     const sixPlies = legalMoves(6);
+    const leftShortGameSessionId = `gs_${randomUUID()}`;
+    const leftShortTrainingSessionId = `tos_${randomUUID()}`;
     await claimLocalGameSessionCallable.run(student.req({
       gameId: leftShortId,
-      gameSessionId: `gs_${randomUUID()}`,
-      trainingSessionId: `tos_${randomUUID()}`
+      gameSessionId: leftShortGameSessionId,
+      trainingSessionId: leftShortTrainingSessionId, intent: "new-game", expectedPreviousGameId: null
     }));
     await adminDb.ref(`liveBoards/${student.uid}/savedPlayGames/${leftShortId}`).set({
       gameId: leftShortId,
@@ -606,14 +621,14 @@ testOrSkip("Item 5 Safety: immediate <30 LEFT deletion independent of scheduled 
       finished: false,
       updatedAt: Date.now()
     });
-    const immDel = await finalizePreviousPlayGameCallable.run(student.req({ gameId: leftShortId, reason: "explicit-leave" }));
+    const immDel = await finalizeOwnedGame(student, student.uid, leftShortId, "explicit-leave", leftShortGameSessionId, leftShortTrainingSessionId);
     assert.equal(immDel.action, "deleted-short-left-game");
     assert.equal((await adminDb.ref(`liveBoards/${student.uid}/savedPlayGames/${leftShortId}`).get()).exists(), false);
     assert.equal((await adminDb.ref(`users/${student.uid}/playTraining/localGames/${leftShortId}`).get()).exists(), false);
     assert.equal((await adminDb.ref(`retentionFences/savedPlayGames/${student.uid}/${leftShortId}/status`).get()).val(), "deleted");
 
     // Duplicate finalize & tab reclaim on deleted short LEFT game cannot resurrect it
-    const dupFin = await finalizePreviousPlayGameCallable.run(student.req({ gameId: leftShortId, reason: "new-game" }));
+    const dupFin = await finalizePreviousPlayGameCallable.run(student.req({ gameId: leftShortId, reason: "new-game-started" }));
     assert.equal(dupFin.action, "already-fenced-deleted");
     await assert.rejects(
       claimLocalGameSessionCallable.run(student.req({
