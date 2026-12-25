@@ -9,4 +9,5 @@ functions/.env*
 tests/*-results.json
 test-results/
 playwright-report/
+.secret.local
 
