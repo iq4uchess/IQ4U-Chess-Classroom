@@ -24,6 +24,7 @@ import {
   isIncompleteSearchDraft,
   validateLocalGameSnapshot,
 } from '../utils/playTrainingSession.js';
+import { reconstructCompactMoves } from '../domain/moveHistory.js';
 import { toAdminStudentSummary } from '../utils/adminWatchIndex.js';
 
 let firebaseDbApiPromise = null;
@@ -52,6 +53,10 @@ export function localTrainingIndexPath(uid) {
   return `users/${encodeURIComponent(String(uid))}/playTraining/index`;
 }
 
+export function savedPlayGamePath(uid, gameId) {
+  return `liveBoards/${encodeURIComponent(String(uid))}/savedPlayGames/${encodeURIComponent(String(gameId))}`;
+}
+
 function now() {
   return Date.now();
 }
@@ -63,7 +68,6 @@ export async function getNode(path, deps = {}) {
 }
 
 const playTrainingMirrorPath = (uid) => `liveBoards/${encodeURIComponent(String(uid))}/playTraining`;
-const savedPlayGamePath = (uid, gameId) => `liveBoards/${encodeURIComponent(String(uid))}/savedPlayGames/${encodeURIComponent(String(gameId))}`;
 
 export async function loadPlayTrainingMirrorScores({ uid, gameId }, deps = {}) {
   if (!uid || !gameId) return {};
@@ -80,11 +84,37 @@ function toFirebaseSafeValue(value) {
     .map(([key, entry]) => [key, toFirebaseSafeValue(entry)]));
 }
 
-const MAX_ARCHIVED_SCORES_BYTES = 96 * 1024;
-const MAX_ARCHIVED_SCORE_ROWS = 500;
-// Temporary 1-hour retention (2026-12-12): matches the backend scheduled
-// cleanup policy. Restore to 48 * 60 * 60 * 1000 with the backend policy.
-export const LOCAL_GAME_INACTIVITY_MS = 60 * 60 * 1000;
+export const LOCAL_GAME_INACTIVITY_MS = 48 * 60 * 60 * 1000;
+
+export async function finalizePreviousPlayGameCall({ gameId, reason = 'new-game', fallbackGame = null,
+  expectedCurrentGameId, gameSessionId, trainingSessionId, expectedGeneration }, deps = {}) {
+  if (!gameId) return { ok: false, action: 'missing-game-id' };
+  return callLocalGameFunction('finalizePreviousPlayGameCallable', { gameId, reason,
+    ...(expectedCurrentGameId ? { expectedCurrentGameId } : {}),
+    ...(gameSessionId ? { gameSessionId } : {}),
+    ...(trainingSessionId ? { trainingSessionId } : {}),
+    ...(expectedGeneration ? { expectedGeneration } : {}),
+    ...(fallbackGame ? { fallbackGame } : {}) }, deps);
+}
+
+export async function saveFinalGameScoresCall({ gameId, scoresByPly, trainingColor }, deps = {}) {
+  if (!gameId || (!scoresByPly && trainingColor !== 'white' && trainingColor !== 'black')
+    || (scoresByPly && typeof scoresByPly !== 'object')) {
+    return { ok: false, saved: false, reason: 'invalid-args' };
+  }
+  return callLocalGameFunction('saveFinalGameScoresCallable', {
+    gameId,
+    ...(scoresByPly ? { scoresByPly } : {}),
+    ...(trainingColor === 'white' || trainingColor === 'black' ? { trainingColor } : {}),
+  }, deps);
+}
+
+export async function recordTacticsReviewCall(payload, deps = {}) {
+  if (!payload?.attemptId || !payload?.puzzleId || !payload?.startingFen) {
+    return { ok: false, saved: false, reason: 'invalid-tactics-review' };
+  }
+  return callLocalGameFunction('recordTacticsReviewCallable', payload, deps);
+}
 
 async function callLocalGameFunction(name, data, deps = {}) {
   if (typeof deps.callable === 'function') return deps.callable(name, data);
@@ -93,30 +123,34 @@ async function callLocalGameFunction(name, data, deps = {}) {
   return result?.data;
 }
 
+export async function claimLocalTrainingGameSession(payload, deps = {}) {
+  if (!payload?.gameId || !payload?.gameSessionId || !payload?.trainingSessionId
+    || !['resume', 'takeover', 'new-game'].includes(payload.intent || 'resume')) {
+    throw new Error('claimLocalTrainingGameSession requires a game identity, owner sessions, and explicit intent');
+  }
+  return callLocalGameFunction('claimLocalGameSessionCallable', payload, deps);
+}
+
 export async function writePlayTrainingMirror({ uid, session }, deps = {}) {
   if (!uid || !session) return;
-  await setNode(`${playTrainingMirrorPath(uid)}/session`, toFirebaseSafeValue(session), deps);
+  const updatedAt = Number(session.updatedAt) || now();
   const summary = toAdminStudentSummary(uid, { playTraining: { session } });
-  await setNode(`adminWatchIndex/students/${uid}/playTraining`, toFirebaseSafeValue(summary.playTraining), deps);
-  await setNode(`adminWatchIndex/students/${uid}/updatedAt`, Number(session.updatedAt) || now(), deps);
-  if (!session.roomId && session.gameId && session.scoresByPly) {
-    const scoresByPly = toFirebaseSafeValue(session.scoresByPly);
-    const scoreBytes = new TextEncoder().encode(JSON.stringify(scoresByPly)).length;
-    const rowCount = Object.keys(scoresByPly || {}).length;
-    const validScoreMap = scoresByPly && typeof scoresByPly === 'object' && !Array.isArray(scoresByPly)
-      && Object.entries(scoresByPly).every(([key, row]) => /^[A-Za-z0-9_:-]{1,128}$/.test(key)
-        && row && typeof row === 'object' && !Array.isArray(row)
-        && new TextEncoder().encode(JSON.stringify(row)).length <= 1024);
-    if (validScoreMap && scoreBytes <= MAX_ARCHIVED_SCORES_BYTES && rowCount <= MAX_ARCHIVED_SCORE_ROWS) {
-      await updateNode(savedPlayGamePath(uid, session.gameId), {
-        scoresByPly,
-        ...(session.trainingColor === 'white' || session.trainingColor === 'black'
-          ? { trainingColor: session.trainingColor }
-          : {}),
-      }, deps);
-    } else if (import.meta.env?.DEV) {
-      console.warn("[play training] Saved-game score mirror exceeded its verified size bound; the live session remains available.", { gameId: session.gameId, scoreBytes, rowCount });
-    }
+  const patch = {
+    [`${playTrainingMirrorPath(uid)}/session`]: toFirebaseSafeValue(session),
+    [`adminWatchIndex/students/${uid}/playTraining`]: toFirebaseSafeValue(summary.playTraining),
+    [`adminWatchIndex/students/${uid}/updatedAt`]: updatedAt,
+  };
+  const api = deps.rtdb || await getFirebaseDbApi();
+  await api.update(api.ref(api.db), patch);
+
+  // Keep the live session mirror independent; canonical saved-game updates go
+  // through the server transaction so score data and integrity metadata commit together.
+  if (session.gameId && session.scoresByPly) {
+    return saveFinalGameScoresCall({
+      gameId: session.gameId,
+      scoresByPly: toFirebaseSafeValue(session.scoresByPly),
+      trainingColor: session.trainingColor,
+    }, deps);
   }
 }
 
@@ -327,7 +361,9 @@ function localGameActivityAt(snapshot) {
   return times.length ? Math.max(...times) : null;
 }
 
-export async function startLocalTrainingGameActivitySession({ uid, gameId, gameSessionId, trainingSessionId, at = now() }, deps = {}) {
+export async function startLocalTrainingGameActivitySession({ uid, gameId, gameSessionId, trainingSessionId,
+  intent = 'resume', expectedPreviousGameId, previousGameSessionId, previousTrainingSessionId,
+  expectedPreviousGeneration, fallbackGame, at = now() }, deps = {}) {
   if (!uid || !gameId) throw new Error('startLocalTrainingGameActivitySession requires uid and gameId');
   const ownerGameSessionId = gameSessionId || createGameSessionId();
   const ownerTrainingSessionId = trainingSessionId || createTrainingOwnerSessionId();
@@ -344,15 +380,33 @@ export async function startLocalTrainingGameActivitySession({ uid, gameId, gameS
   const claimOnConnection = async () => {
     if (stopped || claimInFlight) return claimInFlight;
     claimInFlight = (async () => {
-      // Register disconnect cleanup before the trusted callable creates the
-      // marker. Re-registering on each connection restores liveness on resume.
-      const disconnect = api.onDisconnect(markerRef);
-      await disconnect.remove();
-      if (stopped) return null;
-      const claim = await callLocalGameFunction('claimLocalGameSessionCallable', {
+      // The RTDB rule permits a browser to register disconnect removal only
+      // for the session that currently owns the game. A refreshed tab has a
+      // new session ID, so registering before the callable claims ownership
+      // fails with PERMISSION_DENIED and prevents the server claim from ever
+      // running. Claim first, then register cleanup for the newly owned marker.
+      const claim = await claimLocalTrainingGameSession({
         gameId, gameSessionId: ownerGameSessionId, trainingSessionId: ownerTrainingSessionId,
+        intent: initialSettled ? 'resume' : intent,
+        ...(!initialSettled && intent === 'new-game' ? { expectedPreviousGameId: expectedPreviousGameId ?? null,
+          ...(previousGameSessionId ? { previousGameSessionId } : {}),
+          ...(previousTrainingSessionId ? { previousTrainingSessionId } : {}),
+          ...(expectedPreviousGeneration ? { expectedPreviousGeneration } : {}),
+          ...(fallbackGame ? { fallbackGame } : {}) } : {}),
       }, deps);
       latestClaim = claim;
+      if (!stopped) {
+        try {
+          await api.onDisconnect(markerRef).remove();
+        } catch (error) {
+          // The server claim is authoritative. A disconnect during this small
+          // registration window is recovered on the next connected event;
+          // never turn a successful ownership transfer into a false failure.
+          if (import.meta.env?.DEV) console.warn('[play training] Could not register local game disconnect cleanup.', {
+            gameId, code: error?.code || null
+          });
+        }
+      }
       if (!initialSettled) {
         initialSettled = true;
         resolveInitial(claim);
@@ -361,16 +415,23 @@ export async function startLocalTrainingGameActivitySession({ uid, gameId, gameS
     })().catch((error) => {
       if (!initialSettled) {
         initialSettled = true;
+        if (import.meta.env?.DEV) console.error('[play training] Initial local game claim failed.', {
+          gameId, intent, code: error?.code || null, message: error?.message || String(error)
+        });
         rejectInitial(error);
       } else if (import.meta.env?.DEV) {
-        console.warn('[play training] Could not refresh the local game connection marker.', { gameId });
+        console.warn('[play training] Could not refresh the local game connection marker.', {
+          gameId, code: error?.code || null, message: error?.message || String(error)
+        });
       }
       return null;
     }).finally(() => { claimInFlight = null; });
     return claimInFlight;
   };
   const unsubscribe = api.onValue(connectedRef, (snapshot) => {
-    if (snapshot?.val?.() === true) void claimOnConnection();
+    if (snapshot?.val?.() === true) {
+      void claimOnConnection();
+    }
   });
   let claim;
   try {
@@ -384,21 +445,23 @@ export async function startLocalTrainingGameActivitySession({ uid, gameId, gameS
     ok: true,
     sessionId: ownerGameSessionId,
     record: claim?.record || latestClaim?.record,
-    stop: async () => {
+    stop: async ({ release = true } = {}) => {
       if (stopped) return;
       stopped = true;
       unsubscribe?.();
-      await callLocalGameFunction('endLocalGameSessionCallable', {
-        gameId, gameSessionId: ownerGameSessionId, trainingSessionId: ownerTrainingSessionId,
-      }, deps).catch(() => {});
+      if (release) {
+        await callLocalGameFunction('endLocalGameSessionCallable', {
+          gameId, gameSessionId: ownerGameSessionId, trainingSessionId: ownerTrainingSessionId,
+        }, deps).catch(() => {});
+      }
     },
   };
 }
 
 export async function takeOverLocalTrainingGame({ uid, gameId, gameSessionId, trainingSessionId, at = now() }, deps = {}) {
   if (!uid || !gameId) throw new Error('takeOverLocalTrainingGame requires uid and gameId');
-  const result = await callLocalGameFunction('claimLocalGameSessionCallable', {
-    gameId, gameSessionId, trainingSessionId, takeover: true,
+  const result = await claimLocalTrainingGameSession({
+    gameId, gameSessionId, trainingSessionId, takeover: true, intent: 'takeover',
   }, deps);
   return { ok: true, snapshot: result?.record || null };
 }
@@ -420,8 +483,15 @@ export async function loadLocalTrainingGame({ uid, gameId }, deps = {}) {
     const reviewGame = await getNode(savedPlayGamePath(uid, resolvedGameId), deps);
     if (['active', 'left', 'finished'].includes(reviewGame?.status)
       && (reviewGame.status === 'finished') === (reviewGame.finished === true)
-      && Array.isArray(reviewGame.moveHistory) && reviewGame.fen === snapshot.gameState?.fen) {
-      snapshot.gameState = { ...snapshot.gameState, moveHistory: reviewGame.moveHistory };
+      && reviewGame.fen === snapshot.gameState?.fen) {
+      if (Array.isArray(reviewGame.moveHistory) && reviewGame.moveHistory.length > 0) {
+        snapshot.gameState = { ...snapshot.gameState, moveHistory: reviewGame.moveHistory };
+      } else if (reviewGame.moves !== undefined) {
+        const reconstructed = reconstructCompactMoves(reviewGame.moves, reviewGame.startingFen);
+        if (reconstructed.length > 0) {
+          snapshot.gameState = { ...snapshot.gameState, moveHistory: reconstructed };
+        }
+      }
     }
   }
   const activityAt = localGameActivityAt(snapshot);
@@ -472,6 +542,9 @@ export const playTrainingService = {
   loadLocalTrainingGame,
   discardLocalIncompleteSearch,
   startLocalTrainingGameActivitySession,
+  finalizePreviousPlayGameCall,
+  saveFinalGameScoresCall,
+  recordTacticsReviewCall,
   shouldWriteGameState,
   shouldWriteTrainingState,
 };

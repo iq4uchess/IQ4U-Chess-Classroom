@@ -34,40 +34,98 @@ export function summarizeAdminStudent(uid, source = {}) {
         enabled: session.enabled === true,
         scoreOnly: session.scoreOnly === true,
         opportunityValidationEnabled: session.opportunityValidationEnabled === true,
+        studentOpportunityDetectionEnabled: session.studentOpportunityDetectionEnabled === true,
+        trainingColor: session.trainingColor === "white" || session.trainingColor === "black" ? session.trainingColor : null,
+        gameId: session.gameId || null,
+        roomId: session.roomId || null,
+        level: session.level || null,
+        originalFen: session.originalFen || null,
+        phase: session.phase || null,
+        stageLabel: String(session.stageLabel || "").slice(0, 128),
         topic: String(session.topic || "").slice(0, 64),
         status: String(session.status || "").slice(0, 32),
         updatedAt: timestampNumber(session.updatedAt),
+        opportunities: Array.isArray(session.opportunities)
+          ? session.opportunities.map((opportunity) => ({
+              id: opportunity?.id || "",
+              name: opportunity?.name || ""
+            }))
+          : [],
+        submissions: Array.isArray(session.submissions)
+          ? session.submissions.map((submission) => ({
+              submissionId: submission?.submissionId || null,
+              topicId: submission?.topicId || null,
+              opportunityName: submission?.opportunityName || null,
+              from: submission?.from || null,
+              to: submission?.to || null,
+              promotion: submission?.promotion || null,
+              san: submission?.san || null,
+              attemptedSan: submission?.attemptedSan || null,
+              chessLegal: submission?.chessLegal ?? null,
+              resultStatus: submission?.resultStatus || null
+            }))
+          : [],
+        engineAnalysis: session.engineAnalysis || null,
         scores: session.scores || null,
         scoresByPly: session.scoresByPly || null,
         turnKey: session.turnKey || null,
         currentOpportunity: session.currentOpportunity || null,
         decisionMove: session.decisionMove || null,
-        decisionCandidate: session.decisionCandidate || null
+        decisionCandidate: session.decisionCandidate || null,
+        decisionTurnKey: session.decisionTurnKey || null,
+        decisionOriginalFen: session.decisionOriginalFen || null
       };
     }
   }
   return summary;
 }
 
-export function summarizeAdminSavedGame(uid, gameId, game = {}, fallbackUpdatedAt = 0, fallbackEmail = "", fallbackLabel = "") {
-  const moveCount = Array.isArray(game.moveHistory)
+function countSavedMoves(game = {}) {
+  if (Number.isInteger(game.legalPlies) && game.legalPlies >= 0) return game.legalPlies;
+  if (typeof game.moves === "string") return game.moves.trim() ? game.moves.trim().split(/\s+/).filter(Boolean).length : 0;
+  if (Array.isArray(game.moves)) return game.moves.filter(Boolean).length;
+  return Array.isArray(game.moveHistory)
     ? game.moveHistory.length
     : Object.keys(game.moveHistory || {}).length;
+}
+
+export function summarizeAdminSavedGame(uid, gameId, game = {}, fallbackUpdatedAt = 0, fallbackEmail = "", fallbackLabel = "") {
+  const moveCount = countSavedMoves(game);
   if (!game.fen || moveCount === 0) return null;
   const email = game.email || fallbackEmail || "";
   const label = game.label || fallbackLabel || "";
   const status = game.status || (game.finished ? "finished" : "left");
-  const trustedRetentionAt = timestampNumber(game.retentionLifecycleAt)
-    || (game.retentionMigrationVersion === 1 ? timestampNumber(game.retentionMigrationAt) : 0);
-  const reviewBaseAt = status === "finished"
-    ? trustedRetentionAt
-    : status === "left" ? trustedRetentionAt : 0;
+  const finished = game.finished === true || game.status === "finished";
+  const trustedRetentionAt = timestampNumber(game.retentionLifecycleAt);
+  const completedAt = timestampNumber(game.completedAt);
+  const leftAt = timestampNumber(game.leftAt);
+  const explicitExpiresAt = timestampNumber(game.expiresAt);
+  const migrationAt = game.retentionMigrationVersion === 1 ? timestampNumber(game.retentionMigrationAt) : 0;
+  let reviewBaseAt = 0;
+  let reviewExpiresAt = null;
+  if (status === "active" && !finished) {
+    // Active games are always resumable/reviewable while within their 48h activity window.
+    reviewExpiresAt = null;
+  } else if (explicitExpiresAt > 0) {
+    reviewExpiresAt = explicitExpiresAt;
+  } else if (finished) {
+    reviewBaseAt = (trustedRetentionAt && completedAt)
+      ? Math.max(trustedRetentionAt, completedAt)
+      : (trustedRetentionAt || completedAt || migrationAt);
+    reviewExpiresAt = reviewBaseAt > 0 ? reviewBaseAt + RETENTION_MS : null;
+  } else if (status === "left") {
+    const startedAt = timestampNumber(game.startedAt);
+    const activityAt = timestampNumber(leftAt || trustedRetentionAt || migrationAt || game.updatedAt || fallbackUpdatedAt);
+    reviewBaseAt = activityAt && (!startedAt || activityAt >= startedAt) ? activityAt : startedAt;
+    reviewExpiresAt = reviewBaseAt > 0 ? reviewBaseAt + RETENTION_MS : null;
+  }
   return {
     uid: String(uid || ""),
     gameId: String(gameId || "latest"),
     fen: game.fen,
     startingFen: game.startingFen || null,
-    finished: game.finished === true || game.status === "finished",
+    ...(game.trainingColor === "white" || game.trainingColor === "black" ? { trainingColor: game.trainingColor } : {}),
+    finished,
     status,
     result: game.result || null,
     roomId: game.roomId || null,
@@ -75,7 +133,7 @@ export function summarizeAdminSavedGame(uid, gameId, game = {}, fallbackUpdatedA
     ...(email ? { email: String(email).slice(0, 254) } : {}),
     ...(label ? { label: String(label).slice(0, 120) } : {}),
     updatedAt: timestampNumber(game.updatedAt || fallbackUpdatedAt),
-    reviewExpiresAt: reviewBaseAt > 0 ? reviewBaseAt + RETENTION_MS : null
+    reviewExpiresAt
   };
 }
 

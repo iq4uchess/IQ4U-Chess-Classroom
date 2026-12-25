@@ -11,7 +11,8 @@ Owner: Docs System
 
 # AI Workflow (end-to-end task flow)
 
-This is the canonical flow for any implementation task. It bakes in the blueprint's
+This is the canonical flow for Codex, Kilo, Copilot, Gemini, Antigravity, and other
+project assistants. It bakes in the blueprint's
 "read docs first, then code" principle (blueprint §4).
 
 ```
@@ -45,7 +46,7 @@ Runtime Verification       (Playwright per tests/OVERVIEW.md; bugs suite ONLY w/
   ↓
 Documentation Review       (AI-REVIEW.md: score + recommend doc updates)
   ↓
-Recommend Doc Updates       (never auto-edit docs; list as suggestions)
+Update Requested Docs      (otherwise list evidence-based recommendations)
   ↓
 Git Commit                 (user-initiated only)
   ↓
@@ -57,7 +58,24 @@ Finish
 - Explicit "Read AI-RULES first / abort if violated" gate.
 - "Classify module" gate so the right docs are loaded.
 - "Search before scan" — grep via `AI-SEARCH.md` before opening files.
-- "Recommend (don't auto-edit) doc updates" — docs are a separate approval step.
+- "Update only requested docs" — otherwise list evidence-based recommendations.
+
+## Phase 6 permanent regression gate
+
+Before changing shared schema, gameplay, authorization, RTDB Rules, retention,
+cleanup, Admin projection, Training, score, history, Board Lock, or annotations,
+read `PHASE6-REGRESSION-GUARDRAILS.md` and its change-impact matrix. Run affected
+suites while iterating. Before handover or a proposed deployment, run:
+
+```powershell
+npm run test:regressions:phase6
+```
+
+Record actual PASS/FAIL/SKIPPED results and exit codes in the active permanent
+checkpoint. Never treat a dirty-tree release block as a reason to discard user
+changes. Never run the production Bugs suite as part of the isolated command.
+Post-deployment checks remain read-only Phase 7 work and require deployment
+authorization.
 
 ## Per-module context loading order (MANDATORY)
 

@@ -4,6 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { withEmulatorSecretLocal } from "./emulatorSecretLocal.mjs";
+import { cleanupEmulatorProcessTree } from "./cleanupEmulatorProcessTree.mjs";
 
 const PROJECT = "demo-iq4u-admin";
 if (Number(process.versions.node.split(".")[0]) !== 22) {
@@ -69,9 +71,11 @@ delete env.GOOGLE_CLOUD_PROJECT;
 delete env.FIREBASE_TOKEN;
 const command = `"${process.execPath}" "${suite}"`;
 console.log(`Starting isolated Auth+RTDB+Functions emulators with Node ${process.versions.node}, project ${PROJECT}, namespace ${PROJECT}-default-rtdb.`);
-const result = spawnSync(process.execPath, [cli, "emulators:exec", "--config", path.join(root, "firebase.json"),
-  "--only", "auth,database,functions", "--project", PROJECT, "--log-verbosity=INFO", command], {
-  cwd: root, env, stdio: "inherit", windowsHide: true
-});
+const result = withEmulatorSecretLocal(path.join(root, "functions"), () => spawnSync(process.execPath,
+  [cli, "emulators:exec", "--config", path.join(root, "firebase.json"),
+    "--only", "auth,database,functions", "--project", PROJECT, "--log-verbosity=INFO", command], {
+    cwd: root, env, stdio: "inherit", windowsHide: true
+  }));
+cleanupEmulatorProcessTree(process.pid, PROJECT);
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);

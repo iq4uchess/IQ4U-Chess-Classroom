@@ -20,8 +20,10 @@ export function toAdminStudentSummary(uid, source = {}) {
         enabled: session.enabled === true,
         scoreOnly: session.scoreOnly === true,
         opportunityValidationEnabled: session.opportunityValidationEnabled === true,
+        studentOpportunityDetectionEnabled: session.studentOpportunityDetectionEnabled === true,
         trainingColor: session.trainingColor === "white" || session.trainingColor === "black" ? session.trainingColor : null,
         gameId: session.gameId || null,
+        roomId: session.roomId || null,
         level: session.level || null,
         originalFen: session.originalFen || null,
         phase: session.phase || null,
@@ -44,6 +46,7 @@ export function toAdminStudentSummary(uid, source = {}) {
             to: submission?.to || null,
             promotion: submission?.promotion || null,
             san: submission?.san || null,
+            attemptedSan: submission?.attemptedSan || null,
             chessLegal: submission?.chessLegal ?? null,
             resultStatus: submission?.resultStatus || null
           }))

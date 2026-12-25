@@ -23,8 +23,9 @@ import { isAutomaticGameOver } from "../../utils/gameOutcome.js";
 import { writeBoardAnnotations } from "../../services/firebase.js";
 import { onlyUserBoardShapes } from "../../utils/boardAnnotations.js";
 import { Chessground } from "chessground";
+import { finalizePreviousPlayGameCall } from "../../services/playTrainingService.js";
 import { ref, get, update } from "firebase/database";
-import { db, updateLiveBoard, updateRoomBoard, applyRoomMove, normalizeFen } from "../../services/firebase";
+import { db, updateLiveBoard, updateRoomBoard, updateRoomDrawings, applyRoomMove, normalizeFen } from "../../services/firebase";
 import { fetchRoomBoard } from "../../services/playRoomService.js";
 import { getDests } from "../../utils/playChess.js";
 import { getRoomMovePermission as computeRoomMovePermission } from "../../utils/playRoomPerm.js";
@@ -189,15 +190,23 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     let savedGameId = null;
     let isNewSavedGame = false;
     let savedStartedAt = 0;
+    let priorFinishedGameId = null;
     try {
       const gameIdKey = `iq4u_play_saved_game_id_${uid}`;
       const previousPlyKey = `iq4u_play_saved_game_ply_${uid}`;
       const startedAtKey = `iq4u_play_saved_game_started_${uid}`;
-      const previousPly = Number(localStorage.getItem(previousPlyKey)) || 0;
+      const endedKey = `iq4u_play_saved_game_ended_${uid}`;
+      const priorEnded = localStorage.getItem(endedKey) === "1";
       savedGameId = localStorage.getItem(gameIdKey);
-      if (!historySnapshot.length && previousPly > 0) savedGameId = null;
+      if (priorEnded && historySnapshot.length > 0 && !finished) {
+        priorFinishedGameId = savedGameId;
+        savedGameId = null;
+      }
       isNewSavedGame = !savedGameId;
-      if (isNewSavedGame) savedGameId = `play_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      if (isNewSavedGame) {
+        savedGameId = `play_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+        localStorage.removeItem(endedKey);
+      }
       savedStartedAt = isNewSavedGame ? 0 : Number(localStorage.getItem(startedAtKey)) || 0;
       if (!savedStartedAt) {
         savedStartedAt = Date.now();
@@ -205,7 +214,11 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
       }
       localStorage.setItem(gameIdKey, savedGameId);
       localStorage.setItem(previousPlyKey, String(historySnapshot.length));
+      if (finished) localStorage.setItem(endedKey, "1");
     } catch {}
+      if (priorFinishedGameId && priorFinishedGameId !== savedGameId) {
+      finalizePreviousPlayGameCall({ gameId: priorFinishedGameId, reason: "completed" });
+    }
     const lastMove = historySnapshot[historySnapshot.length - 1] || null;
     const lastMoveArr = lastMove?.from && lastMove?.to ? [lastMove.from, lastMove.to] : [];
     const state = {
@@ -226,7 +239,7 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
       gameId: savedGameId,
       startingFen: deps.gameStartFenRef.current || null,
       ...(finished ? { status: "finished", finished: true, completedAt: Date.now() }
-        : isNewSavedGame ? { status: "active", finished: false, completedAt: null } : {}),
+        : { status: "active", finished: false, completedAt: null }),
       ...(savedStartedAt ? { startedAt: savedStartedAt } : {}),
       fen,
       drawings: deps.drawingsRef.current || [],
@@ -251,7 +264,7 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
       lastUci: lastMoveArr.length === 2 ? `${lastMoveArr[0]}${lastMoveArr[1]}` : null,
       state,
       updatedAt: canonicalGame.updatedAt
-    }).catch(() => {});
+    });
     // History serialization, localStorage writes and full archive size checks
     // are intentionally deferred until after this move has painted. Rapid moves
     // for this student/game coalesce to the newest snapshot instead of queuing
@@ -290,18 +303,13 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
             localDrawings: drawings
           }));
         } catch {}
-        const gameWithMarker = {
+        const gameArchive = {
           ...canonicalGame,
-          moveHistory: currentHistory,
-          retentionSchemaVersion: 1,
-          retentionBytes: 0
+          moveHistory: currentHistory
         };
-        const preliminaryBytes = new TextEncoder().encode(JSON.stringify(gameWithMarker)).length;
-        gameWithMarker.retentionBytes = preliminaryBytes;
-        const recordBytes = new TextEncoder().encode(JSON.stringify(gameWithMarker)).length;
+        const recordBytes = new TextEncoder().encode(JSON.stringify({ ...gameArchive, retentionBytes: 0 })).length;
         if (recordBytes <= MAX_SAVED_PLAY_GAME_ARCHIVE_BYTES) {
-          gameWithMarker.retentionBytes = recordBytes;
-          update(ref(db, `liveBoards/${uid}/savedPlayGames/${savedGameId}`), gameWithMarker).catch(() => {});
+          update(ref(db, `liveBoards/${uid}/savedPlayGames/${savedGameId}`), gameArchive);
         } else if (import.meta.env.DEV) {
           console.warn("[play game] Canonical game exceeded its 400 KiB bound and was not saved.", { savedGameId, recordBytes });
         }
@@ -581,12 +589,20 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
           if (deps.suppressLiveWriteRef.current) return;
           const scope = deps.currentRoomRef.current ? "room" : "student";
           const id = deps.currentRoomRef.current || deps.userUidRef.current;
+          const userShapes = onlyUserBoardShapes(shapes);
           writeBoardAnnotations({
             scope,
             id,
-            shapes: onlyUserBoardShapes(shapes),
+            shapes: userShapes,
             by: deps.userUidRef.current,
-          }).catch(() => {});
+          }).catch((err) => {
+            console.warn("[boardAnnotation] Play write failed", err?.code || err);
+          });
+          // Keep rooms/<roomId>/board.drawings as the canonical fast path so
+          // applyRemoteBoardState can apply drawings on the receiving end.
+          if (scope === "room") {
+            updateRoomDrawings(id, userShapes, deps.userUidRef.current).catch(() => {});
+          }
         }
       },
       events: {
@@ -646,6 +662,9 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
         } else {
           deps.groundRef.current.set({ lastMove: [] });
         }
+        const drawings = board.drawings ?? [];
+        deps.groundRef.current.set({ drawable: { shapes: drawings } });
+        deps.drawingsRef.current = drawings;
       }
       deps.setRoomFenError(false);
       deps.setLastRead({ roomId, at: Date.now() });

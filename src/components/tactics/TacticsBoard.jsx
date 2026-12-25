@@ -23,27 +23,23 @@ function TacticsBoard({
   showGuides,
   setShowGuides,
   boardControlsLocked,
-  boardClickLocked,
-  handleBoardClick,
   boardRef
 }) {
   return (
     <div className="board-wrapper">
-      {!boardControlsLocked && !boardClickLocked && (
-        <>
-          <label style={{ marginBottom: 8 }}>Board Size</label>
-          <input
-            type="range"
-            min="260"
-            max="900"
-            value={boardSize}
-            onChange={handleResize}
-            style={{ width: "80%", maxWidth: 900 }}
-          />
-        </>
-      )}
+      <>
+        <label style={{ marginBottom: 8 }}>Board Size</label>
+        <input
+          type="range"
+          min="260"
+          max="900"
+          value={boardSize}
+          onChange={handleResize}
+          style={{ width: "80%", maxWidth: 900 }}
+        />
+      </>
       <div className="board-controls" style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginBottom: 8, alignItems: "center" }}>
-        {!boardControlsLocked && !boardClickLocked && (
+        {!boardControlsLocked && (
           <>
             <button onClick={handleUndo}>Undo</button>
             <button onClick={handleRedo}>Redo</button>
@@ -55,7 +51,7 @@ function TacticsBoard({
         )}
         {console.log("BUTTON DISABLED =", answerLocked)}
         <button onClick={handleShowAnswer} disabled={!currentPuzzle || answerLocked} title={answerLocked ? "Answer is locked by your coach" : undefined}>Answer</button>
-        {!boardControlsLocked && !boardClickLocked && (
+        {!boardControlsLocked && (
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <button onClick={() => setShowSettings((v) => !v)} title="Settings" aria-label="Settings">
               Settings
@@ -81,7 +77,6 @@ function TacticsBoard({
 
       <div
         ref={boardRef}
-        onClick={handleBoardClick}
         className={`chessboard-container${showGuides ? "" : " no-guides"}`}
         style={{
           width: boardSize,

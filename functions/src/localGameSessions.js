@@ -2,14 +2,18 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { createHash } from "node:crypto";
 import { Chess } from "chess.js";
 import { db, requireCaller } from "./shared.js";
-import { withLocalGameMutationLock } from "./localGameMutationLock.js";
-import { eligibleAtFromVerifiedTimestamp, refreshLocalGameExpiryQueue } from "./rtdbRetention.js";
+import { withLocalGameIndexMutationLock, withLocalGameMutationLock } from "./localGameMutationLock.js";
+import { eligibleAtFromVerifiedTimestamp, expiryQueueKey, isRetentionEmergencyDisabled, lifecycleGenerationFor,
+  refreshLocalGameExpiryQueue, refreshSavedGameExpiryQueue } from "./rtdbRetention.js";
+import { DEFAULT_FEN, FINAL_SCORE_GRACE_MS, compactSavedGameToReview, compactScoresByPly, computeRecordHash,
+  countRecordedLegalPlies, normalizeScoresByPly, pruneEmptyRtdbObjects, resolveSavedGameLifecycle,
+  stampByteLength } from "./retentionLifecycle.js";
+import { summarizeAdminSavedGame } from "./adminWatchIndex.js";
 
 const UID_RE = /^[A-Za-z0-9_:-]{1,128}$/;
 const GAME_ID_RE = /^[A-Za-z0-9_:-]{1,128}$/;
 const SESSION_RE = /^[A-Za-z0-9_:-]{8,128}$/;
 const MAX_GAME_BYTES = 512 * 1024;
-const DEFAULT_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const ACTIVE_SESSION_SCHEMA = 1;
 const SESSION_LEASE_MS = 2 * 60 * 1000;
 const SAFE_ROOT_KEYS = new Set(["uid", "meta", "gameState", "training", "sync", "activeSessions"]);
@@ -39,20 +43,15 @@ function matchingCanonicalReviewGame(snapshot, gameId, reviewGame) {
   const localMoves = snapshot?.gameState?.moveHistory;
   if (!reviewGame || reviewGame.gameId !== gameId || reviewGame.status !== expectedStatus
     || reviewGame.finished !== (expectedStatus === "finished") || reviewGame.fen !== snapshot?.gameState?.fen
-    || !Array.isArray(localMoves) || !Array.isArray(reviewGame.moveHistory)
-    || reviewGame.moveHistory.length !== localMoves.length || reviewGame.moveHistory.length > 500) return false;
-  if (localMoves.some((move, index) => move?.from !== reviewGame.moveHistory[index]?.from
-    || move?.to !== reviewGame.moveHistory[index]?.to
-    || (move?.promotion || null) !== (reviewGame.moveHistory[index]?.promotion || null))) return false;
-  try {
-    const chess = new Chess(reviewGame.startingFen || DEFAULT_FEN);
-    for (const move of reviewGame.moveHistory) {
-      if (!move || typeof move.from !== "string" || typeof move.to !== "string"
-        || !chess.move({ from: move.from, to: move.to, ...(move.promotion ? { promotion: move.promotion } : {}) })) return false;
-    }
-    return chess.fen() === reviewGame.fen
-      && (expectedStatus === "active" ? snapshot.gameState.gameEnded !== true : chess.isGameOver());
-  } catch { return false; }
+    || !Array.isArray(localMoves) || localMoves.length > 500) return false;
+  const replay = countRecordedLegalPlies(reviewGame);
+  if (replay.status !== "verified" || replay.ucis.length !== localMoves.length) return false;
+  const localMatch = localMoves.every((move, index) => (
+    `${move?.from || ""}${move?.to || ""}${move?.promotion || ""}`.toLowerCase() === replay.ucis[index]
+  ));
+  if (!localMatch) return false;
+  return replay.finalFen === reviewGame.fen
+    && (expectedStatus === "active" ? snapshot.gameState.gameEnded !== true : replay.isGameOver);
 }
 
 function localGameExpired(record, now) {
@@ -67,40 +66,15 @@ function localGameExpired(record, now) {
   return !!expiresAt && expiresAt <= now;
 }
 
-// RTDB prunes nulls and empty nodes on write, so retention byte stamps must
-// be computed over the stored shape or the deletion gate's exact-size check
-// fails until scheduled coverage restamps the record (Wave 4 writer fix).
-function pruneEmptyRtdbObjects(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  const next = {};
-  for (const [key, child] of Object.entries(value)) {
-    if (child === null || child === undefined) continue;
-    if (Array.isArray(child) && child.length === 0) continue;
-    const normalized = pruneEmptyRtdbObjects(child);
-    if (normalized && typeof normalized === "object" && !Array.isArray(normalized) && !Object.keys(normalized).length) continue;
-    next[key] = normalized;
-  }
-  return next;
-}
+// RTDB prunes nulls and empty nodes on write, so retention byte stamps use
+// the shared pruneEmptyRtdbObjects helper from retentionLifecycle.js.
 
 function stampLocalRetentionBytes(record) {
-  record.meta.retentionBytes = 0;
-  for (let index = 0; index < 4; index += 1) {
-    const size = Buffer.byteLength(JSON.stringify(record), "utf8");
-    if (record.meta.retentionBytes === size) return size;
-    record.meta.retentionBytes = size;
-  }
-  return Buffer.byteLength(JSON.stringify(record), "utf8");
+  return stampByteLength(record, record.meta);
 }
 
 function stampSavedRetentionBytes(record) {
-  record.retentionBytes = 0;
-  for (let index = 0; index < 4; index += 1) {
-    const size = Buffer.byteLength(JSON.stringify(record), "utf8");
-    if (record.retentionBytes === size) return size;
-    record.retentionBytes = size;
-  }
-  return Buffer.byteLength(JSON.stringify(record), "utf8");
+  return stampByteLength(record, record);
 }
 
 function requiredId(value, regex, label) {
@@ -155,9 +129,33 @@ function getCallerAndIds(request) {
   return { uid, gameId, gameSessionId, trainingSessionId };
 }
 
-export async function claimLocalGameSession({ database = db(), uid, gameId, gameSessionId, trainingSessionId, takeover = false, now = Date.now() }) {
-  return withLocalGameMutationLock({ database, uid, gameId, now }, async () => {
+function reviewOnlyGame(record) {
+  return record?.finished === true || record?.status === "finished" || record?.status === "left"
+    || record?.retentionSchemaVersion === 2 && ["finished", "left"].includes(record.status);
+}
+
+async function fenceReviewOnlyGame({ database, uid, gameId, savedRecord, now }) {
+  const fenceRef = retentionFenceRef(database, uid, gameId);
+  await fenceRef.transaction((current) => current || {
+    status: "deleted",
+    deletedAt: now,
+    reason: "review-only-game-id",
+    sourceRetentionGeneration: lifecycleGenerationFor("savedPlayGames", gameId, savedRecord) || null
+  }, undefined, false);
+}
+
+async function claimLocalGameRecord({ database, uid, gameId, gameSessionId, trainingSessionId,
+  takeover = false, intent = "resume", createdFromGameId = null, now = Date.now() }) {
+  return withLocalGameMutationLock({ database, uid, gameId, now,
+    waitForReleaseMs: takeover ? 2_500 : 0 }, async () => {
     assertNotFenced(await retentionFenceRef(database, uid, gameId).get());
+    const savedFence = await database.ref(`retentionFences/savedPlayGames/${uid}/${gameId}`).get();
+    if (savedFence.exists()) throw new HttpsError("failed-precondition", "This saved game has been retired.");
+    const savedGame = (await database.ref(`liveBoards/${uid}/savedPlayGames/${gameId}`).get()).val();
+    if (reviewOnlyGame(savedGame)) {
+      await fenceReviewOnlyGame({ database, uid, gameId, savedRecord: savedGame, now });
+      throw new HttpsError("failed-precondition", "This saved game is review-only and cannot be resumed.");
+    }
     const ref = localGameRef(database, uid, gameId);
     let reason = null;
     let tooLarge = false;
@@ -174,13 +172,21 @@ export async function claimLocalGameSession({ database = db(), uid, gameId, game
         reason = "identity-mismatch";
         return;
       }
+      // New Game is a creation operation. It must never attach to an older
+      // record even if the client generated a colliding or replayed ID.
+      if (intent === "new-game" && current) {
+        reason = "new-game-id-already-exists";
+        return;
+      }
       if (localGameExpired(record, now)) {
         reason = "local-game-expired";
         return;
       }
       const owner = record.sync?.gameOwnerSessionId;
       const sameOwner = owner === gameSessionId && record.sync?.trainingOwnerSessionId === trainingSessionId;
-      if (owner && !sameOwner && !takeover) {
+      const ownerMarker = owner ? sessionMarker(record, owner) : null;
+      const ownerLeaseActive = ownerMarker && now - Number(ownerMarker.lastActiveAt) <= SESSION_LEASE_MS;
+      if (owner && !sameOwner && !takeover && ownerLeaseActive) {
         reason = "resume-requires-takeover";
         return;
       }
@@ -190,7 +196,9 @@ export async function claimLocalGameSession({ database = db(), uid, gameId, game
         && !Number.isSafeInteger(Number(record.meta?.retentionMigrationSupersededAt));
       const next = {
         ...record,
-        meta: { ...(record.meta || {}), retentionGeneration: migrationActive
+        meta: { ...(record.meta || {}),
+          ...(intent === "new-game" ? { creationIntent: "explicit-new-game", createdFromGameId } : {}),
+          retentionGeneration: migrationActive
           ? localRetentionGeneration(uid, gameId, now)
           : record.meta?.retentionGeneration || localRetentionGeneration(uid, gameId, now),
           ...(migrationActive ? { retentionMigrationSupersededAt: now } : {}),
@@ -215,19 +223,141 @@ export async function claimLocalGameSession({ database = db(), uid, gameId, game
             trainingOwnerSessionId: trainingSessionId, startedAt: sessionStartedAt, lastActiveAt: now }
         }
       };
-      const storedShape = pruneEmptyRtdbObjects(next);
+      const storedShape = pruneEmptyRtdbObjects(next) || next;
       const size = stampLocalRetentionBytes(storedShape);
       if (size > MAX_GAME_BYTES) { tooLarge = true; return; }
       return storedShape;
     }, undefined, false);
-    if (!tx.committed) throw new HttpsError(tooLarge ? "resource-exhausted" : reason === "resume-requires-takeover" || reason === "local-game-expired" ? "failed-precondition" : "aborted",
+    if (!tx.committed) throw new HttpsError(tooLarge ? "resource-exhausted" : reason === "resume-requires-takeover" || reason === "local-game-expired" || reason === "new-game-id-already-exists" ? "failed-precondition" : "aborted",
       tooLarge ? "The saved-game record exceeds its verified size bound."
         : reason === "resume-requires-takeover" ? "Resume this saved game with the Take Over action."
-        : reason === "local-game-expired" ? "This saved game has expired and can no longer be resumed."
+          : reason === "local-game-expired" ? "This saved game has expired and can no longer be resumed."
+            : reason === "new-game-id-already-exists" ? "A new game must use a fresh game identity."
           : "The saved game changed. Retry.");
-    await database.ref(`users/${uid}/playTraining/index`).update({ currentLocalGameId: gameId, updatedAt: now });
     await refreshLocalGameExpiryQueue(uid, gameId, tx.snapshot.val(), database);
     return { ok: true, gameId, gameSessionId, trainingSessionId, record: tx.snapshot.val() };
+  });
+}
+
+async function setCurrentLocalGame({ database, uid, expectedGameId, gameId, generation, now }) {
+  const indexRef = database.ref(`users/${uid}/playTraining/index`);
+  let mismatch = false;
+  const tx = await indexRef.transaction((current) => {
+    mismatch = false;
+    // A newly initialized Admin RTDB reference can invoke this callback with
+    // an empty local cache. Explicit null lets RTDB fetch/retry against the
+    // server before we make a compare-and-swap decision.
+    if (current == null && expectedGameId !== null) return null;
+    const currentGameId = current?.currentLocalGameId || null;
+    if (currentGameId !== expectedGameId) { mismatch = true; return; }
+    return { ...(current || {}), currentLocalGameId: gameId,
+      currentLocalGameGeneration: generation || null, updatedAt: now };
+  }, undefined, false);
+  const finalGameId = tx.snapshot.val()?.currentLocalGameId || null;
+  if (!tx.committed || finalGameId !== gameId) {
+    throw new HttpsError(mismatch ? "failed-precondition" : "aborted",
+      mismatch || finalGameId !== gameId ? `The current game changed (expected ${expectedGameId || "none"}, found ${finalGameId}). Refresh before continuing.`
+        : "The current game changed. Retry.");
+  }
+}
+
+export async function claimLocalGameSession({ database = db(), uid, gameId, gameSessionId, trainingSessionId,
+  takeover = false, intent: requestedIntent = null, expectedPreviousGameId, previousGameSessionId,
+  previousTrainingSessionId, expectedPreviousGeneration = null, fallbackGame = null, now = Date.now() }) {
+  const intent = requestedIntent || (takeover ? "takeover" : "resume");
+  if (!["resume", "takeover", "new-game"].includes(intent) || (intent === "new-game" && takeover)) {
+    throw new HttpsError("invalid-argument", "Invalid saved-game claim intent.");
+  }
+  if (intent === "new-game" && expectedPreviousGameId !== null
+    && (typeof expectedPreviousGameId !== "string" || !GAME_ID_RE.test(expectedPreviousGameId))) {
+    throw new HttpsError("invalid-argument", "Invalid expected previous game identity.");
+  }
+  if (intent === "new-game" && expectedPreviousGameId === gameId) {
+    throw new HttpsError("invalid-argument", "A new game must use a new game identity.");
+  }
+
+  return withLocalGameIndexMutationLock({ database, uid,
+    waitForReleaseMs: intent === "takeover" ? 2_500 : 0 }, async () => {
+    const indexRef = database.ref(`users/${uid}/playTraining/index`);
+    const index = (await indexRef.get()).val() || {};
+    const currentGameId = index.currentLocalGameId || null;
+    const targetFence = await retentionFenceRef(database, uid, gameId).get();
+    const targetSavedFence = await database.ref(`retentionFences/savedPlayGames/${uid}/${gameId}`).get();
+    const targetReview = (await database.ref(`liveBoards/${uid}/savedPlayGames/${gameId}`).get()).val();
+    const targetLocalExists = (await localGameRef(database, uid, gameId).get()).exists();
+    if (intent === "resume" && !currentGameId && !targetLocalExists) {
+      throw new HttpsError("failed-precondition", "A new game must be created with explicit new-game intent.");
+    }
+    if (reviewOnlyGame(targetReview) && !targetFence.exists()) {
+      await fenceReviewOnlyGame({ database, uid, gameId, savedRecord: targetReview, now });
+    }
+    if (targetFence.exists() || targetSavedFence.exists() || reviewOnlyGame(targetReview)) {
+      throw new HttpsError("failed-precondition", "This saved game has been retired or is review-only.");
+    }
+
+    let previousLocal = null;
+    let previousReview = null;
+    if (intent === "new-game") {
+      const expectedPreviousFence = expectedPreviousGameId
+        ? await retentionFenceRef(database, uid, expectedPreviousGameId).get() : null;
+      const expectedPreviousSavedFence = expectedPreviousGameId
+        ? await database.ref(`retentionFences/savedPlayGames/${uid}/${expectedPreviousGameId}`).get() : null;
+      const expectedPreviousReview = expectedPreviousGameId
+        ? (await database.ref(`liveBoards/${uid}/savedPlayGames/${expectedPreviousGameId}`).get()).val() : null;
+      const alreadyRetiredPrevious = currentGameId === null && !!expectedPreviousGameId
+        && (expectedPreviousFence?.exists() || expectedPreviousSavedFence?.exists() || reviewOnlyGame(expectedPreviousReview));
+      if (expectedPreviousGameId === undefined || (currentGameId !== expectedPreviousGameId && !alreadyRetiredPrevious)) {
+        throw new HttpsError("failed-precondition", "The current game changed. Refresh before starting a new game.");
+      }
+      if (currentGameId) {
+        previousLocal = (await localGameRef(database, uid, currentGameId).get()).val();
+        previousReview = (await database.ref(`liveBoards/${uid}/savedPlayGames/${currentGameId}`).get()).val();
+        const previousFence = await retentionFenceRef(database, uid, currentGameId).get();
+        const isReviewOnly = previousFence.exists() || reviewOnlyGame(previousReview)
+          || !previousLocal && reviewOnlyGame(previousReview);
+        if (!isReviewOnly) {
+          if (!previousLocal || previousLocal.meta?.kind !== "local" || previousLocal.meta?.gameId !== currentGameId
+            || !previousGameSessionId || !previousTrainingSessionId
+            || previousLocal.sync?.gameOwnerSessionId !== previousGameSessionId
+            || previousLocal.sync?.trainingOwnerSessionId !== previousTrainingSessionId) {
+            throw new HttpsError("failed-precondition", "Only the current game owner can start a new game.");
+          }
+          try { requireOwner(previousLocal, previousGameSessionId, previousTrainingSessionId); }
+          catch { throw new HttpsError("failed-precondition", "The current game owner session is no longer active."); }
+          const generation = String(previousLocal.meta?.retentionGeneration || "");
+          if (!generation || !expectedPreviousGeneration || expectedPreviousGeneration !== generation) {
+            throw new HttpsError("failed-precondition", "The current game generation changed. Refresh before starting a new game.");
+          }
+          if (previousLocal.meta?.status !== "active" && previousLocal.meta?.status !== "ended") {
+            throw new HttpsError("failed-precondition", "The current game is not eligible for replacement.");
+          }
+        } else if (previousReview && !reviewOnlyGame(previousReview)) {
+          throw new HttpsError("failed-precondition", "The previous game lifecycle is not verified.");
+        }
+      }
+    } else if (currentGameId && currentGameId !== gameId) {
+      throw new HttpsError("failed-precondition", "This game is no longer current. Resume the current game or start a new game.");
+    }
+
+    const result = await claimLocalGameRecord({ database, uid, gameId, gameSessionId, trainingSessionId,
+      takeover: intent === "takeover", intent,
+      createdFromGameId: intent === "new-game" ? expectedPreviousGameId : null, now });
+
+    if (intent === "new-game" && currentGameId && previousLocal && !reviewOnlyGame(previousReview)) {
+      const finalized = await finalizePreviousPlayGameCore({ database, uid, gameId: currentGameId,
+        reason: "new-game-started", fallbackGame, expectedGameSessionId: previousGameSessionId,
+        expectedTrainingSessionId: previousTrainingSessionId,
+        expectedGeneration: previousLocal.meta.retentionGeneration, preserveCurrentIndex: true, now });
+      if (!finalized.ok && finalized.action !== "preserved-emergency-disable") {
+        throw new HttpsError("failed-precondition", "The previous game could not be safely finalized; it remains unchanged.");
+      }
+    } else if (intent === "new-game" && currentGameId && reviewOnlyGame(previousReview)) {
+      await fenceReviewOnlyGame({ database, uid, gameId: currentGameId, savedRecord: previousReview, now });
+    }
+
+    await setCurrentLocalGame({ database, uid, expectedGameId: currentGameId, gameId,
+      generation: result.record?.meta?.retentionGeneration, now });
+    return result;
   });
 }
 
@@ -252,6 +382,10 @@ export async function saveLocalGameSnapshot({ database = db(), uid, gameId, game
   }
   return withLocalGameMutationLock({ database, uid, gameId, now }, async () => {
     assertNotFenced(await retentionFenceRef(database, uid, gameId).get());
+    const index = (await database.ref(`users/${uid}/playTraining/index`).get()).val() || {};
+    if (index.currentLocalGameId !== gameId) {
+      throw new HttpsError("failed-precondition", "This game is no longer current. Stale saves cannot change the active game.");
+    }
     const ref = localGameRef(database, uid, gameId);
     // Once the Teacher-review record is independently verified, keep its move
     // list as the only full history copy. The local training record remains
@@ -297,7 +431,7 @@ export async function saveLocalGameSnapshot({ database = db(), uid, gameId, game
           retentionSchemaVersion: 1, updatedAt: now, lastActivityAt: now, retentionBytes: 0 },
         sync: { ...snapshot.sync, updatedAt: now }
       };
-      const storedShape = pruneEmptyRtdbObjects(next);
+      const storedShape = pruneEmptyRtdbObjects(next) || next;
       const byteCount = stampLocalRetentionBytes(storedShape);
       if (byteCount > MAX_GAME_BYTES) { tooLarge = true; return; }
       return storedShape;
@@ -306,7 +440,6 @@ export async function saveLocalGameSnapshot({ database = db(), uid, gameId, game
       if (tooLarge) throw new HttpsError("resource-exhausted", "The saved-game snapshot exceeds its verified size bound.");
       throw new HttpsError(stale ? "aborted" : "not-found", "The saved-game owner changed. Refresh or take over the game.");
     }
-    await database.ref(`users/${uid}/playTraining/index`).update({ currentLocalGameId: gameId, updatedAt: now });
     await refreshLocalGameExpiryQueue(uid, gameId, tx.snapshot.val(), database);
     return { ok: true, record: tx.snapshot.val() };
   });
@@ -337,7 +470,7 @@ export async function discardLocalGameDraft({ database = db(), uid, gameId, game
       };
       // Wave 4: discard rewrites the record; keep retentionBytes exact over
       // the stored (RTDB-pruned) shape so the deletion gate passes.
-      const storedShape = pruneEmptyRtdbObjects(next);
+      const storedShape = pruneEmptyRtdbObjects(next) || next;
       if (storedShape.meta?.retentionGeneration) stampLocalRetentionBytes(storedShape);
       return storedShape;
     }, undefined, false);
@@ -358,41 +491,351 @@ export async function endLocalGameSession({ database = db(), uid, gameId, gameSe
       const activeSessions = { ...(record.activeSessions || {}) };
       delete activeSessions[gameSessionId];
       const next = { ...record, activeSessions };
-      // Wave 4: removing the session shrinks the record; restamp bytes over
+      // Removing the active session shrinks the record; restamp bytes over
       // the stored (RTDB-pruned) shape so retention deletion passes.
-      const storedShape = pruneEmptyRtdbObjects(next);
+      // Browser close/refresh/disconnect MUST NOT mark the latest savedPlayGames
+      // record as LEFT; the latest game stays resumable for 48 hours.
+      const storedShape = pruneEmptyRtdbObjects(next) || next;
       if (storedShape.meta?.retentionGeneration) stampLocalRetentionBytes(storedShape);
       return storedShape;
     }, undefined, false);
     if (tx.committed && tx.snapshot.exists()) {
       await refreshLocalGameExpiryQueue(uid, gameId, tx.snapshot.val(), database);
-      const current = tx.snapshot.val();
-      const remainingSessions = (await database.ref(`${path}/activeSessions`).get()).val() || {};
-      if (current.meta?.status === "active" && !Object.keys(remainingSessions).length) {
-        const reviewRef = database.ref(`liveBoards/${uid}/savedPlayGames/${gameId}`);
-        const review = (await reviewRef.get()).val();
-        if (review?.gameId === gameId && review.status === "active" && review.finished !== true) {
-          await reviewRef.transaction((currentReview) => {
-            if (currentReview === null) return null;
-            if (currentReview.gameId !== gameId || currentReview.status !== "active" || currentReview.finished === true) return currentReview;
-            const nextReview = { ...currentReview, status: "left", finished: false,
-              updatedAt: Number(current.meta.lastActivityAt) || Number(currentReview.updatedAt) };
-            // Wave 4: re-marking the review copy must keep its byte stamp exact.
-            if (nextReview.retentionSchemaVersion === 1) stampSavedRetentionBytes(nextReview);
-            return nextReview;
-          }, undefined, false);
-        }
-      }
     }
     return { ok: !!tx.committed && tx.snapshot.exists() };
   });
 }
 
+/**
+ * Applies the confirmed 30-ply / compact-review lifecycle when starting a new game
+ * or explicitly leaving a local game:
+ * - Unfinished LEFT < 30 verified legal plies -> immediate permanent delete + fences.
+ * - Unfinished LEFT >= 30 legal plies or finished -> compact v2 review (48h) + remove duplicate localGames.
+ * - Unverified history -> preserve for safe reconciliation.
+ */
+async function finalizePreviousPlayGameCore({ database = db(), uid, gameId, reason = "new-game", fallbackGame = null,
+  expectedGameSessionId = null, expectedTrainingSessionId = null, expectedGeneration = null,
+  preserveCurrentIndex = false, now = Date.now() }) {
+  if (!UID_RE.test(String(uid || "")) || !GAME_ID_RE.test(String(gameId || ""))) {
+    return { ok: false, action: "invalid-id" };
+  }
+  return withLocalGameMutationLock({ database, uid, gameId, now, waitForReleaseMs: 2_500 }, async () => {
+    const savedRef = database.ref(`liveBoards/${uid}/savedPlayGames/${gameId}`);
+    const localRef = database.ref(`users/${uid}/playTraining/localGames/${gameId}`);
+    const [savedSnap, localSnap, savedFenceSnap, liveBoardSnap] = await Promise.all([
+      savedRef.get(),
+      localRef.get(),
+      database.ref(`retentionFences/savedPlayGames/${uid}/${gameId}`).get(),
+      database.ref(`liveBoards/${uid}`).get()
+    ]);
+    const saved = savedSnap.val();
+    const local = localSnap.val();
+    const liveBoard = liveBoardSnap.val() || {};
+    const localFence = (await retentionFenceRef(database, uid, gameId).get()).val();
+    if (localFence?.status === "review-only") {
+      return { ok: true, action: "already-review-only" };
+    }
+    if (localFence?.status === "deleted") {
+      return { ok: true, action: "already-fenced-deleted" };
+    }
+    if (local && expectedGameSessionId && (local.sync?.gameOwnerSessionId !== expectedGameSessionId
+      || local.sync?.trainingOwnerSessionId !== expectedTrainingSessionId)) {
+      throw new HttpsError("failed-precondition", "The previous game owner changed before finalization.");
+    }
+    if (local && expectedGameSessionId) {
+      try { requireOwner(local, expectedGameSessionId, expectedTrainingSessionId); }
+      catch { throw new HttpsError("failed-precondition", "The previous game owner session is no longer active."); }
+    }
+    if (local && expectedGeneration && local.meta?.retentionGeneration !== expectedGeneration) {
+      throw new HttpsError("failed-precondition", "The previous game generation changed before finalization.");
+    }
+    if (savedFenceSnap.val()?.status === "deleted") {
+      await retentionFenceRef(database, uid, gameId).transaction((current) => current || {
+        status: "deleted", deletedAt: now, reason: "saved-game-already-retired",
+        retentionGeneration: local?.meta?.retentionGeneration || localRetentionGeneration(uid, gameId, now)
+      }, undefined, false);
+      await database.ref("/").update({
+        [`users/${uid}/playTraining/localGames/${gameId}`]: null,
+        [`adminWatchIndex/savedGames/${uid}/${gameId}`]: null,
+        [`managementDirectory/savedPlayGames/${uid}/${gameId}`]: null,
+        ...(liveBoard?.savedPlay?.gameId === gameId ? { [`liveBoards/${uid}/savedPlay`]: null } : {})
+      });
+      return { ok: true, action: "already-fenced-deleted" };
+    }
+    const existingGeneration = saved ? lifecycleGenerationFor("savedPlayGames", gameId, saved) : null;
+    const localGeneration = local ? lifecycleGenerationFor("localGames", gameId, local) : null;
+    const mergedSource = (() => {
+      if (!saved && !local && !fallbackGame) return null;
+      const base = saved || {};
+      const localMoves = local?.gameState?.moveHistory || [];
+      const fallbackMoves = fallbackGame?.moveHistory || [];
+      const savedMoves = base.moveHistory || base.moves || [];
+      const chosenMoves = (Array.isArray(savedMoves) ? savedMoves.length : typeof savedMoves === "string" ? savedMoves.trim().split(/\s+/).filter(Boolean).length : Object.keys(savedMoves).length)
+        >= Math.max(Array.isArray(localMoves) ? localMoves.length : 0, Array.isArray(fallbackMoves) ? fallbackMoves.length : 0)
+        ? savedMoves
+        : (localMoves.length >= fallbackMoves.length ? localMoves : fallbackMoves);
+      const localCompletedTurns = local?.training?.completedTurns || {};
+      const derivedScores = { ...(fallbackGame?.scoresByPly || {}), ...(base.scoresByPly || {}) };
+      for (const turn of Object.values(localCompletedTurns)) {
+        const ply = Number(turn?.ply);
+        if (Number.isInteger(ply) && ply >= 0 && turn?.decision && Number.isFinite(turn.decision.winningAccuracyCpl)) {
+          derivedScores[String(ply)] = derivedScores[String(ply)] || {
+            winningAccuracyCpl: turn.decision.winningAccuracyCpl,
+            qualityTag: turn.decision.qualityTag || null,
+            studentColor: turn.studentColor || local?.training?.config?.trainingColor || null,
+            completedAt: turn.completedAt || now
+          };
+        }
+      }
+      return {
+        ...base,
+        gameId,
+        uid,
+        fen: base.fen || local?.gameState?.fen || fallbackGame?.fen,
+        startingFen: base.startingFen || local?.meta?.startingFen || fallbackGame?.startingFen || DEFAULT_FEN,
+        ...(Array.isArray(chosenMoves) || typeof chosenMoves === "string" ? (typeof chosenMoves === "string" ? { moves: chosenMoves } : { moveHistory: chosenMoves }) : {}),
+        scoresByPly: Object.keys(derivedScores).length ? derivedScores : undefined,
+        trainingColor: base.trainingColor || local?.training?.config?.trainingColor || fallbackGame?.trainingColor,
+        startedAt: base.startedAt || local?.meta?.createdAt || now,
+        updatedAt: base.updatedAt || local?.meta?.lastActivityAt || now,
+        ...(base.completedAt || local?.meta?.retentionCompletedAt ? { completedAt: base.completedAt || local?.meta?.retentionCompletedAt } : {}),
+        ...(base.retentionLifecycleAt ? { retentionLifecycleAt: base.retentionLifecycleAt } : {}),
+        finished: base.finished === true || base.status === "finished" || local?.meta?.status === "ended",
+        status: (base.finished === true || base.status === "finished" || local?.meta?.status === "ended") ? "finished" : "left"
+      };
+    })();
+    if (!mergedSource) {
+      return { ok: true, action: "absent" };
+    }
+    const targetStatus = mergedSource.finished ? "finished" : "left";
+    const disposition = resolveSavedGameLifecycle({ uid, gameId, source: mergedSource, targetStatus, now });
+
+    if ((disposition.action === "delete-immediately" || disposition.action === "compact-retain")
+      && await isRetentionEmergencyDisabled({ database })) {
+      return { ok: false, action: "preserved-emergency-disable", legalPlies: disposition.legalPlies,
+        reason: "retention-emergency-disable" };
+    }
+
+    const clearQueueKeys = [];
+    if (existingGeneration) {
+      const k = expiryQueueKey("savedPlayGames", gameId, existingGeneration, uid);
+      if (k) clearQueueKeys.push(k);
+    }
+    if (localGeneration) {
+      const k = expiryQueueKey("localGames", gameId, localGeneration, uid);
+      if (k) clearQueueKeys.push(k);
+    }
+
+    if (disposition.action === "delete-immediately") {
+      await database.ref(`retentionFences/savedPlayGames/${uid}/${gameId}`).transaction((curr) => (
+        curr?.status === "deleted" ? curr : { status: "deleted", deletedAt: now, reason: disposition.reason, generation: existingGeneration || `${gameId}:short:${now}` }
+      ), undefined, false);
+      await retentionFenceRef(database, uid, gameId).transaction((curr) => (
+        curr?.status === "deleted" ? curr : { status: "deleted", deletedAt: now, reason: disposition.reason,
+          retentionGeneration: localGeneration || localRetentionGeneration(uid, gameId, now) }
+      ), undefined, false);
+      const updates = {
+        [`liveBoards/${uid}/savedPlayGames/${gameId}`]: null,
+        [`users/${uid}/playTraining/localGames/${gameId}`]: null,
+        [`adminWatchIndex/savedGames/${uid}/${gameId}`]: null,
+        [`managementDirectory/savedPlayGames/${uid}/${gameId}`]: null
+      };
+      if (liveBoard?.savedPlay?.gameId === gameId) updates[`liveBoards/${uid}/savedPlay`] = null;
+      if (liveBoard?.gameId === gameId) updates[`liveBoards/${uid}/gameId`] = null;
+      for (const k of clearQueueKeys) updates[`expiryQueue/${k}`] = null;
+      await database.ref("/").update(updates);
+      if (!preserveCurrentIndex) {
+        await database.ref(`users/${uid}/playTraining/index`).transaction((curr) => (
+          curr?.currentLocalGameId === gameId
+            ? { ...curr, currentLocalGameId: null, currentLocalGameGeneration: null, updatedAt: now } : curr
+        ), undefined, false);
+      }
+      return { ok: true, action: "deleted-short-left-game", legalPlies: disposition.legalPlies, reason };
+    }
+
+    if (disposition.action === "compact-retain") {
+      const reviewRecord = disposition.reviewRecord;
+      const summary = summarizeAdminSavedGame(uid, gameId, reviewRecord, reviewRecord.updatedAt, liveBoard.email || "", liveBoard.label || "");
+      const updates = {
+        [`liveBoards/${uid}/savedPlayGames/${gameId}`]: reviewRecord,
+        [`users/${uid}/playTraining/localGames/${gameId}`]: null,
+        [`adminWatchIndex/savedGames/${uid}/${gameId}`]: summary || null,
+        [`managementDirectory/savedPlayGames/${uid}/${gameId}`]: {
+          gameId,
+          finished: reviewRecord.finished === true,
+          status: reviewRecord.status,
+          updatedAt: Number(reviewRecord.updatedAt || now),
+          moveCount: reviewRecord.legalPlies
+        }
+      };
+      if (liveBoard?.savedPlay?.gameId === gameId) updates[`liveBoards/${uid}/savedPlay`] = null;
+      const newGen = lifecycleGenerationFor("savedPlayGames", gameId, reviewRecord);
+      await retentionFenceRef(database, uid, gameId).transaction((curr) => curr || ({
+        status: "review-only", retiredAt: now, reason: "compacted-game-review-only",
+        retentionGeneration: localGeneration || localRetentionGeneration(uid, gameId, now),
+        reviewGeneration: newGen || null
+      }), undefined, false);
+      const newKey = newGen ? expiryQueueKey("savedPlayGames", gameId, newGen, uid) : null;
+      for (const k of clearQueueKeys) {
+        if (k !== newKey) updates[`expiryQueue/${k}`] = null;
+      }
+      await database.ref("/").update(updates);
+      if (!preserveCurrentIndex) {
+        await database.ref(`users/${uid}/playTraining/index`).transaction((curr) => (
+          curr?.currentLocalGameId === gameId
+            ? { ...curr, currentLocalGameId: null, currentLocalGameGeneration: null, updatedAt: now } : curr
+        ), undefined, false);
+      }
+      await refreshSavedGameExpiryQueue(uid, gameId, reviewRecord, database);
+      return { ok: true, action: "compacted-and-retained", legalPlies: disposition.legalPlies, reviewRecord, reason };
+    }
+
+    // Unverified history: preserve safely without deleting or corrupting existing state.
+    return { ok: false, action: "preserved-unverified", reason: disposition.reason };
+  });
+}
+
+export async function finalizePreviousPlayGame(options) {
+  const database = options?.database || db();
+  const uid = options?.uid;
+  return withLocalGameIndexMutationLock({ database, uid, waitForReleaseMs: 2_500 }, () =>
+    finalizePreviousPlayGameCore({ ...options, database }));
+}
+
+/**
+ * Accepts delayed asynchronous move-score evaluations within the 60s post-finish
+ * window while blocking any writes if the canonical game was deleted or fenced.
+ */
+export async function saveFinalGameScores({ database = db(), uid, gameId, scoresByPly, trainingColor = null, now = Date.now() }) {
+  if (!UID_RE.test(String(uid || "")) || !GAME_ID_RE.test(String(gameId || ""))) {
+    throw new HttpsError("invalid-argument", "Invalid student or game identity.");
+  }
+  const compactIncoming = compactScoresByPly(scoresByPly);
+  const validTrainingColor = trainingColor === "white" || trainingColor === "black" ? trainingColor : null;
+  if (!compactIncoming && !validTrainingColor) return { ok: true, saved: false, reason: "empty-scores" };
+
+  const fence = (await database.ref(`retentionFences/savedPlayGames/${uid}/${gameId}`).get()).val();
+  if (fence?.status === "deleted") {
+    return { ok: true, saved: false, reason: "deleted-record-fenced" };
+  }
+  const gameRef = database.ref(`liveBoards/${uid}/savedPlayGames/${gameId}`);
+  let rejectedReason = null;
+  const tx = await gameRef.transaction((current) => {
+    rejectedReason = null;
+    if (current === null) return null;
+    if (!current || current.gameId !== gameId) { rejectedReason = "missing-game"; return; }
+    if (current.retentionSchemaVersion === 2
+      && (!current.retentionHash || computeRecordHash(current) !== current.retentionHash)) {
+      rejectedReason = "retention-integrity-failed";
+      return;
+    }
+    if (current.status === "finished" || current.status === "left") {
+      const finalizedAt = Number(current.retentionLifecycleAt || current.completedAt || current.leftAt || current.updatedAt || 0);
+      if (finalizedAt > 0 && now - finalizedAt > FINAL_SCORE_GRACE_MS) {
+        rejectedReason = "final-score-grace-expired";
+        return;
+      }
+    }
+    const existingScores = current.scoresByPly == null ? {} : normalizeScoresByPly(current.scoresByPly);
+    if (!existingScores) { rejectedReason = "invalid-score-map"; return; }
+    const mergedScores = { ...existingScores };
+    for (const [ply, incoming] of Object.entries(compactIncoming || {})) {
+      const existing = existingScores[ply] || {};
+      const existingCompletedAt = Number(existing.completedAt) || 0;
+      const incomingCompletedAt = Number(incoming.completedAt) || 0;
+      // Score evaluations may finish and reach RTDB out of order. Once a ply
+      // has a timestamped result, an older or unversioned result cannot replace
+      // it merely because its network request arrived later.
+      if (existingCompletedAt > 0 && (!incomingCompletedAt || incomingCompletedAt < existingCompletedAt)) continue;
+      const merged = { ...existing, ...incoming };
+      // Older live score records can retain the evaluated decision under a
+      // nested `decision` object. Admin notation prefers that shape, so keep
+      // it synchronized with a later compact flat score update.
+      if (existing.decision && typeof existing.decision === "object" && !incoming.decision) {
+        merged.decision = { ...existing.decision, ...incoming };
+      }
+      mergedScores[ply] = merged;
+    }
+    const inferredColor = current.trainingColor
+      || validTrainingColor
+      || Object.values(compactIncoming || {}).find((row) => row?.studentColor === "white" || row?.studentColor === "black")?.studentColor
+      || null;
+    const next = pruneEmptyRtdbObjects({
+      ...current,
+      ...(Object.keys(mergedScores).length ? { scoresByPly: mergedScores } : {}),
+      ...(inferredColor === "white" || inferredColor === "black" ? { trainingColor: inferredColor } : {})
+    }) || current;
+    if (next.retentionSchemaVersion === 2) {
+      next.retentionHash = computeRecordHash(next);
+      stampByteLength(next, next);
+    } else if (next.retentionSchemaVersion === 1) {
+      stampByteLength(next, next);
+    }
+    return next;
+  }, undefined, false);
+  if (!tx.committed || !tx.snapshot.exists()) {
+    return { ok: false, saved: false, reason: rejectedReason || "not-found" };
+  }
+  await refreshSavedGameExpiryQueue(uid, gameId, tx.snapshot.val(), database);
+  return { ok: true, saved: true, scoresByPly: tx.snapshot.val().scoresByPly || {} };
+}
+
 function callable(handler) {
   return onCall({ region: "asia-southeast1", timeoutSeconds: 30 }, async (request) => {
+    if (handler === finalizePreviousPlayGameCallableHandler) {
+      const uid = requireCaller(request);
+      requiredId(uid, UID_RE, "student identity");
+      const gameId = requiredId(request.data?.gameId, GAME_ID_RE, "game identity");
+      const reason = typeof request.data?.reason === "string" ? request.data.reason.slice(0, 64) : "";
+      const existingFence = await retentionFenceRef(db(), uid, gameId).get();
+      if (existingFence.exists()) return finalizePreviousPlayGame({ uid, gameId, reason });
+      if (!new Set(["completed", "left", "explicit-leave", "new-game-started"]).has(reason)) {
+        throw new HttpsError("permission-denied", "This game lifecycle action is not authorized.");
+      }
+      const local = (await localGameRef(db(), uid, gameId).get()).val();
+      const currentGameId = (await db().ref(`users/${uid}/playTraining/index/currentLocalGameId`).get()).val() || null;
+      if (reason === "completed") {
+        const saved = (await db().ref(`liveBoards/${uid}/savedPlayGames/${gameId}`).get()).val();
+        if (!(local?.meta?.status === "ended" || saved?.finished === true || saved?.status === "finished")) {
+          throw new HttpsError("failed-precondition", "Only a verified finished game can be finalized as completed.");
+        }
+      } else if (currentGameId !== gameId
+        || !request.data?.expectedCurrentGameId || request.data.expectedCurrentGameId !== gameId
+        || !request.data?.gameSessionId || !request.data?.trainingSessionId
+        || !request.data?.expectedGeneration) {
+        throw new HttpsError("failed-precondition", "Explicit game finalization requires current owner and generation validation.");
+      }
+      return finalizePreviousPlayGame({
+        uid,
+        gameId,
+        reason,
+        ...(reason === "completed" ? {} : {
+          expectedGameSessionId: request.data.gameSessionId,
+          expectedTrainingSessionId: request.data.trainingSessionId,
+          expectedGeneration: request.data.expectedGeneration,
+        }),
+        fallbackGame: request.data?.fallbackGame && typeof request.data.fallbackGame === "object" ? request.data.fallbackGame : null
+      });
+    }
+    if (handler === saveFinalGameScoresCallableHandler) {
+      const uid = requireCaller(request);
+      requiredId(uid, UID_RE, "student identity");
+      const gameId = requiredId(request.data?.gameId, GAME_ID_RE, "game identity");
+      return saveFinalGameScores({
+        uid,
+        gameId,
+        scoresByPly: request.data?.scoresByPly,
+        trainingColor: request.data?.trainingColor
+      });
+    }
     const ids = getCallerAndIds(request);
     if (handler === claimLocalGameSessionCallableHandler) {
-      return claimLocalGameSession({ ...ids, takeover: request.data?.takeover === true });
+      return claimLocalGameSession({ ...ids, takeover: request.data?.takeover === true,
+        intent: request.data?.intent, expectedPreviousGameId: request.data?.expectedPreviousGameId,
+        previousGameSessionId: request.data?.previousGameSessionId,
+        previousTrainingSessionId: request.data?.previousTrainingSessionId,
+        expectedPreviousGeneration: request.data?.expectedPreviousGeneration,
+        fallbackGame: request.data?.fallbackGame && typeof request.data.fallbackGame === "object" ? request.data.fallbackGame : null });
     }
     if (handler === heartbeatLocalGameSessionCallableHandler) return heartbeatLocalGameSession(ids);
     if (handler === saveLocalGameSnapshotCallableHandler) return saveLocalGameSnapshot({ ...ids, snapshot: request.data?.snapshot });
@@ -406,9 +849,13 @@ function heartbeatLocalGameSessionCallableHandler() {}
 function saveLocalGameSnapshotCallableHandler() {}
 function discardLocalGameDraftCallableHandler() {}
 function endLocalGameSessionCallableHandler() {}
+function finalizePreviousPlayGameCallableHandler() {}
+function saveFinalGameScoresCallableHandler() {}
 
 export const claimLocalGameSessionCallable = callable(claimLocalGameSessionCallableHandler);
 export const heartbeatLocalGameSessionCallable = callable(heartbeatLocalGameSessionCallableHandler);
 export const saveLocalGameSnapshotCallable = callable(saveLocalGameSnapshotCallableHandler);
 export const discardLocalGameDraftCallable = callable(discardLocalGameDraftCallableHandler);
 export const endLocalGameSessionCallable = callable(endLocalGameSessionCallableHandler);
+export const finalizePreviousPlayGameCallable = callable(finalizePreviousPlayGameCallableHandler);
+export const saveFinalGameScoresCallable = callable(saveFinalGameScoresCallableHandler);

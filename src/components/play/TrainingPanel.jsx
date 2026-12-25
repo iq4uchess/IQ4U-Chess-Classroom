@@ -284,7 +284,9 @@ export default function TrainingPanel({ playTraining, open, onClose }) {
               <button type="button" aria-label="Minimize panel" title="Minimize panel" onClick={() => setMinimized(true)} style={{ width: 32, fontSize: 22, lineHeight: 1, fontWeight: 700 }}>−</button>
               <button type="button" aria-label="Training settings" title="Training settings" onClick={() => setSettingsOpen((value) => !value)}>⚙</button>
               {t.syncOwner?.stale && !t.currentRoom ? (
-                <button type="button" onClick={() => t.takeOverTrainingOwnership?.()} style={{ fontSize: 11 }}>Take Over</button>
+                <button type="button" disabled={t.takeoverPending} onClick={() => t.takeOverTrainingOwnership?.()} style={{ fontSize: 11 }}>
+                  {t.takeoverPending ? 'Taking over…' : 'Take Over'}
+                </button>
               ) : null}
             </div>
           </div>

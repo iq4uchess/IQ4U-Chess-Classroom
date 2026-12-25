@@ -965,6 +965,65 @@ export default function Play() {
     } catch {}
   };
 
+  const handleNewLocalGame = () => {
+    if (boardControlsLockedRef.current || currentRoomRef.current) return;
+    const chess = chessRef.current;
+    const prevHistory = Array.isArray(moveHistoryRef.current) ? [...moveHistoryRef.current] : [];
+    const fallbackGame = chess ? {
+      fen: chess.fen(),
+      startingFen: gameStartFenRef.current || chess.fen(),
+      moveHistory: prevHistory,
+      trainingColor: playTraining?.trainingColor || orientationRef.current || "white"
+    } : null;
+    stopAi();
+    setAiMode("none");
+    setEditorMode(false);
+    if (chess) chess.reset();
+    redoRef.current = [];
+    moveHistoryRef.current = [];
+    const resetFen = chess?.fen?.() || normalizeFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    gameStartFenRef.current = resetFen;
+    drawingsRef.current = [];
+    resetPositionPlayState();
+    setSelectedPositionIndex(-1);
+    setFenInput("");
+    const nextGameId = playTraining.startNewLocalTrainingGame({
+      fenLoadedStart: false,
+      finalizePrevious: true,
+      fallbackGame
+    });
+    if (user?.uid) {
+      try {
+        localStorage.removeItem(`iq4u_play_fen_${user.uid}`);
+        const sessionKey = `iq4u_play_session_${user.uid}`;
+        const prevSession = JSON.parse(localStorage.getItem(sessionKey) || "{}") || {};
+        localStorage.setItem(sessionKey, JSON.stringify({
+          ...prevSession,
+          localFen: resetFen,
+          localStartingFen: resetFen,
+          localMoveHistory: [],
+          localRedo: [],
+          localDrawings: [],
+          trainingLocalGameId: nextGameId
+        }));
+      } catch {}
+      updateLiveBoard(user.uid, {
+        fen: resetFen,
+        drawings: [],
+        source: "student",
+        page: "play",
+        gameId: nextGameId,
+        roomId: null,
+        lastMove: [],
+        lastSan: null,
+        lastUci: null,
+        updatedAt: Date.now()
+      }).catch(() => {});
+    }
+    updateNotation();
+    updateGround();
+  };
+
   const voiceStatusText = voiceCallState === "connected"
     ? "Connected"
     : voiceCallState === "connecting"
@@ -1112,6 +1171,7 @@ export default function Play() {
       playTraining={playTraining}
       trainingPanelOpen={trainingPanelOpen}
       setTrainingPanelOpen={setTrainingPanelOpen}
+      onNewLocalGame={handleNewLocalGame}
     />
     <LazyTrainingPanel
       playTraining={playTraining}

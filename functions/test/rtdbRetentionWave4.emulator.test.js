@@ -151,7 +151,8 @@ testOrSkip("wave4: claim-created local game carries generation/activity stamps a
   const path = `users/${studentUid}/playTraining/localGames/${gameId}`;
   addCleanup(path, `users/${studentUid}`, `retentionFences/localGames/${studentUid}`, "expiryQueue");
   const T = Date.now() - 10 * 60 * 1000;
-  const claim = await claimLocalGameSession({ database, uid: studentUid, gameId, gameSessionId, trainingSessionId, now: T });
+  const claim = await claimLocalGameSession({ database, uid: studentUid, gameId, gameSessionId, trainingSessionId,
+    intent: "new-game", expectedPreviousGameId: null, now: T });
   assert.ok(claim.record?.meta?.retentionGeneration, "creation stamps lifecycle generation");
   assert.equal(claim.record.meta.lastActivityAt, T, "creation stamps trusted lastActivityAt");
   assert.equal(claim.record.meta.createdAt, T);

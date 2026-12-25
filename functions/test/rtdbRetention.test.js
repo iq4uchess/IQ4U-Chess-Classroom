@@ -9,7 +9,7 @@ import { enrollMissingRetentionCoverage, cleanupExpiredMutationLocks, cleanupDan
 import { RETENTION_ANCHOR_MS, RETENTION_PAGE_SIZE, RETENTION_MAX_PAGES, RETENTION_DELETE_BATCH_SIZE, RETENTION_CATEGORIES,
   eligibleAtFromVerifiedTimestamp, scheduledSlot, expiryQueueEntryFor, expiryQueueKey,
   refreshInvitationExpiryQueue, refreshChallengeExpiryQueue, retentionCursorAfterRun,
-  listDryRunCandidates, runScheduledRetention, removeExpiredRoomGameRequest, cleanupOrphanTeachingLocks, cleanupExpiredManagementGates, retentionDiscoveryHorizonMs, lifecycleGenerationFor, isAnchorEligibleScheduleTime } from "../src/rtdbRetention.js";
+  listDryRunCandidates, runScheduledRetention, removeExpiredRoomGameRequest, cleanupOrphanTeachingLocks, cleanupExpiredManagementGates, retentionDiscoveryHorizonMs, lifecycleGenerationFor, isAnchorEligibleScheduleTime, normalizeScheduleTimeToMinute, isRetentionEmergencyDisabled } from "../src/rtdbRetention.js";
 
 function stampSavedGameLifecycle(record, completedAt) {
   const next = pruneEmptyRtdbObjects({ ...record, retentionLifecycleAt: completedAt, retentionSchemaVersion: 1, retentionBytes: 0 });
@@ -68,9 +68,14 @@ test("Functions emulator trigger instance uses the same explicit RTDB namespace 
       GCLOUD_PROJECT: "demo-iq4u-admin",
       RTDB_EMULATOR_NAMESPACE: "demo-iq4u-admin-default-rtdb",
       FIREBASE_CONFIG: JSON.stringify({ projectId: "demo-iq4u-admin", databaseURL: "https://demo-iq4u-admin.firebaseio.com" })
-    }).databaseURL, "https://demo-iq4u-admin-default-rtdb.firebaseio.com");
-    assert.equal(firebaseAdminInitializationOptions({ FIREBASE_CONFIG: "{}" }), null,
-      "production Admin initialization continues using Firebase-provided configuration");
+    }).databaseURL, "http://127.0.0.1:9000?ns=demo-iq4u-admin-default-rtdb",
+    "emulator configuration must use the explicit demo namespace");
+    assert.deepEqual(firebaseAdminInitializationOptions({
+      FIREBASE_CONFIG: JSON.stringify({ projectId: "iq-4u-chess-classroom", databaseURL: "https://iq-4u-chess-classroom-default-rtdb.firebaseio.com" })
+    }), {
+      projectId: "iq-4u-chess-classroom",
+      databaseURL: "https://iq-4u-chess-classroom-default-rtdb.firebaseio.com"
+    }, "production Admin initialization continues using Firebase-provided configuration");
   } finally {
     for (const key of keys) {
       if (prior[key] === undefined) delete process.env[key];
@@ -96,7 +101,7 @@ test("eligibleAt adds the configured retention exactly once and rejects unknown 
 
 test("retention discovery covers gameplay lifecycle categories with bounded pages and batches", () => {
   assert.deepEqual(RETENTION_CATEGORIES, ["playInvites", "challenges", "localGames", "savedPlayGames",
-    "studentAnnotations", "roomAnnotations", "roomHistory", "roomLifecycle", "roomLinks"]);
+    "studentAnnotations", "roomAnnotations", "roomHistory", "roomLifecycle", "roomLinks", "tacticsReview"]);
   assert.equal(RETENTION_PAGE_SIZE, 100);
   assert.equal(RETENTION_MAX_PAGES, 100);
   assert.equal(RETENTION_DELETE_BATCH_SIZE, 10_000);
@@ -262,6 +267,43 @@ test("closed-invitation deletion remains disabled unless explicitly enabled", as
   assert.deepEqual(await permanentlyDeleteClosedInvitation({ database, inviteId: "i_012345678901234567890123456789", now: 1_000 }),
     { deleted: false, reason: "deletion-disabled" });
   assert.equal(reads, 0);
+});
+
+test("emergency retention switch is read from RTDB and prevents scheduled deletion", async () => {
+  const now = Date.parse("2026-12-16T02:30:05.000Z");
+  const gameId = "play_emergency_gate";
+  const ownerUid = "student_emergency_gate";
+  const generation = `${gameId}:emergency`;
+  const queueKey = expiryQueueKey("savedPlayGames", gameId, generation, ownerUid);
+  const queueValue = { schemaVersion: 1, category: "savedPlayGames", identity: gameId, ownerUid,
+    expiresAt: now - 1, generation, phase: "retention" };
+  const { database, values } = memoryDatabase({
+    "retentionConfig/emergencyDisableDeletion": true,
+    [`expiryQueue/${queueKey}`]: queueValue,
+    [`liveBoards/${ownerUid}/savedPlayGames/${gameId}`]: { gameId, status: "finished", finished: true }
+  });
+  assert.equal(await isRetentionEmergencyDisabled({ database }), true);
+
+  const previous = process.env.RTDB_RETENTION_DELETE_ENABLED;
+  process.env.RTDB_RETENTION_DELETE_ENABLED = "true";
+  try {
+    const retention = await import(`../src/rtdbRetention.js?emergency-test=${Date.now()}`);
+    const result = await retention.runScheduledRetention({
+      event: { scheduleTime: "2026-12-16T02:30:00.000Z" }, database, now
+    });
+    assert.equal(result.mode, "dry-run");
+    assert.equal(result.deletionEnabled, false);
+    assert.equal(result.cleanup, null);
+    assert.equal(values.has(`liveBoards/${ownerUid}/savedPlayGames/${gameId}`), true,
+      "the emergency switch preserves an overdue canonical review");
+    assert.deepEqual(values.get(`expiryQueue/${queueKey}`), queueValue,
+      "the emergency switch leaves the due queue entry available for later retry");
+    assert.equal(values.has(`retentionFences/savedPlayGames/${ownerUid}/${gameId}`), false,
+      "the emergency switch must not write a deletion fence");
+  } finally {
+    if (previous === undefined) delete process.env.RTDB_RETENTION_DELETE_ENABLED;
+    else process.env.RTDB_RETENTION_DELETE_ENABLED = previous;
+  }
 });
 
 function memoryDatabase(initial = {}) {
@@ -1570,8 +1612,12 @@ test("wave4: unfinished saved games get a queue entry at creation from startedAt
   assert.equal(expiryQueueEntryFor("savedPlayGames", "play_wave4", "student_wave4", noStarted, {}), null,
     "active record without any lifecycle stamp stays to coverage fallback");
   const finishedUnstamped = exactBytesRecord({ ...active, status: "finished", finished: true, completedAt: startedAt + 5000 });
-  assert.equal(expiryQueueEntryFor("savedPlayGames", "play_wave4", "student_wave4", finishedUnstamped, {}), null,
-    "finished record without lifecycle/migration stamp is not queued (trigger/coverage stamps it)");
+  const finishedEntry = expiryQueueEntryFor("savedPlayGames", "play_wave4", "student_wave4", finishedUnstamped, {});
+  assert.ok(finishedEntry, "finished record with completedAt is queued immediately");
+  assert.equal(finishedEntry.value.expiresAt, startedAt + 5000 + RETENTION_MS,
+    "expiry follows completedAt (+48h) for finished games");
+  assert.equal(finishedEntry.value.generation, `play_wave4:started:${startedAt}`,
+    "generation remains started-based (no lifecycle/migration stamp)");
   const abandoned = abandonedSavedQueueEntry("student_wave4", "play_wave4", active);
   assert.equal(abandoned?.value.expiresAt, entry.value.expiresAt, "abandoned fallback agrees on started records");
 });
@@ -1692,6 +1738,78 @@ test("wave6: scheduled retention executes only on anchor-aligned 08:00 IST days"
   assert.equal(ran.mode, "dry-run", "anchor-aligned day executes normally");
 });
 
+test("wave6: scheduler jitter within the scheduled minute remains anchor-eligible and keeps slot identity", async () => {
+  assert.equal(normalizeScheduleTimeToMinute("2026-12-16T02:30:02.741Z"), Date.parse("2026-12-16T02:30:00.000Z"));
+  assert.equal(normalizeScheduleTimeToMinute("2026-12-16T02:30:59.999Z"), Date.parse("2026-12-16T02:30:00.000Z"));
+  assert.equal(normalizeScheduleTimeToMinute("not-a-time"), null);
+  assert.equal(isAnchorEligibleScheduleTime("2026-12-16T02:30:00.000Z"), true, "exact eligible day");
+  assert.equal(isAnchorEligibleScheduleTime("2026-12-16T02:30:02.741Z"), true, "observed scheduler jitter stays eligible");
+  assert.equal(isAnchorEligibleScheduleTime("2026-12-16T02:30:59.999Z"), true, "sub-minute jitter stays eligible");
+  assert.equal(isAnchorEligibleScheduleTime("2026-12-16T08:00:03.500+05:30"), true, "IST representation with jitter stays eligible");
+  assert.equal(isAnchorEligibleScheduleTime("2026-12-18T02:30:41.250Z"), true, "next eligible day with jitter");
+  assert.equal(isAnchorEligibleScheduleTime("2026-12-17T02:30:00.000Z"), false, "exact off-anchor day rejected");
+  assert.equal(isAnchorEligibleScheduleTime("2026-12-17T02:30:02.741Z"), false, "jittered off-anchor day rejected");
+  assert.equal(isAnchorEligibleScheduleTime("2026-12-16T02:31:00.000Z"), false, "wrong minute rejected");
+  assert.equal(isAnchorEligibleScheduleTime("2026-12-16T03:30:02.741Z"), false, "wrong hour with jitter rejected");
+  assert.equal(scheduledSlot("2026-12-16T02:30:02.741Z"), scheduledSlot("2026-12-16T02:30:00.000Z"), "jitter does not change slot identity");
+
+  const jittered = memoryDatabase();
+  const jitteredNow = Date.parse("2026-12-16T02:30:05.000Z");
+  const ranJittered = await runScheduledRetention({
+    event: { scheduleTime: "2026-12-16T02:30:02.741Z" }, database: jittered.database, now: jitteredNow
+  });
+  assert.equal(ranJittered.mode, "dry-run", "jittered eligible invocation executes");
+  assert.equal(jittered.values.get("retentionRuns/control").lastCompletedSlot,
+    scheduledSlot("2026-12-16T02:30:00.000Z"), "jittered invocation completes the exact-time slot");
+
+  const delayed = memoryDatabase();
+  const delayedNow = Date.parse("2026-12-16T02:45:00.000Z");
+  const ranDelayed = await runScheduledRetention({
+    event: { scheduleTime: "2026-12-16T02:30:00.000Z" }, database: delayed.database, now: delayedNow
+  });
+  assert.equal(ranDelayed.mode, "dry-run", "delayed delivery of an eligible scheduleTime still executes once");
+  assert.equal(delayed.values.get("retentionRuns/control").lastCompletedSlot,
+    scheduledSlot("2026-12-16T02:30:00.000Z"), "delayed delivery completes the scheduled slot");
+});
+
+test("wave6: skipped scheduled runs emit structured logs with reason, scheduleTime, normalized time and slot", async () => {
+  const captured = [];
+  const originalInfo = console.info;
+  console.info = (...args) => { captured.push(args); };
+  try {
+    const offDay = memoryDatabase();
+    assert.deepEqual(await runScheduledRetention({
+      event: { scheduleTime: "2026-12-17T02:30:02.741Z" }, database: offDay.database, now: Date.parse("2026-12-17T02:30:05.000Z")
+    }), { skipped: "off-anchor-day" });
+
+    const busyNow = Date.parse("2026-12-16T02:30:05.000Z");
+    const busy = memoryDatabase({ "retentionRuns/control": { owner: "active", leaseUntil: busyNow + 60_000, lastCompletedSlot: -1 } });
+    assert.deepEqual(await runScheduledRetention({
+      event: { scheduleTime: "2026-12-16T02:30:02.741Z" }, database: busy.database, now: busyNow
+    }), { skipped: "already-running" });
+
+    const idle = memoryDatabase();
+    const event = { scheduleTime: "2026-12-16T02:30:02.741Z" };
+    await runScheduledRetention({ event, database: idle.database, now: busyNow });
+    assert.deepEqual(await runScheduledRetention({ event, database: idle.database, now: busyNow }),
+      { skipped: "already-completed-slot" }, "duplicate invocation remains blocked after completion");
+  } finally {
+    console.info = originalInfo;
+  }
+  const skips = captured.filter(([message]) => message === "[rtdb-retention] scheduled-run-skipped").map(([, payload]) => payload);
+  assert.deepEqual(skips.map((entry) => entry.reason), ["off-anchor-day", "already-running", "already-completed-slot"]);
+  assert.deepEqual(skips[0], {
+    reason: "off-anchor-day",
+    scheduleTime: "2026-12-17T02:30:02.741Z",
+    normalizedScheduleTime: "2026-12-17T02:30:00.000Z",
+    scheduledSlot: scheduledSlot("2026-12-17T02:30:00.000Z")
+  });
+  assert.equal(skips[1].scheduleTime, "2026-12-16T02:30:02.741Z");
+  assert.equal(skips[1].normalizedScheduleTime, "2026-12-16T02:30:00.000Z");
+  assert.equal(skips[1].scheduledSlot, scheduledSlot("2026-12-16T02:30:00.000Z"));
+  assert.equal(skips[2].scheduledSlot, scheduledSlot("2026-12-16T02:30:00.000Z"));
+});
+
 test("wave6: stale one-hour expiry metadata cannot delete before the authoritative 48-hour expiry", async () => {
   const now = 2_000_000_000_000;
   const completedAt = now - 2 * 60 * 60 * 1000;
@@ -1714,5 +1832,128 @@ test("wave6: stale one-hour expiry metadata cannot delete before the authoritati
   assert.equal(due.deleted, true, JSON.stringify(due));
   assert.equal(values.has("liveBoards/student_wave6/savedPlayGames/play_wave6"), false, "record deleted at authoritative 48-hour expiry");
 });
+
+test("wave6: finished game with migration stamp but no lifecycle stamp uses completedAt for 48-hour retention", async () => {
+  const now = 2_000_000_000_000;
+  const completedAt = now - 2 * 60 * 60 * 1000;
+  const migrationAt = completedAt - 30 * 60 * 1000; // migration 30 min before completion
+  const record = {
+    gameId: "play_wave6_migration",
+    startingFen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    status: "finished",
+    finished: true,
+    completedAt,
+    fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    moveHistory: [{ san: "e4" }],
+    updatedAt: completedAt,
+    retentionSchemaVersion: 1,
+    retentionMigrationVersion: 1,
+    retentionMigrationAt: migrationAt,
+    // retentionLifecycleAt intentionally NOT set
+    retentionBytes: 0
+  };
+  // Fix retentionBytes
+  for (let i = 0; i < 4; i += 1) {
+    const size = Buffer.byteLength(JSON.stringify(record), "utf8");
+    if (record.retentionBytes === size) break;
+    record.retentionBytes = size;
+  }
+
+  // Queue entry should use completedAt (authoritative completion timestamp), not migrationAt
+  const entry = expiryQueueEntryFor("savedPlayGames", "play_wave6_migration", "student_wave6", record, {});
+  assert.ok(entry, "finished game with completedAt must be queued");
+  assert.equal(entry.value.expiresAt, completedAt + 172800000,
+    "expiry follows completedAt (+48h), not migrationAt");
+  assert.equal(entry.value.generation, `play_wave6_migration:migration:${migrationAt}`,
+    "generation remains migration-based (existing queue key preserved)");
+
+  // Deletion gate must also use completedAt for eligibility
+  const snapshot = { ...record, gameId: "play_wave6_migration" };
+  const { database, values } = memoryDatabase({
+    "liveBoards/student_wave6/savedPlayGames/play_wave6_migration": record,
+    "liveBoards/student_wave6/savedPlay": snapshot
+  });
+  const early = await permanentlyDeleteSavedGame({ database, uid: "student_wave6", gameId: "play_wave6_migration", now, deleteEnabled: true });
+  assert.equal(early.deleted, false, JSON.stringify(early));
+  assert.equal(values.has("liveBoards/student_wave6/savedPlayGames/play_wave6_migration"), true, "record survives before 48h from completedAt");
+
+  const due = await permanentlyDeleteSavedGame({
+    database, uid: "student_wave6", gameId: "play_wave6_migration", now: completedAt + 172800000, deleteEnabled: true
+  });
+  assert.equal(due.deleted, true, JSON.stringify(due));
+  assert.equal(values.has("liveBoards/student_wave6/savedPlayGames/play_wave6_migration"), false, "record deleted at completedAt + 48h");
+
+  // Verify it would NOT be deleted at migrationAt + 48h (which is earlier)
+  const { database: db2, values: values2 } = memoryDatabase({
+    "liveBoards/student_wave6/savedPlayGames/play_wave6_migration": record,
+    "liveBoards/student_wave6/savedPlay": snapshot
+  });
+  const atMigrationExpiry = await permanentlyDeleteSavedGame({
+    database: db2, uid: "student_wave6", gameId: "play_wave6_migration", now: migrationAt + 172800000, deleteEnabled: true
+  });
+  assert.equal(atMigrationExpiry.deleted, false, "record NOT deleted at migration-based expiry (earlier)");
+  assert.equal(values2.has("liveBoards/student_wave6/savedPlayGames/play_wave6_migration"), true, "record protected until completedAt + 48h");
+});
+
+test("wave6: newer completedAt overrides older retentionLifecycleAt for 48-hour retention", async () => {
+  const now = 2_000_000_000_000;
+  const completedAt = now - 2 * 60 * 60 * 1000;
+  const lifecycleAt = completedAt - 30 * 60 * 1000; // lifecycle 30 min before completion (older)
+  const record = {
+    gameId: "play_wave6_lifecycle_override",
+    startingFen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    status: "finished",
+    finished: true,
+    completedAt,
+    fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    moveHistory: [{ san: "e4" }],
+    updatedAt: completedAt,
+    retentionSchemaVersion: 1,
+    retentionLifecycleAt: lifecycleAt, // OLDER lifecycle stamp
+    retentionBytes: 0
+  };
+  // Fix retentionBytes
+  for (let i = 0; i < 4; i += 1) {
+    const size = Buffer.byteLength(JSON.stringify(record), "utf8");
+    if (record.retentionBytes === size) break;
+    record.retentionBytes = size;
+  }
+
+  // Queue entry MUST use completedAt (newer authoritative completion timestamp), not older lifecycleAt
+  const entry = expiryQueueEntryFor("savedPlayGames", "play_wave6_lifecycle_override", "student_wave6", record, {});
+  assert.ok(entry, "finished game with both timestamps must be queued");
+  assert.equal(entry.value.expiresAt, completedAt + 172800000,
+    "expiry follows newer completedAt (+48h), not older lifecycleAt");
+  assert.equal(entry.value.generation, `play_wave6_lifecycle_override:${lifecycleAt}`,
+    "generation remains lifecycle-based (existing queue key preserved)");
+
+  // Deletion gate must also use completedAt for eligibility (the newer timestamp)
+  const snapshot = { ...record, gameId: "play_wave6_lifecycle_override" };
+  const { database, values } = memoryDatabase({
+    "liveBoards/student_wave6/savedPlayGames/play_wave6_lifecycle_override": record,
+    "liveBoards/student_wave6/savedPlay": snapshot
+  });
+  const early = await permanentlyDeleteSavedGame({ database, uid: "student_wave6", gameId: "play_wave6_lifecycle_override", now, deleteEnabled: true });
+  assert.equal(early.deleted, false, JSON.stringify(early));
+  assert.equal(values.has("liveBoards/student_wave6/savedPlayGames/play_wave6_lifecycle_override"), true, "record survives before 48h from completedAt");
+
+  const due = await permanentlyDeleteSavedGame({
+    database, uid: "student_wave6", gameId: "play_wave6_lifecycle_override", now: completedAt + 172800000, deleteEnabled: true
+  });
+  assert.equal(due.deleted, true, JSON.stringify(due));
+  assert.equal(values.has("liveBoards/student_wave6/savedPlayGames/play_wave6_lifecycle_override"), false, "record deleted at completedAt + 48h");
+
+  // Verify it would NOT be deleted at lifecycleAt + 48h (which is earlier)
+  const { database: db2, values: values2 } = memoryDatabase({
+    "liveBoards/student_wave6/savedPlayGames/play_wave6_lifecycle_override": record,
+    "liveBoards/student_wave6/savedPlay": snapshot
+  });
+  const atLifecycleExpiry = await permanentlyDeleteSavedGame({
+    database: db2, uid: "student_wave6", gameId: "play_wave6_lifecycle_override", now: lifecycleAt + 172800000, deleteEnabled: true
+  });
+  assert.equal(atLifecycleExpiry.deleted, false, "record NOT deleted at older lifecycle-based expiry (earlier)");
+  assert.equal(values2.has("liveBoards/student_wave6/savedPlayGames/play_wave6_lifecycle_override"), true, "record protected until completedAt + 48h");
+});
+
 
 

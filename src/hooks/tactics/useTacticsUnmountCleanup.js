@@ -61,6 +61,10 @@ export function useTacticsUnmountCleanup({ user }) {
       try {
         updateLiveBoard(user.uid, {
           page: "play",
+          fen: null,
+          drawings: null,
+          source: null,
+          lastMove: null,
           puzzlesCount: 0,
           incorrectCount: 0,
           rating: "",

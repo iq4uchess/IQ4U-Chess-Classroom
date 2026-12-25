@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { updateLiveBoard, updateProfilePuzzleStats } from "../../services/firebase";
+import { recordTacticsReviewCall } from "../../services/playTrainingService.js";
 
 // Tactics page — session/lifetime puzzle counters and the stats writer (effect-free).
 // Extracted verbatim from src/pages/tactics.jsx (phase H3 of
@@ -59,6 +60,7 @@ export function useTacticsStats({
   // preserved when a new tactic session resets the session counters.
   const lifetimeSolvedRef = useRef(0);
   const lifetimeIncorrectRef = useRef(0);
+  const puzzleWrongAttemptsRef = useRef(0);
 
   const setPuzzlesCountSafe = (updater) => {
     setPuzzlesCount((prev) => {
@@ -104,6 +106,37 @@ export function useTacticsStats({
     }).catch(() => {});
   };
 
+  const recordTacticsAttemptReview = ({
+    puzzle,
+    moves = [],
+    result = "solved",
+    solvedDelta = 0,
+    incorrectDelta = 0
+  } = {}) => {
+    if (!user?.uid || !puzzle?.fen) {
+      puzzleWrongAttemptsRef.current = 0;
+      return;
+    }
+    const incorrectAttempts = puzzleWrongAttemptsRef.current;
+    puzzleWrongAttemptsRef.current = 0;
+    const attemptId = `tac_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const moveUcis = (Array.isArray(moves) ? moves : [])
+      .map((m) => (typeof m === "string" ? m : `${m?.from || ""}${m?.to || ""}${m?.promotion || ""}`))
+      .filter(Boolean);
+    const puzzleId = String(puzzle.id || puzzle.PuzzleId || puzzle.puzzleId || puzzle.fen).slice(0, 128);
+    recordTacticsReviewCall({
+      attemptId,
+      puzzleId,
+      rating: puzzle.rating ?? null,
+      startingFen: puzzle.fen,
+      moves: moveUcis,
+      result,
+      incorrectAttempts,
+      solvedDelta,
+      incorrectDelta
+    }).catch(() => {});
+  };
+
   return {
     puzzlesCount,
     setPuzzlesCount,
@@ -115,8 +148,10 @@ export function useTacticsStats({
     incorrectCountRef,
     lifetimeSolvedRef,
     lifetimeIncorrectRef,
+    puzzleWrongAttemptsRef,
     setPuzzlesCountSafe,
     setIncorrectCountSafe,
-    syncPuzzleStats
+    syncPuzzleStats,
+    recordTacticsAttemptReview
   };
 }

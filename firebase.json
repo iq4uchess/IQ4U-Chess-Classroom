@@ -1,73 +1,73 @@
 {
-  "database": {
-    "rules": "database.rules.json"
-  },
-  "functions": [
-    {
-      "source": "functions",
-      "codebase": "default",
-      "runtime": "nodejs22"
-    }
-  ],
-  "emulators": {
-    "singleProjectMode": true,
-    "auth": {
-      "host": "127.0.0.1",
-      "port": 9099
-    },
-    "database": {
-      "host": "127.0.0.1",
-      "port": 9000
-    },
-    "functions": {
-      "host": "127.0.0.1",
-      "port": 5001
-    },
-    "ui": {
-      "enabled": false
-    }
-  },
-  "hosting": {
-    "public": "dist",
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "**/node_modules/**"
-    ],
-    "headers": [
-      {
-        "source": "/assets/**",
-        "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "public, max-age=31536000, immutable"
-          }
-        ]
-      },
-      {
-        "source": "/engine/stockfish-19-single.js",
-        "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "public, max-age=86400"
-          }
-        ]
-      },
-      {
-        "source": "/engine/stockfish-19-single.wasm",
-        "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "public, max-age=86400"
-          }
-        ]
-      }
-    ],
-    "rewrites": [
-      {
-        "source": "**",
-        "destination": "/index.html"
-      }
-    ]
-  }
+    "hosting":  {
+                    "public":  "dist",
+                    "ignore":  [
+                                   "firebase.json",
+                                   "**/.*",
+                                   "**/node_modules/**"
+                               ],
+                    "headers":  [
+                                    {
+                                        "headers":  [
+                                                        {
+                                                            "key":  "Cache-Control",
+                                                            "value":  "public, max-age=31536000, immutable"
+                                                        }
+                                                    ],
+                                        "source":  "/assets/**"
+                                    },
+                                    {
+                                        "headers":  [
+                                                        {
+                                                            "key":  "Cache-Control",
+                                                            "value":  "public, max-age=86400"
+                                                        }
+                                                    ],
+                                        "source":  "/engine/stockfish-19-single.js"
+                                    },
+                                    {
+                                        "headers":  [
+                                                        {
+                                                            "key":  "Cache-Control",
+                                                            "value":  "public, max-age=86400"
+                                                        }
+                                                    ],
+                                        "source":  "/engine/stockfish-19-single.wasm"
+                                    }
+                                ],
+                    "rewrites":  [
+                                     {
+                                         "destination":  "/index.html",
+                                         "source":  "**"
+                                     }
+                                 ]
+                },
+    "emulators":  {
+                      "singleProjectMode":  true,
+                      "auth":  {
+                                   "host":  "127.0.0.1",
+                                   "port":  9099
+                               },
+                      "database":  {
+                                       "host":  "127.0.0.1",
+                                       "port":  9000
+                                   },
+                      "functions":  {
+                                        "host":  "127.0.0.1",
+                                        "port":  5001
+                                    },
+                      "ui":  {
+                                 "enabled":  false
+                             }
+                  },
+    "database":  {
+                     "rules":  "database.rules.json"
+                 },
+    "functions":  [
+                      {
+                          "source":  "functions",
+                          "codebase":  "default",
+                          "runtime":  "nodejs22"
+                      }
+                  ]
 }

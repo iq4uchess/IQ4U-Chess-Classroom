@@ -1,12 +1,11 @@
 import { onValueWritten as databaseOnValueWritten } from "firebase-functions/v2/database";
-import { Chess } from "chess.js";
 import { db, databaseInstanceId, databaseTriggerRegion } from "./shared.js";
 import { summarizeAdminSavedGame } from "./adminWatchIndex.js";
-import { isBoundedSavedPlayGame } from "./rtdbManagement.js";
 import { withLocalGameMutationLock } from "./localGameMutationLock.js";
-import { refreshSavedGameExpiryQueue } from "./rtdbRetention.js";
+import { expiryQueueKey, lifecycleGenerationFor, refreshSavedGameExpiryQueue } from "./rtdbRetention.js";
 import { shellSavedQueueEntry } from "./retentionCoverage.js";
-import { isShellSavedRecord } from "./retentionSchemas.js";
+import { isBoundedSavedPlayGame, isShellSavedRecord } from "./retentionSchemas.js";
+import { authoritativeTimestamp, countRecordedLegalPlies, pruneEmptyRtdbObjects, resolveSavedGameLifecycle, stampByteLength } from "./retentionLifecycle.js";
 
 const MAX_DRAWINGS = 48;
 const MAX_VIEW_BYTES = 20 * 1024;
@@ -45,12 +44,52 @@ export function sanitizeTeacherView(source) {
     incorrectCount: Number(source?.incorrectCount || 0),
     rating: typeof source?.rating === "string" || typeof source?.rating === "number" ? source.rating : null,
     balance: Number(source?.balance || 0),
-    playTraining: source?.playTraining?.adminScore ? {
-      adminScore: source.playTraining.adminScore,
+    playTraining: source?.playTraining?.adminScore || source?.playTraining?.session ? {
+      adminScore: source.playTraining.adminScore || null,
       session: source.playTraining.session ? {
+        enabled: source.playTraining.session.enabled === true,
+        scoreOnly: source.playTraining.session.scoreOnly === true,
+        opportunityValidationEnabled: source.playTraining.session.opportunityValidationEnabled === true,
+        studentOpportunityDetectionEnabled: source.playTraining.session.studentOpportunityDetectionEnabled === true,
+        trainingColor: source.playTraining.session.trainingColor === "white" || source.playTraining.session.trainingColor === "black" ? source.playTraining.session.trainingColor : null,
+        gameId: source.playTraining.session.gameId || null,
+        roomId: source.playTraining.session.roomId || null,
+        level: source.playTraining.session.level || null,
+        originalFen: source.playTraining.session.originalFen || null,
+        phase: source.playTraining.session.phase || null,
+        stageLabel: String(source.playTraining.session.stageLabel || "").slice(0, 128),
         topic: String(source.playTraining.session.topic || "").slice(0, 64),
+        status: String(source.playTraining.session.status || "").slice(0, 32),
         updatedAt: Number(source.playTraining.session.updatedAt || 0),
-        status: String(source.playTraining.session.status || "").slice(0, 32)
+        opportunities: Array.isArray(source.playTraining.session.opportunities)
+          ? source.playTraining.session.opportunities.map((opportunity) => ({
+              id: opportunity?.id || "",
+              name: opportunity?.name || ""
+            }))
+          : [],
+        submissions: Array.isArray(source.playTraining.session.submissions)
+          ? source.playTraining.session.submissions.map((submission) => ({
+              submissionId: submission?.submissionId || null,
+              topicId: submission?.topicId || null,
+              opportunityName: submission?.opportunityName || null,
+              from: submission?.from || null,
+              to: submission?.to || null,
+              promotion: submission?.promotion || null,
+              san: submission?.san || null,
+              attemptedSan: submission?.attemptedSan || null,
+              chessLegal: submission?.chessLegal ?? null,
+              resultStatus: submission?.resultStatus || null
+            }))
+          : [],
+        engineAnalysis: source.playTraining.session.engineAnalysis || null,
+        scores: source.playTraining.session.scores || null,
+        scoresByPly: source.playTraining.session.scoresByPly || null,
+        turnKey: source.playTraining.session.turnKey || null,
+        currentOpportunity: source.playTraining.session.currentOpportunity || null,
+        decisionMove: source.playTraining.session.decisionMove || null,
+        decisionCandidate: source.playTraining.session.decisionCandidate || null,
+        decisionTurnKey: source.playTraining.session.decisionTurnKey || null,
+        decisionOriginalFen: source.playTraining.session.decisionOriginalFen || null
       } : null
     } : null
   };
@@ -109,37 +148,21 @@ export const onStudentLiveBoardWritten = onValueWritten("/adminWatchIndex/studen
   if (source) await publishStudentView(studentUid, source);
 });
 
-// Mark an unfinished canonical game as reviewable when its last claimed local
-// session disconnects. This is one lifecycle write per session end, rather
-// than an invocation for each move; the status trigger below refreshes the
-// compact Teacher Panel index with the final offline position.
+// Browser close, refresh, and network disconnect MUST NOT mark the latest
+// resumable game as LEFT. Keep this trigger as a harmless no-op rather than
+// mutating savedPlayGames status when an active tab disconnects.
 export const onLocalGameSessionRemoved = onValueWritten(
   "/users/{studentUid}/playTraining/localGames/{gameId}/activeSessions/{sessionId}", async (event) => {
     if (!event.data.before.exists() || event.data.after.exists()) return;
-    const { studentUid, gameId } = event.params;
-    const localRef = db().ref(`users/${studentUid}/playTraining/localGames/${gameId}`);
-    const local = (await localRef.get()).val();
-    if (!local || local.meta?.kind !== "local" || local.meta?.gameId !== gameId
-      || local.meta?.status !== "active" || Object.keys(local.activeSessions || {}).length) return;
-    const reviewRef = db().ref(`liveBoards/${studentUid}/savedPlayGames/${gameId}`);
-    await reviewRef.transaction((current) => {
-      if (!current || current.gameId !== gameId || current.status !== "active" || current.finished !== false
-        || current.fen !== local.gameState?.fen || !Array.isArray(current.moveHistory)) return current;
-      const next = { ...current, status: "left", updatedAt: Number(local.meta.lastActivityAt) || Number(current.updatedAt) };
-      // Wave 4: re-marking the review copy must keep its byte stamp exact.
-      if (next.retentionSchemaVersion === 1 && stampSavedGameRetentionBytes(next) > 400 * 1024) return current;
-      return next;
-    }, undefined, false);
   }
 );
 
 // Wave 4 creation-time coverage: stamp a trusted startedAt on a newly
 // created saved game (or scores shell) unless the writer already supplied a
-// valid one, and keep retentionBytes exact so the record is queueable. The
-// transaction is hash-free field validation: it only fills absent lifecycle
-// fields on an active/shell record and never overwrites lifecycle/migration
-// stamps, so legacy records keep their existing generation semantics.
+// valid one, and keep retentionBytes exact so the record is queueable.
 export async function stampSavedGameStartedAt({ database, uid, gameId, now = Date.now() }) {
+  const fence = (await database.ref(`retentionFences/savedPlayGames/${uid}/${gameId}`).get()).val();
+  if (fence?.status === "deleted") return { stamped: false, record: null };
   const ref = database.ref(`liveBoards/${uid}/savedPlayGames/${gameId}`);
   let applied = false;
   const tx = await ref.transaction((current) => {
@@ -149,14 +172,14 @@ export async function stampSavedGameStartedAt({ database, uid, gameId, now = Dat
     if (current.gameId !== undefined && current.gameId !== gameId) return current;
     const isFull = current.status === "active" && current.finished === false;
     if (!isFull && !isShellSavedRecord(current)) return current;
-    if (current.retentionLifecycleAt) return current;
+    if (current.retentionLifecycleAt || current.retentionSchemaVersion === 2) return current;
     if (current.retentionMigrationVersion === 1 && Number.isSafeInteger(Number(current.retentionMigrationAt))) return current;
     const hasStartedAt = Number.isSafeInteger(Number(current.startedAt)) && Number(current.startedAt) > 0;
-    const startedAt = hasStartedAt ? Number(current.startedAt) : now;
-    const probe = { ...current, gameId, startedAt, retentionSchemaVersion: 1, retentionBytes: 0 };
+    const startedAt = hasStartedAt ? authoritativeTimestamp(current.startedAt, now) : now;
+    const probe = pruneEmptyRtdbObjects({ ...current, gameId, startedAt, retentionSchemaVersion: current.retentionSchemaVersion || 1, retentionBytes: 0 }) || { ...current, gameId, startedAt, retentionSchemaVersion: 1, retentionBytes: 0 };
     const size = stampSavedGameRetentionBytes(probe);
     if (size > 400 * 1024) return current;
-    if (hasStartedAt && current.gameId === gameId && current.retentionSchemaVersion === 1
+    if (hasStartedAt && current.gameId === gameId && current.retentionSchemaVersion === probe.retentionSchemaVersion
       && current.retentionBytes === probe.retentionBytes) return current;
     applied = true;
     return probe;
@@ -168,15 +191,14 @@ export const onSavedPlayGameWritten = onValueWritten("/liveBoards/{studentUid}/s
   const { studentUid, gameId } = event.params;
   const indexPath = `adminWatchIndex/savedGames/${studentUid}/${gameId}`;
   const directoryPath = `managementDirectory/savedPlayGames/${studentUid}/${gameId}`;
-  let source = (await db().ref(`liveBoards/${studentUid}/savedPlayGames/${gameId}`).get()).val();
-  console.log(`[onSavedPlayGameWritten] ${studentUid}/${gameId} source:`, JSON.stringify(source));
+  const sourceRef = db().ref(`liveBoards/${studentUid}/savedPlayGames/${gameId}`);
+  let source = (await sourceRef.get()).val();
   const [marker, retentionFence] = await Promise.all([
     db().ref(`managementDeletedPlayGames/${studentUid}/${gameId}`).get(),
     db().ref(`retentionFences/savedPlayGames/${studentUid}/${gameId}`).get()
   ]);
-  console.log(`[onSavedPlayGameWritten] ${studentUid}/${gameId} marker:`, marker.val(), "fence:", retentionFence.exists());
-  if (marker.val()?.status === "deleted" || retentionFence.exists() || !isBoundedGameId(gameId) || !isBoundedSavedPlayGame(source, gameId)) {
-    console.log(`[onSavedPlayGameWritten] ${studentUid}/${gameId} early return: marker.deleted=${marker.val()?.status === "deleted"}, fence=${retentionFence.exists()}, boundedId=${isBoundedGameId(gameId)}, boundedGame=${isBoundedSavedPlayGame(source, gameId)}`);
+  if (marker.val()?.status === "deleted" || retentionFence.val()?.status === "deleted" || retentionFence.exists() && source === null
+    || !isBoundedGameId(gameId) || !isBoundedSavedPlayGame(source, gameId)) {
     await db().ref().update({ [indexPath]: null, [directoryPath]: null });
     return;
   }
@@ -187,96 +209,126 @@ export const onSavedPlayGameWritten = onValueWritten("/liveBoards/{studentUid}/s
     const stamped = await stampSavedGameStartedAt({ database: db(), uid: studentUid, gameId, now: trustedNow });
     if (stamped.record) source = stamped.record;
   }
-  // Priority: completedAt (verified completion) > updatedAt > event.time >
-  // Date.now(), except client stamps implausibly far from the trusted event
-  // time are clamped to it so a skewed client clock cannot defer expiry.
-  const clientLifecycleAt = Number(source?.completedAt || source?.updatedAt || 0);
-  const lifecycleAt = clientLifecycleAt > 0 && trustedNow > 0
-    && (clientLifecycleAt > trustedNow + 300_000 || clientLifecycleAt < trustedNow - 86_400_000)
-    ? trustedNow
-    : (clientLifecycleAt || trustedNow);
-  console.log(`[onSavedPlayGameWritten] ${studentUid}/${gameId} beforeStatus=${beforeStatus}, source.status=${source?.status}, source.finished=${source?.finished}, source.retentionLifecycleAt=${source?.retentionLifecycleAt}, lifecycleAt=${lifecycleAt}, verifiedBoard=${verifiedFinishedBoard(source)}`);
-  if (source?.status === "finished" && source.finished === true && !source.retentionLifecycleAt
-    && beforeStatus !== "finished"
-    && Number.isSafeInteger(lifecycleAt) && lifecycleAt > 0 && verifiedFinishedBoard(source)) {
-    const sourceRef = db().ref(`liveBoards/${studentUid}/savedPlayGames/${gameId}`);
-    let committed = false;
-    for (let attempt = 0; attempt < 3 && !committed; attempt += 1) {
-      const current = (await sourceRef.get()).val();
-      console.log(`[onSavedPlayGameWritten] ${studentUid}/${gameId} direct read attempt ${attempt}: current=`, current ? "exists" : "null");
-      if (!current || current.gameId !== gameId || current.status !== "finished" || current.finished !== true
-        || current.retentionLifecycleAt || !verifiedFinishedBoard(current)) {
-        console.log(`[onSavedPlayGameWritten] ${studentUid}/${gameId} direct update abort:`, {
-          noCurrent: !current,
-          gameIdMismatch: current?.gameId !== gameId,
-          statusNotFinished: current?.status !== "finished",
-          finishedNotTrue: current?.finished !== true,
-          hasLifecycleAt: !!current?.retentionLifecycleAt,
-          verifiedBoardFail: current ? !verifiedFinishedBoard(current) : false
-        });
-        if (attempt < 2) {
-          await new Promise((r) => setTimeout(r, 50 * (attempt + 1)));
+
+  const lifecycleAt = authoritativeTimestamp(
+    source?.completedAt || source?.leftAt || source?.updatedAt,
+    trustedNow,
+    validLifecycleTime(source?.startedAt) ? Number(source.startedAt) : 0
+  );
+
+  // Convert finished or explicitly LEFT records into canonical compact review records
+  // (or immediately delete LEFT games below 30 verified legal plies).
+  if ((source?.status === "finished" && source.finished === true && source.retentionSchemaVersion !== 2)
+    || (source?.status === "left" && source.finished === false && source.retentionSchemaVersion !== 2)) {
+    const targetStatus = source.status === "finished" ? "finished" : "left";
+    const disposition = resolveSavedGameLifecycle({ uid: studentUid, gameId, source, targetStatus, now: lifecycleAt });
+    const oldGeneration = lifecycleGenerationFor("savedPlayGames", gameId, source);
+    const oldQueueKey = oldGeneration ? expiryQueueKey("savedPlayGames", gameId, oldGeneration, studentUid) : null;
+
+    if (disposition.action === "delete-immediately") {
+      await withLocalGameMutationLock({ database: db(), uid: studentUid, gameId, waitForReleaseMs: 2_500 }, async () => {
+        await db().ref(`retentionFences/savedPlayGames/${studentUid}/${gameId}`).transaction((curr) => (
+          curr?.status === "deleted" ? curr : { status: "deleted", deletedAt: trustedNow, reason: disposition.reason, generation: oldGeneration || `${gameId}:short:${trustedNow}` }
+        ), undefined, false);
+        const liveSavedPlay = (await db().ref(`liveBoards/${studentUid}/savedPlay/gameId`).get()).val();
+        const updates = {
+          [`liveBoards/${studentUid}/savedPlayGames/${gameId}`]: null,
+          [`users/${studentUid}/playTraining/localGames/${gameId}`]: null,
+          [indexPath]: null,
+          [directoryPath]: null,
+          ...(oldQueueKey ? { [`expiryQueue/${oldQueueKey}`]: null } : {}),
+          ...(liveSavedPlay === gameId ? { [`liveBoards/${studentUid}/savedPlay`]: null } : {})
+        };
+        await db().ref("/").update(updates);
+        await db().ref(`users/${studentUid}/playTraining/index`).transaction((curr) => (
+          curr?.currentLocalGameId === gameId ? { ...curr, currentLocalGameId: null, updatedAt: trustedNow } : curr
+        ), undefined, false);
+      });
+      return;
+    }
+
+    if (disposition.action === "compact-retain") {
+      const tx = await sourceRef.transaction((current) => {
+        if (current == null) return null;
+        if (current.gameId !== gameId || current.status !== source.status) return;
+        if (current.retentionSchemaVersion === 2 && current.retentionLifecycleAt) return current;
+        const mergedSource = {
+          ...current,
+          scoresByPly: { ...(source.scoresByPly || {}), ...(current.scoresByPly || {}) }
+        };
+        const rebuilt = resolveSavedGameLifecycle({ uid: studentUid, gameId, source: mergedSource, targetStatus, now: lifecycleAt });
+        return rebuilt.action === "compact-retain" ? rebuilt.reviewRecord : current;
+      }, undefined, false);
+      if (tx.committed && tx.snapshot.exists()) {
+        source = tx.snapshot.val();
+        if (oldQueueKey) {
+          const newGen = lifecycleGenerationFor("savedPlayGames", gameId, source);
+          const newKey = newGen ? expiryQueueKey("savedPlayGames", gameId, newGen, studentUid) : null;
+          if (newKey && newKey !== oldQueueKey) {
+            await db().ref(`expiryQueue/${oldQueueKey}`).remove();
+          }
         }
-        continue;
-      }
-      const next = { ...current, retentionLifecycleAt: lifecycleAt, retentionSchemaVersion: 1, retentionBytes: 0 };
-      const size = stampSavedGameRetentionBytes(next);
-      if (size > 400 * 1024) {
-        console.log(`[onSavedPlayGameWritten] ${studentUid}/${gameId} direct update abort: size ${size} > 400KB`);
-        break;
-      }
-      await sourceRef.update(next);
-      committed = true;
-      console.log(`[onSavedPlayGameWritten] ${studentUid}/${gameId} direct update committed`);
-      source = (await sourceRef.get()).val() || source;
-    }
-    if (!committed) {
-      console.warn(`onSavedPlayGameWritten: direct update did not commit for ${studentUid}/${gameId} after retries`);
-    }
-    if (validLifecycleTime(source.retentionLifecycleAt)) {
-      if (verifiedFinishedBoard(source)) {
-        await withLocalGameMutationLock({ database: db(), uid: studentUid, gameId }, async () => {
-          const localRef = db().ref(`users/${studentUid}/playTraining/localGames/${gameId}`);
-          await localRef.transaction((current) => {
-            if (!current || current.meta?.kind !== "local" || current.meta?.gameId !== gameId
-              || current.meta?.status !== "ended" || current.gameState?.fen !== source.fen
-              || !Array.isArray(current.gameState?.moveHistory) || !current.gameState.moveHistory.length) return;
-            return { ...current, gameState: { ...current.gameState, moveHistory: [] },
-              meta: { ...current.meta, reviewGamePath: `liveBoards/${studentUid}/savedPlayGames/${gameId}` } };
-          }, undefined, false);
+        // Decision 2: immediately remove redundant localGames record after canonical review verification.
+        await withLocalGameMutationLock({ database: db(), uid: studentUid, gameId, waitForReleaseMs: 2_500 }, async () => {
+          const liveSavedPlayId = (await db().ref(`liveBoards/${studentUid}/savedPlay/gameId`).get()).val();
+          const localSnap = await db().ref(`users/${studentUid}/playTraining/localGames/${gameId}`).get();
+          const cleanupUpdates = {};
+          if (localSnap.exists()) cleanupUpdates[`users/${studentUid}/playTraining/localGames/${gameId}`] = null;
+          if (liveSavedPlayId === gameId) cleanupUpdates[`liveBoards/${studentUid}/savedPlay`] = null;
+          if (Object.keys(cleanupUpdates).length) await db().ref("/").update(cleanupUpdates);
+          await db().ref(`users/${studentUid}/playTraining/index`).transaction((curr) => (
+            curr?.currentLocalGameId === gameId ? { ...curr, currentLocalGameId: null, updatedAt: trustedNow } : curr
+          ), undefined, false);
         });
       }
     }
   }
-  const summary = summarizeAdminSavedGame(studentUid, gameId, source);
-  if (!summary) {
-    await db().ref().update({ [indexPath]: null, [directoryPath]: null });
-    return;
+
+  let boardEmail = source.email || "";
+  let boardLabel = source.label || "";
+  if (!boardEmail && !boardLabel) {
+    const [emailSnap, labelSnap] = await Promise.all([
+      db().ref(`liveBoards/${studentUid}/email`).get(),
+      db().ref(`liveBoards/${studentUid}/label`).get()
+    ]);
+    boardEmail = emailSnap.val() || "";
+    boardLabel = labelSnap.val() || "";
   }
-  const directoryEntry = {
-    gameId,
-    finished: source.finished === true,
-    status: source.status,
-    updatedAt: Number(source.updatedAt || 0),
-    moveCount: summary.moveCount
-  };
-  await db().ref().update({ [indexPath]: summary, [directoryPath]: directoryEntry });
-  // Wave 4: refreshes creation/finish/left transitions into the expiry queue
-  // (active records are queued from startedAt; finished records from the
-  // lifecycle stamp written above). No-op for records without coverage.
+  const summary = summarizeAdminSavedGame(studentUid, gameId, source, source.updatedAt, boardEmail, boardLabel);
+  if (!summary || (Number.isFinite(Number(summary.reviewExpiresAt)) && Number(summary.reviewExpiresAt) > 0 && Number(summary.reviewExpiresAt) <= Date.now())) {
+    await db().ref().update({ [indexPath]: null, [directoryPath]: null });
+  } else {
+    const directoryEntry = {
+      gameId,
+      finished: source.finished === true,
+      status: source.status,
+      updatedAt: Number(source.updatedAt || 0),
+      moveCount: summary.moveCount
+    };
+    await db().ref().update({ [indexPath]: summary, [directoryPath]: directoryEntry });
+  }
   await refreshSavedGameExpiryQueue(studentUid, gameId, source, db());
 });
 
 // Wave 4: scoresByPly mirror writes can create a saved-game shell before (or
-// without) the canonical record. Stamp it at creation and enroll the shell
-// expiry entry immediately instead of waiting for scheduled coverage.
+// without) the canonical record. Guard against retentionFences to prevent
+// delayed writes from resurrecting deleted games.
 export const onSavedPlayGameScoresWritten = onValueWritten("/liveBoards/{studentUid}/savedPlayGames/{gameId}/scoresByPly", async (event) => {
   const { studentUid, gameId } = event.params;
   if (!event.data.after.exists()) return;
+  const fence = (await db().ref(`retentionFences/savedPlayGames/${studentUid}/${gameId}`).get()).val();
+  if (fence?.status === "deleted") {
+    await db().ref(`liveBoards/${studentUid}/savedPlayGames/${gameId}`).remove().catch(() => {});
+    return;
+  }
   const eventTime = Date.parse(event.time);
   const now = Number.isSafeInteger(eventTime) && eventTime > 0 ? eventTime : Date.now();
   const { record } = await stampSavedGameStartedAt({ database: db(), uid: studentUid, gameId, now });
   if (!record) return;
+  if (record.retentionSchemaVersion === 2 || record.status === "finished" || record.status === "left") {
+    await refreshSavedGameExpiryQueue(studentUid, gameId, record, db());
+    return;
+  }
   const entry = shellSavedQueueEntry(studentUid, gameId, record);
   if (entry) await db().ref(`expiryQueue/${entry.key}`).set(entry.value);
 });
@@ -286,28 +338,12 @@ function validLifecycleTime(value) {
 }
 
 function stampSavedGameRetentionBytes(record) {
-  record.retentionBytes = 0;
-  for (let index = 0; index < 4; index += 1) {
-    const size = Buffer.byteLength(JSON.stringify(record), "utf8");
-    if (record.retentionBytes === size) return size;
-    record.retentionBytes = size;
-  }
-  return Buffer.byteLength(JSON.stringify(record), "utf8");
+  return stampByteLength(record, record);
 }
 
 function verifiedFinishedBoard(record) {
-  const history = Array.isArray(record?.moveHistory) ? record.moveHistory
-    : record?.moveHistory && typeof record.moveHistory === "object" ? Object.values(record.moveHistory) : null;
-  if (typeof record?.fen !== "string" || typeof record?.startingFen !== "string"
-    || !history || history.length > 500) return false;
-  try {
-    const chess = new Chess(record.startingFen);
-    for (const move of history) {
-      if (!move || typeof move.from !== "string" || typeof move.to !== "string"
-        || !chess.move({ from: move.from, to: move.to, ...(move.promotion ? { promotion: move.promotion } : {}) })) return false;
-    }
-    return chess.fen() === record.fen && chess.isGameOver();
-  } catch { return false; }
+  const replay = countRecordedLegalPlies(record);
+  return replay.status === "verified" && replay.isGameOver;
 }
 
 function isBoundedGameId(gameId) {

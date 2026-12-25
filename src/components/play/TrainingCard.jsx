@@ -9,6 +9,7 @@ function TrainingCard({
   onToggleTraining,
   onLevelChange,
   onOpenPanel,
+  onNewLocalGame = null,
 }) {
   const [levelDraft, setLevelDraft] = useState(String(trainingLevel ?? 3));
 
@@ -72,10 +73,15 @@ function TrainingCard({
           />
         </label>
       </div>
-      <div style={{ marginTop: 8 }}>
+      <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" onClick={onOpenPanel} data-testid="training-open-panel">
           {trainingEnabled ? 'Open Training Panel' : 'Training Settings'}
         </button>
+        {onNewLocalGame ? (
+          <button type="button" onClick={onNewLocalGame} data-testid="play-new-game">
+            New Game
+          </button>
+        ) : null}
       </div>
     </div>
   );

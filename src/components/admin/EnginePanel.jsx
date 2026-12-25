@@ -4,6 +4,7 @@ import { analyzePosition, validateSubmissionBatch } from "../../services/opportu
 import { writeAdminSearchAccuracyMirror } from "../../services/playTrainingService.js";
 import { assessSubmissionLegality } from "../../utils/opportunityRules/chessHelpers.js";
 import TrainingScoreResult from "../shared/TrainingScoreResult.jsx";
+import { decisionBelongsToTurn } from "../../utils/playTrainingSession.js";
 
 const SEARCH_SCORE_EXCLUDED_TOPIC_IDS = new Set(["development", "pawn-spacing-advantage"]);
 const MISSED_LIST_EXCLUDED_TOPIC_IDS = new Set(["pawn-spacing-advantage"]);
@@ -522,10 +523,11 @@ function EnginePanel({
                 const detection = detectedMissedByUid.get(uid) || { available: false, missed: [] };
                 const submissions = Array.isArray(session.submissions) ? session.submissions : [];
                 const missed = detection.missed;
-                const decision = session.decisionMove || session.decisionCandidate || null;
+                const decisionBelongs = decisionBelongsToTurn({ turnKey: session.turnKey, decisionTurnKey: session.decisionTurnKey });
+                const decision = (decisionBelongs ? session.decisionMove : null) || session.decisionCandidate || null;
                 const studentScores = session.scores || {};
                 const liveEngineAnalysis = session.engineAnalysis?.turnKey === session.turnKey ? session.engineAnalysis : null;
-                const hasCurrentDecisionScore = ["cpl-exp-v1", "win-probability-v1"].includes(studentScores.decisionScoreMethod);
+                const hasCurrentDecisionScore = decisionBelongs && ["cpl-exp-v1", "win-probability-v1"].includes(studentScores.decisionScoreMethod);
                 // Play computes the scores locally and mirrors them with its
                 // training session; Admin displays that same result.
                 const scores = {

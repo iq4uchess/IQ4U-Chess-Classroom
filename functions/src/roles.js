@@ -84,19 +84,19 @@ export async function listAuthorizationAccounts(request) {
     if (!email) {
       email = (await db().ref(`profiles/${user.uid}/email`).get()).val() || "";
     }
-    return {
-      uid: user.uid,
-      email,
-      disabled: user.disabled,
-      anonymous: user.providerData.length === 0,
-      providers: user.providerData.map((provider) => provider.providerId),
-      accountStatus: authz.accountStatus && authz.accountStatus !== "missing"
-        ? authz.accountStatus
-        : user.disabled ? "disabled" : "active",
-      roles: authz.roles || {},
-      lessonPermissions: authz.lessonPermissions || {},
-      lessonPermissionRevision: Number(authz.lessonPermissionRevision || 0),
-      pendingLifecycleOperation: authz.pendingLifecycleOperation ? {
+      return {
+        uid: user.uid,
+        email,
+        disabled: user.disabled,
+        anonymous: user.providerData.length === 0,
+        providers: user.providerData.map((provider) => provider.providerId),
+        accountStatus: authz.accountStatus && authz.accountStatus !== "missing"
+          ? authz.accountStatus
+          : user.disabled ? "disabled" : "active",
+        roles: authz.roles || {},
+        lessonPermissions: authz.lessonPermissions || {},
+        lessonPermissionRevision: Number(authz.lessonPermissionRevision || 0),
+        pendingLifecycleOperation: authz.pendingLifecycleOperation ? {
         operationId: authz.pendingLifecycleOperation.operationId,
         action: authz.pendingLifecycleOperation.action,
         phase: authz.pendingLifecycleOperation.phase,
@@ -187,117 +187,6 @@ export async function listTeacherAssignments(request) {
   return { assignments };
 }
 
-async function finalizeLessonPermissionOperation(targetUid, pending) {
-  const auditPath = `authorization/lessonPermissionAudit/${targetUid}/${pending.eventKey}`;
-  await db().ref(auditPath).transaction((current) => current || pending.event, undefined, false);
-  const event = (await db().ref(auditPath).get()).val();
-  if (event?.requestHash !== pending.requestHash || event?.operationId !== pending.operationId) {
-    throw new HttpsError("data-loss", "Lesson permission audit verification failed.");
-  }
-  const receipt = {
-    callerUid: pending.callerUid,
-    targetUid,
-    operationId: pending.operationId,
-    requestHash: pending.requestHash,
-    permissions: pending.event.permissionsAfter,
-    completedAt: pending.event.createdAt
-  };
-  await writeVerifiedReceipt(receiptPath(pending.callerUid, pending.operationId), receipt);
-  const accountRef = db().ref(`authorization/users/${targetUid}`);
-  await accountRef.transaction((current) => {
-    const account = current || {};
-    const op = account.pendingLessonPermissionOperation;
-    if (op?.operationId !== pending.operationId || op.requestHash !== pending.requestHash) return;
-    const next = { ...account };
-    delete next.pendingLessonPermissionOperation;
-    return next;
-  }, undefined, false);
-  return receipt;
-}
-
-export async function setTeacherLessonPermissions(request) {
-  const callerUid = requireCaller(request);
-  await requireRole(callerUid, "platformAdmin", request.auth.token);
-  const targetUid = String(request.data?.targetUid || "");
-  const operationId = requireOperationId(request.data?.operationId);
-  const expectedRevision = typeof request.data?.expectedRevision === "string" ? request.data.expectedRevision : null;
-  const permissions = request.data?.permissions;
-  if (!targetUid) {
-    throw new HttpsError("invalid-argument", "A target UID is required.");
-  }
-  if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
-    throw new HttpsError("invalid-argument", "A permissions object is required.");
-  }
-  const granted = {};
-  for (const [levelId, value] of Object.entries(permissions)) {
-    if (!APPROVED_LEVEL_IDS.includes(levelId)) {
-      throw new HttpsError("invalid-argument", `Unknown lesson level id: ${levelId}.`);
-    }
-    if (value !== true) {
-      throw new HttpsError("invalid-argument", `Invalid permission value for level: ${levelId}.`);
-    }
-    granted[levelId] = true;
-  }
-
-  const targetAuth = await authAdmin().getUser(targetUid).catch(() => null);
-  if (!targetAuth || targetAuth.disabled || !targetAuth.providerData.some((provider) => provider.providerId === "password")) {
-    throw new HttpsError("failed-precondition", "Target must be an enabled password-provider account.");
-  }
-
-  const requestHash = sha256({ callerUid, targetUid, granted });
-  const receiptRef = db().ref(receiptPath(callerUid, operationId));
-  const existingReceipt = (await receiptRef.get()).val();
-  if (existingReceipt) {
-    if (existingReceipt.requestHash !== requestHash) {
-      throw new HttpsError("already-exists", "operationId was used with a different permission request.");
-    }
-    const pending = (await db().ref(`authorization/users/${targetUid}/pendingLessonPermissionOperation`).get()).val();
-    if (pending?.operationId === operationId && pending.requestHash === requestHash) {
-      return finalizeLessonPermissionOperation(targetUid, pending);
-    }
-    return existingReceipt;
-  }
-
-  const accountRef = db().ref(`authorization/users/${targetUid}`);
-  const before = (await accountRef.get()).val() || {};
-  if (before.roles?.teacher !== true) {
-    throw new HttpsError("failed-precondition", "Target account must hold the Teacher role.");
-  }
-  if (before.accountStatus && before.accountStatus !== "active" && before.accountStatus !== "missing") {
-    throw new HttpsError("failed-precondition", "Target account must be active.");
-  }
-  if (expectedRevision && Number(before.lessonPermissionRevision || 0) !== Number(expectedRevision)) {
-    throw new HttpsError("aborted", "Permission set has changed; reload and retry.");
-  }
-  if (before.pendingLessonPermissionOperation) {
-    const pending = before.pendingLessonPermissionOperation;
-    if (pending.operationId === operationId && pending.requestHash === requestHash) {
-      return finalizeLessonPermissionOperation(targetUid, pending);
-    }
-    const priorReceipt = await finalizeLessonPermissionOperation(targetUid, pending);
-    if (!priorReceipt) throw new HttpsError("unavailable", "Prior lesson-permission operation requires recovery.");
-  }
-
-  const tx = await accountRef.transaction((current) => {
-    const account = current || {};
-    if (account.roles?.teacher !== true) return;
-    if (account.accountStatus && account.accountStatus !== "active" && account.accountStatus !== "missing") return;
-    if (account.pendingLessonPermissionOperation) return;
-    if (expectedRevision && Number(account.lessonPermissionRevision || 0) !== Number(expectedRevision)) return;
-    const next = { ...account };
-    next.lessonPermissions = Object.keys(granted).length ? { ...granted } : undefined;
-    next.lessonPermissionRevision = Number(account.lessonPermissionRevision || 0) + 1;
-    next.pendingLessonPermissionOperation = {
-      operationId, callerUid, requestHash,
-      eventKey: sha256({ callerUid, operationId, targetUid }),
-      event: { callerUid, targetUid, operationId, requestHash, permissionsBefore: account.lessonPermissions || {}, permissionsAfter: granted, createdAt: Date.now() }
-    };
-    return next;
-  }, undefined, false);
-  if (!tx.committed) throw new HttpsError("aborted", "Account changed or another permission operation is pending.");
-  return finalizeLessonPermissionOperation(targetUid, tx.snapshot.val().pendingLessonPermissionOperation);
-}
-
 export async function setTrustedRole(request) {
   const callerUid = requireCaller(request);
   await requireRole(callerUid, "platformAdmin", request.auth.token);
@@ -357,7 +246,7 @@ export async function setTrustedRole(request) {
       ...account,
       accountStatus: "active",
       roles: { student: true },
-      ...(role === "teacher" ? { lessonPermissions: undefined } : {}),
+      lessonPermissions: undefined,
       pendingRoleOperation: {
         operationId, callerUid, requestHash,
         eventKey: sha256({ callerUid, operationId, targetUid, role, action }),
@@ -367,4 +256,235 @@ export async function setTrustedRole(request) {
   }, undefined, false);
   if (!tx.committed) throw new HttpsError("aborted", "Account roles changed or another role operation is pending.");
   return finalizeRoleOperation(targetUid, tx.snapshot.val().pendingRoleOperation, request.auth.token);
+}
+
+async function finalizeLessonPermissionOperation(targetUid, pending) {
+  const auditPath = `authorization/lessonPermissionAudit/${targetUid}/${pending.eventKey}`;
+  await db().ref(auditPath).transaction((current) => current || pending.event, undefined, false);
+  const event = (await db().ref(auditPath).get()).val();
+  if (event?.requestHash !== pending.requestHash || event?.operationId !== pending.operationId) {
+    throw new HttpsError("data-loss", "Lesson permission audit verification failed.");
+  }
+  const receipt = {
+    callerUid: pending.callerUid,
+    targetUid,
+    operationId: pending.operationId,
+    requestHash: pending.requestHash,
+    permissions: pending.event.permissionsAfter || {},
+    completedAt: pending.event.createdAt
+  };
+  await writeVerifiedReceipt(receiptPath(pending.callerUid, pending.operationId), receipt);
+  const accountRef = db().ref(`authorization/users/${targetUid}`);
+  const beforeFinalize = (await accountRef.get()).val() || {};
+  await accountRef.transaction((current) => {
+    const account = current || beforeFinalize || {};
+    const op = account.pendingLessonPermissionOperation;
+    if (!op) return;
+    if (op.operationId !== pending.operationId || op.requestHash !== pending.requestHash) return;
+    const next = { ...account };
+    delete next.pendingLessonPermissionOperation;
+    return next;
+  }, undefined, false);
+  return receipt;
+}
+
+export async function setTeacherLessonPermissions(request) {
+  const callerUid = requireCaller(request);
+  await requireRole(callerUid, "platformAdmin", request.auth.token);
+  const targetUid = String(request.data?.targetUid || "");
+  const operationId = requireOperationId(request.data?.operationId);
+  const expectedRevisionRaw = request.data?.expectedRevision;
+  let expectedRevision = 0;
+  if (expectedRevisionRaw !== undefined && expectedRevisionRaw !== null) {
+    const parsed = Number(expectedRevisionRaw);
+    if (!Number.isSafeInteger(parsed) || parsed < 0) {
+      throw new HttpsError("invalid-argument", "expectedRevision must be a non-negative integer.");
+    }
+    expectedRevision = parsed;
+  }
+  const permissions = request.data?.permissions;
+  if (!targetUid) {
+    throw new HttpsError("invalid-argument", "A target UID is required.");
+  }
+  if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
+    throw new HttpsError("invalid-argument", "A permissions object is required.");
+  }
+  const granted = {};
+  for (const [levelId, value] of Object.entries(permissions)) {
+    if (!APPROVED_LEVEL_IDS.includes(levelId)) {
+      throw new HttpsError("invalid-argument", `Unknown lesson level id: ${levelId}.`);
+    }
+    if (value !== true) {
+      throw new HttpsError("invalid-argument", `Invalid permission value for level: ${levelId}.`);
+    }
+    granted[levelId] = true;
+  }
+
+  const targetAuth = await authAdmin().getUser(targetUid).catch(() => null);
+  if (!targetAuth || targetAuth.disabled || !targetAuth.providerData.some((provider) => provider.providerId === "password")) {
+    throw new HttpsError("failed-precondition", "Target must be an enabled password-provider account.");
+  }
+
+  const requestHash = sha256({ callerUid, targetUid, granted });
+  const receiptRef = db().ref(receiptPath(callerUid, operationId));
+  const existingReceipt = (await receiptRef.get()).val();
+  if (existingReceipt) {
+    if (existingReceipt.requestHash !== requestHash) {
+      throw new HttpsError("already-exists", "operationId was used with a different permission request.");
+    }
+    const pending = (await db().ref(`authorization/users/${targetUid}/pendingLessonPermissionOperation`).get()).val();
+    if (pending?.operationId === operationId && pending.requestHash === requestHash) {
+      return finalizeLessonPermissionOperation(targetUid, pending);
+    }
+    return existingReceipt;
+  }
+
+  const accountRef = db().ref(`authorization/users/${targetUid}`);
+  const before = (await accountRef.get()).val() || {};
+  if (before.roles?.teacher !== true) {
+    throw new HttpsError("failed-precondition", "Target account must hold the Teacher role.");
+  }
+  if (before.accountStatus && before.accountStatus !== "active" && before.accountStatus !== "missing") {
+    throw new HttpsError("failed-precondition", "Target account must be active.");
+  }
+  if (Number(before.lessonPermissionRevision || 0) !== expectedRevision) {
+    throw new HttpsError("aborted", "Permission set has changed; reload and retry.");
+  }
+  if (before.pendingLessonPermissionOperation) {
+    const pending = before.pendingLessonPermissionOperation;
+    if (pending.operationId === operationId && pending.requestHash === requestHash) {
+      return finalizeLessonPermissionOperation(targetUid, pending);
+    }
+    const priorReceipt = await finalizeLessonPermissionOperation(targetUid, pending);
+    if (!priorReceipt) throw new HttpsError("unavailable", "Prior lesson-permission operation requires recovery.");
+    // Re-read account state after prior operation was finalized (pending op cleared)
+    const refreshed = (await accountRef.get()).val() || {};
+    Object.assign(before, refreshed);
+  }
+
+  const tx = await accountRef.transaction((current) => {
+    const account = current || before || {};
+    if (account.roles?.teacher !== true) return;
+    if (account.accountStatus && account.accountStatus !== "active" && account.accountStatus !== "missing") return;
+    if (account.pendingLessonPermissionOperation) return;
+    const currentRev = Number(account.lessonPermissionRevision || 0);
+    if (currentRev !== expectedRevision) return;
+    const next = { ...account };
+    if (Object.keys(granted).length) {
+      next.lessonPermissions = { ...granted };
+    } else {
+      delete next.lessonPermissions;
+    }
+    next.lessonPermissionRevision = currentRev + 1;
+    next.pendingLessonPermissionOperation = {
+      operationId, callerUid, requestHash,
+      eventKey: sha256({ callerUid, operationId, targetUid }),
+      event: { callerUid, targetUid, operationId, requestHash, permissionsBefore: account.lessonPermissions || {}, permissionsAfter: granted, createdAt: Date.now() }
+    };
+    return next;
+  }, undefined, false);
+  if (!tx.committed) throw new HttpsError("aborted", "Account changed or another permission operation is pending.");
+  const newRevision = tx.snapshot.val().lessonPermissionRevision;
+  await finalizeLessonPermissionOperation(targetUid, tx.snapshot.val().pendingLessonPermissionOperation);
+  return { lessonPermissionRevision: newRevision };
+}
+
+export async function setStudentLessonPermissions(request) {
+  const callerUid = requireCaller(request);
+  await requireRole(callerUid, "platformAdmin", request.auth.token);
+  const targetUid = String(request.data?.targetUid || "");
+  const operationId = requireOperationId(request.data?.operationId);
+  const expectedRevisionRaw = request.data?.expectedRevision;
+  let expectedRevision = 0;
+  if (expectedRevisionRaw !== undefined && expectedRevisionRaw !== null) {
+    const parsed = Number(expectedRevisionRaw);
+    if (!Number.isSafeInteger(parsed) || parsed < 0) {
+      throw new HttpsError("invalid-argument", "expectedRevision must be a non-negative integer.");
+    }
+    expectedRevision = parsed;
+  }
+  const permissions = request.data?.permissions;
+  if (!targetUid) {
+    throw new HttpsError("invalid-argument", "A target UID is required.");
+  }
+  if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
+    throw new HttpsError("invalid-argument", "A permissions object is required.");
+  }
+  const granted = {};
+  for (const [levelId, value] of Object.entries(permissions)) {
+    if (!APPROVED_LEVEL_IDS.includes(levelId)) {
+      throw new HttpsError("invalid-argument", `Unknown lesson level id: ${levelId}.`);
+    }
+    if (value !== true) {
+      throw new HttpsError("invalid-argument", `Invalid permission value for level: ${levelId}.`);
+    }
+    granted[levelId] = true;
+  }
+
+  const targetAuth = await authAdmin().getUser(targetUid).catch(() => null);
+  if (!targetAuth || targetAuth.disabled || !targetAuth.providerData.some((provider) => provider.providerId === "password")) {
+    throw new HttpsError("failed-precondition", "Target must be an enabled password-provider account.");
+  }
+
+  const requestHash = sha256({ callerUid, targetUid, granted });
+  const receiptRef = db().ref(receiptPath(callerUid, operationId));
+  const existingReceipt = (await receiptRef.get()).val();
+  if (existingReceipt) {
+    if (existingReceipt.requestHash !== requestHash) {
+      throw new HttpsError("already-exists", "operationId was used with a different permission request.");
+    }
+    const pending = (await db().ref(`authorization/users/${targetUid}/pendingLessonPermissionOperation`).get()).val();
+    if (pending?.operationId === operationId && pending.requestHash === requestHash) {
+      return finalizeLessonPermissionOperation(targetUid, pending);
+    }
+    return existingReceipt;
+  }
+
+  const accountRef = db().ref(`authorization/users/${targetUid}`);
+  const before = (await accountRef.get()).val() || {};
+  if (before.roles?.teacher === true || before.roles?.platformAdmin === true) {
+    throw new HttpsError("failed-precondition", "Target account must be a Student.");
+  }
+  if (before.accountStatus && before.accountStatus !== "active" && before.accountStatus !== "missing") {
+    throw new HttpsError("failed-precondition", "Target account must be active.");
+  }
+  if (Number(before.lessonPermissionRevision || 0) !== expectedRevision) {
+    throw new HttpsError("aborted", "Permission set has changed; reload and retry.");
+  }
+  if (before.pendingLessonPermissionOperation) {
+    const pending = before.pendingLessonPermissionOperation;
+    if (pending.operationId === operationId && pending.requestHash === requestHash) {
+      return finalizeLessonPermissionOperation(targetUid, pending);
+    }
+    const priorReceipt = await finalizeLessonPermissionOperation(targetUid, pending);
+    if (!priorReceipt) throw new HttpsError("unavailable", "Prior lesson-permission operation requires recovery.");
+    const refreshed = (await accountRef.get()).val() || {};
+    Object.assign(before, refreshed);
+  }
+
+  const tx = await accountRef.transaction((current) => {
+    const account = current || before || {};
+    if (account.roles?.teacher === true || account.roles?.platformAdmin === true) return;
+    if (account.accountStatus && account.accountStatus !== "active" && account.accountStatus !== "missing") return;
+    if (account.pendingLessonPermissionOperation) return;
+    const currentRev = Number(account.lessonPermissionRevision || 0);
+    if (currentRev !== expectedRevision) return;
+    const next = { ...account };
+    if (Object.keys(granted).length) {
+      next.lessonPermissions = { ...granted };
+    } else {
+      delete next.lessonPermissions;
+    }
+    next.lessonPermissionRevision = currentRev + 1;
+    next.pendingLessonPermissionOperation = {
+      operationId, callerUid, requestHash,
+      eventKey: sha256({ callerUid, operationId, targetUid }),
+      event: { callerUid, targetUid, operationId, requestHash, permissionsBefore: account.lessonPermissions || {}, permissionsAfter: granted, createdAt: Date.now() }
+    };
+    return next;
+  }, undefined, false);
+  if (!tx.committed) throw new HttpsError("aborted", "Account changed or another permission operation is pending.");
+  const newRevision = tx.snapshot.val().lessonPermissionRevision;
+  await finalizeLessonPermissionOperation(targetUid, tx.snapshot.val().pendingLessonPermissionOperation);
+  return { lessonPermissionRevision: newRevision };
 }

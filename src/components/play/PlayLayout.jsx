@@ -29,6 +29,7 @@ import ActionApprovalModal from "./ActionApprovalModal.jsx";
 import PromotionModal from "./PromotionModal.jsx";
 import GameResultOverlay from "./GameResultOverlay.jsx";
 import { getDrawReasonLabel } from "../../utils/gameOutcome.js";
+import { resolveLatestDecision } from "../../utils/playTrainingSession.js";
 
 export default function PlayLayout(props) {
   const {
@@ -164,6 +165,7 @@ export default function PlayLayout(props) {
     playTraining,
     trainingPanelOpen,
     setTrainingPanelOpen,
+    onNewLocalGame,
   } = props;
 
   const visibleTrainingResult = playTraining?.activeTurn?.completedTurn
@@ -176,20 +178,22 @@ export default function PlayLayout(props) {
     visibleTrainingResult?.decision,
     playTraining?.lastCompletedTurn?.decision,
   ].filter(Boolean);
+  const latestDecision = resolveLatestDecision(decisionScoreCandidates);
   const getLatestDecisionScore = (key, fallbackKey = null) => (
-    decisionScoreCandidates.find((result) => Number.isFinite(result[key]))?.[key]
-    ?? (fallbackKey ? decisionScoreCandidates.find((result) => Number.isFinite(result[fallbackKey]))?.[fallbackKey] : null)
-    ?? null
+    Number.isFinite(latestDecision?.[key]) ? latestDecision[key]
+      : (fallbackKey && Number.isFinite(latestDecision?.[fallbackKey]) ? latestDecision[fallbackKey] : null)
   );
-  const getLatestDecisionField = (key) => decisionScoreCandidates.find((result) => result[key] != null)?.[key] ?? null;
-  const latestDecisionResult = decisionScoreCandidates.find((result) => result?.dmScoreStatus || result?.dmScoreError) || null;
+  const getLatestDecisionField = (key) => latestDecision?.[key] ?? null;
+  const latestDecisionResult = latestDecision && (latestDecision.dmScoreStatus || latestDecision.dmScoreError)
+    ? latestDecision
+    : null;
   const decisionEvaluationPending = playTraining?.phase === "evaluating"
-    || latestDecisionResult?.dmScoreStatus === "evaluating";
+    || latestDecision?.dmScoreStatus === "evaluating";
   const decisionMakingAccuracyForDisplay = decisionEvaluationPending
     ? null
     : getLatestDecisionScore("dmScore");
-  const latestDecisionQualityTag = decisionScoreCandidates.find((result) => result?.qualityTag)?.qualityTag || null;
-  const latestStudentMoveSan = decisionScoreCandidates.find((result) => result?.studentMoveSan)?.studentMoveSan || null;
+  const latestDecisionQualityTag = latestDecision?.qualityTag || null;
+  const latestStudentMoveSan = latestDecision?.studentMoveSan || null;
   const searchAccuracySource = activeSearchAccuracy;
   const scoresByPly = {};
   for (const record of playTraining?.completedTurnRecords || []) {
@@ -444,7 +448,7 @@ export default function PlayLayout(props) {
             setAiLevel(e.target.value);
           }}
           onToggleAi={() => {
-            try { if (typeof window !== 'undefined' && window.__playTrainingResetForNewGame) window.__playTrainingResetForNewGame({ fenLoadedStart: false }); } catch {}
+            try { if (typeof window !== 'undefined' && window.__playTrainingResetForNewGame) window.__playTrainingResetForNewGame({ fenLoadedStart: false, keepIdentity: true }); } catch {}
             setEditorMode(false);
              setCurrentRoom(null);
              currentRoomRef.current = null;
@@ -486,6 +490,7 @@ export default function PlayLayout(props) {
           }}
           onLevelChange={(lvl) => playTraining?.setTrainingLevel?.(lvl)}
           onOpenPanel={() => setTrainingPanelOpen?.(true)}
+          onNewLocalGame={!currentRoom && !boardControlsLocked ? onNewLocalGame : null}
         />
 
       </div>

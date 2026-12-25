@@ -128,6 +128,7 @@ export default function PlayOnline() {
   refreshBoardControlsRef.current = refreshBoardControls;
 
   const training = usePlayTraining({
+    winningAccuracyMode: "cpl",
     user,
     currentRoom: roomId || null,
     aiMode: "none",

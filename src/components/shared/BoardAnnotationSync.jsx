@@ -30,21 +30,26 @@ export default function BoardAnnotationSync({
   useEffect(() => {
     if (!scope || !id) return undefined;
     let active = true;
-    let frame = 0;
-    const applyShapes = (shapes, attempts = 0) => {
+    let lastUpdatedAt = 0;
+    let applyFrame = 0;
+
+    const getGround = () => Array.isArray(groundRef?.current)
+      ? groundRef.current[boardIndex]
+      : groundRef?.current;
+
+    const applyShapes = (shapes, updatedAt = 0) => {
       if (!active) return;
-      const ground = Array.isArray(groundRef?.current)
-        ? groundRef.current[boardIndex]
-        : groundRef?.current;
+      if (updatedAt && updatedAt < lastUpdatedAt) return;
+      const ground = getGround();
       if (!ground) {
-        if (attempts < 20) frame = requestAnimationFrame(() => applyShapes(shapes, attempts + 1));
-        else pendingShapesRef.current = shapes;
+        pendingShapesRef.current = { shapes, updatedAt };
         return;
       }
       const mergedShapes = mergeBoardAnnotationsWithEngineShapes(
         ground.state?.drawable?.shapes || [],
         shapes,
       );
+      lastUpdatedAt = updatedAt || lastUpdatedAt;
       const previousSuppressed = getSuppressed(suppressRef, suppressIndex);
       setSuppressed(suppressRef, suppressIndex, true);
       try {
@@ -57,21 +62,38 @@ export default function BoardAnnotationSync({
       }
     };
 
-    const unsubscribe = listenBoardAnnotations({ scope, id, callback: (record) => {
-      if (!record || !Array.isArray(record.shapes)) return;
-      pendingShapesRef.current = record.shapes;
-      applyShapes(record.shapes);
-    } });
-    const retryPending = () => {
-      if (active && pendingShapesRef.current) applyShapes(pendingShapesRef.current);
+    // Drain pending shapes as soon as the ground becomes available.
+    // Runs only while pendingShapesRef is non-null; stops on apply or unmount.
+    const drainPending = () => {
+      if (!active) { applyFrame = 0; return; }
+      const pending = pendingShapesRef.current;
+      if (!pending) { applyFrame = 0; return; }
+      const ground = getGround();
+      if (ground) {
+        applyShapes(pending.shapes, pending.updatedAt);
+      }
+      if (pendingShapesRef.current) {
+        applyFrame = requestAnimationFrame(drainPending);
+      } else {
+        applyFrame = 0;
+      }
     };
-    const retryFrame = requestAnimationFrame(retryPending);
+
+    const unsubscribe = listenBoardAnnotations({ scope, id, callback: (record) => {
+      if (!record || (record.shapes !== undefined && !Array.isArray(record.shapes))) return;
+      const updatedAt = record?.updatedAt || 0;
+      pendingShapesRef.current = { shapes: record.shapes, updatedAt };
+      applyShapes(record.shapes, updatedAt);
+      if (pendingShapesRef.current && !applyFrame) {
+        applyFrame = requestAnimationFrame(drainPending);
+      }
+    } });
 
     return () => {
       active = false;
+      if (applyFrame) cancelAnimationFrame(applyFrame);
       unsubscribe?.();
-      cancelAnimationFrame(frame);
-      cancelAnimationFrame(retryFrame);
+      pendingShapesRef.current = null;
     };
   }, [scope, id, groundRef, boardIndex, drawingsRef, setDrawings, suppressRef, suppressIndex]);
 

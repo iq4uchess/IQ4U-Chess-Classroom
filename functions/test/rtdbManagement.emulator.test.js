@@ -669,8 +669,20 @@ testOrSkip("finished saved-game deletion removes canonical and derived rows", {}
   const owner = await createActor("archive_owner", { student: true });
   const gameId = `play_${randomUUID().replaceAll("-", "")}`;
   const now = Date.now();
-  const game = { gameId, status: "finished", finished: true, fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-    moveHistory: [], scoresByPly: { 2: { turnKey: "turn_2", completedAt: now, winningAccuracyCpl: 0, qualityTag: "best" } }, updatedAt: now };
+  const game = {
+    gameId,
+    status: "finished",
+    finished: true,
+    fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    moves: "",
+    legalPlies: 0,
+    retentionSchemaVersion: 2,
+    retentionLifecycleAt: now,
+    completedAt: now,
+    expiresAt: now + 48 * 60 * 60 * 1000,
+    scoresByPly: { 2: { turnKey: "turn_2", completedAt: now, winningAccuracyCpl: 0, qualityTag: "best" } },
+    updatedAt: now
+  };
   const canonical = `liveBoards/${owner.uid}/savedPlayGames/${gameId}`;
   const directory = `managementDirectory/savedPlayGames/${owner.uid}/${gameId}`;
   const derived = `adminWatchIndex/savedGames/${owner.uid}/${gameId}`;

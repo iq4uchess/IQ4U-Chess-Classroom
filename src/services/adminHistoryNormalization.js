@@ -40,8 +40,15 @@ function getWorker() {
 
 /** Normalize potentially large notation off the UI thread. */
 export function normalizeAdminHistory(raw) {
-  const list = Array.isArray(raw) ? raw : Object.values(raw || {});
-  if (!list.length) return Promise.resolve([]);
+  if (typeof raw === "string") {
+    if (!raw.trim()) return Promise.resolve([]);
+  } else if (raw && typeof raw === "object" && !Array.isArray(raw) && raw.moves !== undefined) {
+    const m = raw.moves;
+    if ((typeof m === "string" && !m.trim()) || (Array.isArray(m) && !m.length)) return Promise.resolve([]);
+  } else {
+    const list = Array.isArray(raw) ? raw : Object.values(raw || {});
+    if (!list.length) return Promise.resolve([]);
+  }
   const activeWorker = getWorker();
   if (!activeWorker) return fallback(raw);
   const id = ++sequence;

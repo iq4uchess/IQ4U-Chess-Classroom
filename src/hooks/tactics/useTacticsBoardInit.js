@@ -109,7 +109,9 @@ export function useTacticsBoardInit({
             id: user.uid,
             shapes: onlyUserBoardShapes(nextDrawings),
             by: user.uid
-          }).catch(() => {});
+          }).catch((err) => {
+            console.warn("[boardAnnotation] Tactics write failed", err?.code || err);
+          });
 updateLiveBoard(user.uid, { roomId: null,
             fen: chess.fen(),
             drawings: drawingsRef.current,

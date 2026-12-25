@@ -115,16 +115,82 @@ function hashInput(raw) {
   return (h >>> 0).toString(36);
 }
 
+/** Reconstruct full move entries from compact UCI/SAN token strings or arrays. */
+export function reconstructCompactMoves(moves, startingFen = DEFAULT_FEN) {
+  const tokens = typeof moves === "string"
+    ? (moves.trim() ? moves.trim().split(/\s+/).filter(Boolean) : [])
+    : Array.isArray(moves) ? moves.filter(Boolean) : [];
+  if (!tokens.length) return [];
+  const chess = new Chess();
+  try {
+    chess.load(normalizeFen(startingFen));
+  } catch {
+    chess.load(DEFAULT_FEN);
+  }
+  const entries = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    const before = chess.fen();
+    let played = null;
+    try {
+      if (typeof token === "string" && /^[a-h][1-8][a-h][1-8][qrbnQRBN]?$/.test(token.trim())) {
+        const clean = token.trim();
+        played = chess.move({
+          from: clean.slice(0, 2),
+          to: clean.slice(2, 4),
+          ...(clean[4] ? { promotion: clean[4].toLowerCase() } : {})
+        });
+      } else {
+        played = chess.move(token);
+      }
+    } catch {
+      played = null;
+    }
+    if (!played) break;
+    entries.push({
+      moveId: `ply-${index + 1}`,
+      ply: index + 1,
+      san: played.san,
+      before,
+      promotion: played.promotion || null,
+      fen: chess.fen(),
+      from: played.from,
+      to: played.to,
+      lastMove: [played.from, played.to],
+      timestamp: null
+    });
+  }
+  return entries;
+}
+
 /**
  * Convert raw room/direct-game history to canonical move entries.
- * Results are L1-cached by a hash of the raw input so repeated Firebase
- * callbacks with identical data skip the expensive chess.js reconstruction.
- * This is a pure function: same input always yields same output, so no
- * user partitioning is needed beyond the input hash itself.
+ * Supports legacy full move objects, compact UCI token strings/arrays, and { moves, startingFen }.
  */
-export function normalizeCanonicalHistory(raw) {
+export function normalizeCanonicalHistory(raw, startingFen = DEFAULT_FEN) {
+  if (raw && typeof raw === "object" && !Array.isArray(raw) && raw.moves !== undefined) {
+    return normalizeCanonicalHistory(raw.moves, raw.startingFen ?? startingFen);
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    const cacheKey = `history:${hashInput({ moves: trimmed, startingFen: normalizeFen(startingFen) })}`;
+    const cached = adminL1Cache.get("__system", "history", cacheKey);
+    if (cached !== null) return cached;
+    const result = reconstructCompactMoves(trimmed, startingFen);
+    adminL1Cache.set("__system", "history", cacheKey, result);
+    return result;
+  }
   const list = Array.isArray(raw) ? raw : Object.values(raw || {});
   if (!list.length) return [];
+  if (typeof list[0] === "string") {
+    const cacheKey = `history:${hashInput({ moves: list, startingFen: normalizeFen(startingFen) })}`;
+    const cached = adminL1Cache.get("__system", "history", cacheKey);
+    if (cached !== null) return cached;
+    const result = reconstructCompactMoves(list, startingFen);
+    adminL1Cache.set("__system", "history", cacheKey, result);
+    return result;
+  }
   const inputHash = hashInput(raw);
   const cacheKey = `history:${inputHash}`;
 

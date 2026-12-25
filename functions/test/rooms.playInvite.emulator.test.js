@@ -232,9 +232,9 @@ testOrSkip("Play invite accepts idempotently across devices and both seats recei
 
   await cancelPlayRoom(invitee.request({ roomId: invite.roomId, operationId: randomUUID() }));
   const closedRoom = (await db.ref(roomPath).get()).val();
-  assert.equal(closedRoom.status, "cancelled");
-  assert.equal(closedRoom.clockState.status, "stopped");
-  assert.equal(Object.keys(closedRoom.participants || {}).length, 0);
+  // Below 30 legal plies (only 2 plies played), explicit cancel immediately deletes the cancelled room & references.
+  assert.equal(closedRoom, null);
+  assert.equal((await db.ref(`retentionFences/roomHistory/${invite.roomId}/status`).get()).val(), "cancelled");
   assert.equal((await db.ref(`userRooms/${inviter.uid}`).get()).exists(), false);
   assert.equal((await db.ref(`userRooms/${invitee.uid}`).get()).exists(), false);
 });
