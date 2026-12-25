@@ -11,3 +11,10 @@ test-results/
 playwright-report/
 .secret.local
 
+# Local release workspaces and investigation outputs
+/release-artifacts/
+/.codex-pages-push/
+/tmp/
+/benchmarks/
+.kilo/tmp_plan.txt
+
