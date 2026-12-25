@@ -24,7 +24,7 @@ for (const relative of [
 }
 
 try {
-  JSON.parse(read("database.rules.json"));
+  JSON.parse(read("database.rules.json").replace(/^\uFEFF/, ""));
   JSON.parse(read("firebase.json"));
   JSON.parse(read("package.json"));
   record("deployment configuration parses", true, "database.rules.json, firebase.json, package.json");
