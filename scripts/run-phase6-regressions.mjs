@@ -65,14 +65,14 @@ const clientTests = [
   "tests/retention-lifecycle-client.test.js",
 ];
 const functionUnitTests = [
-  "test/adminWatchIndex.test.js",
-  "test/boardControlsLock.focused.test.js",
-  "test/gameplayBackfill.test.js",
-  "test/retentionLifecycle.test.js",
-  "test/retentionSchemas.test.js",
-  "test/rtdbManagementAudit.test.js",
-  "test/rtdbRetention.test.js",
-  "test/teacherViews.emulator.test.js",
+  "functions/test/adminWatchIndex.test.js",
+  "functions/test/boardControlsLock.focused.test.js",
+  "functions/test/gameplayBackfill.test.js",
+  "functions/test/retentionLifecycle.test.js",
+  "functions/test/retentionSchemas.test.js",
+  "functions/test/rtdbManagementAudit.test.js",
+  "functions/test/rtdbRetention.test.js",
+  "functions/test/teacherViews.emulator.test.js",
 ];
 const fastTests = run("client and Functions unit regressions", process.execPath,
   ["--test", "--test-concurrency=1", ...clientTests, ...functionUnitTests], { cwd: root, timeout: 300_000 });
@@ -166,3 +166,4 @@ console.log("SKIPPED Phase 1 pillar 13 deployed Functions/Hosting hash compariso
 console.log("Admin Reset BUG-06: OPEN / DEFERRED; not tested or changed by Phase 6.");
 console.log("Production deployment and production database writes: NOT RUN.");
 process.exit(totals.fail || pillarFailures ? 1 : 0);
+
