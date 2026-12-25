@@ -217,7 +217,7 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
       if (finished) localStorage.setItem(endedKey, "1");
     } catch {}
       if (priorFinishedGameId && priorFinishedGameId !== savedGameId) {
-      finalizePreviousPlayGameCall({ gameId: priorFinishedGameId, reason: "new-game-started" });
+      finalizePreviousPlayGameCall({ gameId: priorFinishedGameId, reason: "completed" });
     }
     const lastMove = historySnapshot[historySnapshot.length - 1] || null;
     const lastMoveArr = lastMove?.from && lastMove?.to ? [lastMove.from, lastMove.to] : [];
