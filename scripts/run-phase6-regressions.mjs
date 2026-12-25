@@ -63,6 +63,7 @@ const clientTests = [
   "tests/play-training-workflow.test.js",
   "tests/phase6-regression-contract.test.js",
   "tests/retention-lifecycle-client.test.js",
+  "src/test/playTrainingLifecycle.test.js",
 ];
 const functionUnitTests = [
   "functions/test/adminWatchIndex.test.js",
