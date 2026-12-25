@@ -107,3 +107,11 @@ Admin Reset BUG-06 remain deferred.
 - Policy docs updated: `docs/ops/DEPLOY.md`, `docs/AI/AI-RULES.md`, `docs/AI/AI-WORKFLOW.md`, `docs/GETTING-STARTED.md`, and `docs/engine/STOCKFISH.md`.
 - `npm ci --ignore-scripts` passed after the lockfile change. The Phase 6 integrity checker passed 11/11 checks after the policy edits; its release-readiness classification is expected to be blocked while the policy branch is uncommitted/unpinned. Re-run the integrity checker after this checkpoint edit.
 - Pending: review exact PR diff, commit policy changes, push the policy branch, open/review PR into `main`, merge normally only after integrity checks, then verify `main` and confirm no deployment occurred. Explicit owner approval remains required for every future Firebase production deployment.
+
+## Post-merge verification (2026-12-25)
+
+- PR #3 (`codex/github-integration-phase6-20261225` ? `main`) merged normally at `d09d0483c93b82a5a4de9ad925d23e3112d9b425`. Its merge commit parents are remote `main` `90b9de1ee3b907ce074430d71549265ab6475a8d` and source branch `0c873165aaa1b555d82b6d195c4da8a06c581f5e`; both histories remain intact.
+- The complete GitHub main tree has 891 entries and includes app, Functions, Rules, lockfiles, Stockfish worker/WASM assets and checksum manifest, and Maia model/checksum assets. `.github/workflows/deploy-pages.yml` is absent.
+- Post-merge investigation found GitHub Pages had still been configured in legacy mode at `main` root. Its internal dynamic `pages-build-deployment` run succeeded for the merge at `2026-12-25T13:37:25Z`–`13:38:25Z`. This was an automatic GitHub Pages publication; it must not be reported as “no deployment occurred.”
+- Disabled the GitHub Pages site through the repository API (HTTP 204). The Pages API and public Pages URL now return 404. No Firebase deployment or Firebase configuration operation occurred. GitHub's internal dynamic workflow record remains listed; disabling that record through the workflow API returned HTTP 422, but no Pages site is configured and no Pages publishing workflow file exists in source.
+- GitGuardian reported one generic-password match in the emulator Playwright runner. Review confirmed the string is generated from a random UUID at runtime for temporary Auth Emulator accounts only, not a production or static credential. The finding is documented in PR #3.
