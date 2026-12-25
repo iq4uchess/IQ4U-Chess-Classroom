@@ -1,0 +1,243 @@
+PuzzleId,FEN,Moves,Rating,Themes,SAN
+0DhAU,r5Qk/p1p3pp/1p1q1n2/n3r1N1/8/8/PPPP1PPP/R1B2RK1 b - - 2 18,f6g8 g5f7,467,mate matein1 middlegame onemove smotheredmate,Nxg8 Nf7#
+0mUwL,r1b2rQk/pp1n2bp/1q1N2p1/2p1P3/4pP2/8/PP2N1PP/R1B2RK1 b - - 5 17,f8g8 d6f7,579,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0DMIm,r3r1Qk/1p1qb1pp/p1np1n2/6N1/8/P1N5/BP3PPP/R1B3K1 b - - 4 19,e8g8 g5f7,640,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0IvgN,r2r2Qk/1p4bp/2b3pN/2P4q/1P2R3/P4pP1/5P1P/2R2BK1 b - - 7 29,d8g8 h6f7,645,master mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0HwlA,8/5ppk/2Q3bp/8/P2P4/5P1n/6PP/3R2qK w - - 5 32,d1g1 h3f2,651,endgame mate matein1 onemove smotheredmate,Rxg1 Nf2#
+0Aqug,7k/p5rp/P1b2p2/1p2p3/2p5/B1PnqN2/5PPP/R5RK w - - 0 30,f2e3 d3f2,655,mate matein1 middlegame onemove smotheredmate,fxe3 Nf2#
+0R0hX,r1bR1rnk/ppp3bp/6pN/2n2p2/4p3/2N3P1/PP2PPBP/R1B3K1 b - - 0 16,f8d8 h6f7,658,mate matein1 middlegame onemove smotheredmate,Rxd8 Nf7#
+0jnMB,1r4nk/1p4bp/p1rNP3/P7/2p1p1p1/1Q4P1/1PP5/2KR2BR b - - 0 35,c4b3 d6f7,670,master mate matein1 middlegame onemove smotheredmate,cxb3 Nf7#
+0HlXo,r1b2rk1/1p3pb1/p2p2p1/3P4/B3PB1p/2N4n/PP3nPP/RQ3RNK w - - 1 22,f1f2 h3f2,678,hangingpiece kingsideattack mate matein1 middlegame onemove smotheredmate,Rxf2 Nxf2#
+05HWB,1r3rnk/p3bNpp/b1p4N/q2p4/5P2/1P1pP3/PBP2RPP/R5K1 b - - 1 21,f8f7 h6f7,679,hangingpiece kingsideattack master mastervsmaster mate matein1 middlegame onemove smotheredmate,Rxf7 Nxf7#
+0o3gc,r3r1k1/p4ppp/1p6/8/3N2Q1/1P1n4/P1q2PPP/6RK w - - 2 25,d4c2 d3f2,682,endgame mate matein1 onemove smotheredmate,Nxc2 Nxf2#
+0X0QD,r1b2rk1/ppp3pp/4P2B/2np4/4n1Q1/1P6/P1P3PP/R4RqK w - - 3 18,f1g1 e4f2,690,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0DhIB,r4rk1/1ppb2bp/3p2p1/3Ppp2/p1P1P3/PN3P1n/1P2N1PP/1RBQ1BqK w - - 9 24,e2g1 h3f2,701,mate matein1 middlegame onemove smotheredmate,Nxg1 Nf2#
+0XZmx,rq3rQk/pb1p2pp/1p1N3N/8/8/P7/1P3PPP/2R2RK1 b - - 4 23,f8g8 h6f7,711,mate matein1 middlegame onemove smotheredmate,Rxg8 Nhf7#
+0OB7Z,rn3rQk/pp4pp/1q3n1N/2b5/8/4P3/PP3PPP/RNB1K2R b KQ - 6 15,f8g8 h6f7,738,mate matein1 onemove opening smotheredmate,Rxg8 Nf7#
+0Jlxa,rn2r1Qk/p5pp/1q1b3N/8/3P1P2/8/PP4PP/RNB2bK1 b - - 4 17,e8g8 h6f7,742,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0FrOV,r5k1/5ppp/1p2p3/p3Q3/2P5/1P3N1n/P5PP/4R1qK w - - 8 27,f3g1 h3f2,746,endgame master mate matein1 onemove smotheredmate,Nxg1 Nf2#
+0fbzH,6k1/6pp/1P6/6n1/6n1/6P1/3r2BP/B5RK w - - 1 38,b6b7 g4f2,746,endgame mate matein1 onemove smotheredmate,b7 Nf2#
+0HaoZ,7N/kb4p1/pp5p/3p4/3Pnq2/P7/1Pr3PP/R1B3RK w - - 0 33,c1f4 e4f2,762,mate matein1 middlegame onemove smotheredmate,Bxf4 Nf2#
+0Sbwx,2r1kb1r/pp1bnppp/1q2p1n1/8/2NP4/1P1B1NB1/P4PPP/R2Q1RK1 b k - 0 13,b6d8 c4d6,772,mate matein1 onemove opening smotheredmate,Qd8 Nd6#
+05GFz,r4rk1/pp2bppp/2p1pnb1/8/1P2PP1N/2P3Pn/P1QN2BP/R1B1R1qK w - - 9 19,e1g1 h3f2,779,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0D7DF,r4rk1/1b3ppp/pq2n1n1/4pN1P/4P1K1/1Pp2NP1/P1B5/R1Q1R3 b - - 0 28,g6h8 f5e7,780,mate matein1 middlegame onemove smotheredmate,Nh8 Ne7#
+08AtT,5rk1/Q4ppp/1p2p3/8/8/5P1n/6PP/1R1R2qK w - - 9 30,d1g1 h3f2,786,endgame mate matein1 onemove smotheredmate,Rxg1 Nf2#
+001pC,r4rk1/pp3ppp/3b4/2p1pPB1/7N/2PP3n/PP4PP/R2Q1RqK w - - 5 18,f1g1 h3f2,788,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0pZn0,5rQk/pp4pp/2n4N/2p5/4P3/1P6/q1P3PP/2KR4 b - - 7 23,f8g8 h6f7,791,endgame mate matein1 onemove smotheredmate,Rxg8 Nf7#
+08sfY,1bkr3r/pp1n1ppp/2p2nb1/q4N2/2B5/2NPBQ2/PPP3PP/R4R1K b - - 0 15,a5c7 f5e7,795,mate matein1 middlegame onemove smotheredmate,Qc7 Ne7#
+02Clu,8/1pN2pk1/p5p1/8/1b6/3n1Q2/PP3nPP/6RK w - - 1 30,f3f2 d3f2,799,endgame hangingpiece master mate matein1 onemove smotheredmate,Qxf2 Nxf2#
+0WPHK,1r4Qk/6pp/7N/8/2p5/8/Pq3PPP/5RK1 b - - 6 38,b8g8 h6f7,801,endgame mate matein1 onemove smotheredmate,Rxg8 Nf7#
+0hKtO,r5Qk/pbpB2bp/1p4pN/5p1n/4NP2/2P3Pq/PP3P2/3R2K1 b - - 7 25,a8g8 h6f7,803,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0RqSc,r3k2r/p2p1ppp/b1p5/4p3/QP2P3/2P2N1n/P2N2PP/R2R2qK w kq - 6 17,d1g1 h3f2,805,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0dzeY,5rk1/5pbp/pN2p1p1/Pb6/1P6/5PPn/Q3P1BP/1RR3qK w - - 7 33,c1g1 h3f2,811,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0MfsV,kQr5/pp5p/N1p3p1/4P3/7b/P6P/1P4P1/7K b - - 14 35,c8b8 a6c7,812,endgame mate matein1 onemove smotheredmate,Rxb8 Nc7#
+0Apcl,r1bQ1bk1/pp3p1p/2p3p1/2P5/1P6/N5Pn/P5BP/R4RqK w - - 6 22,f1g1 h3f2,818,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0bkOk,3k1b1r/ppp1pppp/8/8/8/2N4n/PPP3PP/R1B2RqK w - - 8 17,f1g1 h3f2,820,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0aNbr,3r1rk1/1bqpbppp/p3p3/1p6/1P2P3/P1Nn2Q1/1B3PPP/R5NK w - - 0 19,g3c7 d3f2,825,kingsideattack mate matein1 middlegame onemove smotheredmate,Qxc7 Nxf2#
+09OLV,3r1r1k/6bp/2p2np1/pb2p1B1/4P3/P4N1n/BPQN2PP/R2R2qK w - - 10 24,d1g1 h3f2,829,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+06Y4M,r2r2Qk/pp4pp/2n5/q3p1N1/2B3b1/bRP1B3/P4PPP/5K1R b - - 4 19,d8g8 g5f7,832,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0fHjs,2rr2k1/p4ppp/1p2p3/4P3/3p1PPP/n7/PP2N2R/Kq1R2Q1 w - - 9 27,d1b1 a3c2,833,mate matein1 middlegame onemove smotheredmate,Rxb1 Nc2#
+0YVR3,r3r1Qk/1bq1b1np/p2p2nN/3p2P1/1p2PP2/3B3R/PPP4P/5RK1 b - - 2 25,e8g8 h6f7,840,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0HciD,r3r1Qk/1pp1n1pp/1b3n1N/pP6/P3P3/B1P4P/3q1PP1/R3R1K1 b - - 5 22,e8g8 h6f7,842,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0K3fp,r3k2r/4b2p/n1p1Q3/1p6/p4P2/P4N1n/1PPN2PP/R3R1qK w kq - 5 22,e1g1 h3f2,846,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0Ef1Q,2rq1rBk/p3p1bp/1p4p1/4Nb2/8/1Q4Pn/PP3PKP/R3R3 b - - 3 21,f8g8 e5f7,846,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0Z02u,r4r1k/p4pbp/2Q1b1p1/8/N4P2/3B3n/P1P3PP/R4RqK w - - 7 20,f1g1 h3f2,847,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+08caT,r3r1k1/2q2pp1/p2b3p/3Bn3/1p6/3P1Q2/1PPB1P2/1NKR3R w - - 1 21,f3g2 e5d3,848,mate matein1 middlegame onemove pin queensideattack smotheredmate,Qg2 Nxd3#
+0WCTB,r4rQk/p1p3pn/nq5N/1p3p2/3P3B/8/P4PPP/R2R2K1 b - - 7 24,f8g8 h6f7,849,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+07kKy,r4r2/p3p2k/2p1B1p1/2p4p/2P1P3/1P5n/P5PP/2B1RRqK w - - 9 27,f1g1 h3f2,851,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0ms58,r1b2Bk1/pp3pbp/6p1/2p5/2P5/2Nn4/PP4PP/R2QR1qK w - - 2 16,e1g1 d3f2,857,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0GZEq,rn1qkb1r/pp2npp1/2p1p2p/5b2/4N3/3B1N2/PPPP1PPP/R1BQ1RK1 b kq - 1 8,b8d7 e4d6,857,mate matein1 onemove opening smotheredmate,Nd7 Nd6#
+0TvyB,r1b1r2k/p2n2p1/2Q4p/8/8/2NB3n/PPP3PP/R1B2RqK w - - 5 21,f1g1 h3f2,861,mate matein1 onemove opening smotheredmate,Rxg1 Nf2#
+01Tea,r6r/N2k1pQ1/4p2p/1Nbp4/P3n3/8/2P3PP/R3R1qK w - - 2 26,e1g1 e4f2,863,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0O4JU,q2r2Qk/1b4np/2p1pbpN/8/p1BP4/P6P/5PP1/2R1R1K1 b - - 6 30,d8g8 h6f7,867,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0LIia,r1b1k2r/pp1pppbp/2P3p1/8/Q7/5NPn/PP4BP/RN2R1qK w kq - 4 15,f3g1 h3f2,869,mate matein1 onemove opening smotheredmate,Nxg1 Nf2#
+0evgm,r2qrbQk/1bp3pp/p1n2n2/1p2p1N1/3P4/1BP5/PP3PPP/R1B1RNK1 b - - 2 16,f6g8 g5f7,870,mate matein1 onemove opening smotheredmate,Nxg8 Nf7#
+0oYCW,2r1nrQk/pp1np1bp/1q4pN/8/8/8/PP3PPP/RNBR2K1 b - - 8 18,f8g8 h6f7,874,mate matein1 onemove opening smotheredmate,Rxg8 Nf7#
+0Ul9h,r2qkb1r/1ppnnbpp/3N1p2/1Q1Pp3/4N1P1/2P1B2P/PP3P2/R4RK1 b kq - 0 19,c7d6 e4d6,876,mate matein1 middlegame onemove smotheredmate,cxd6 Nxd6#
+0HnDD,2r5/p1k5/5p1Q/3p2p1/2p5/n4NP1/PP3PP1/Kq2R3 w - - 8 37,e1b1 a3c2,878,endgame mate matein1 onemove smotheredmate,Rxb1 Nc2#
+0COg9,r4rk1/pp2b1pp/2p1b3/3pQ3/1P6/2P3Pn/PB2P1BP/R3R1qK w - - 6 21,e1g1 h3f2,882,master mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+01H4V,r5k1/6p1/2N3pp/3p4/P2P4/1P5n/6PP/5RqK w - - 7 34,f1g1 h3f2,883,endgame mate matein1 onemove smotheredmate,Rxg1 Nf2#
+0JNGm,r3k2r/1b1p1ppp/3bp2q/1p6/1P6/P1P1BN1n/B5PP/R2Q2RK w kq - 4 22,e3h6 h3f2,884,mate matein1 middlegame onemove smotheredmate,Bxh6 Nf2#
+0YydL,2b3k1/1p3pp1/7p/3p4/1B1P4/2P2P1n/3n2PP/Q3R1qK w - - 7 29,e1g1 h3f2,891,endgame mate matein1 onemove smotheredmate,Rxg1 Nf2#
+0Ndwe,2kr1b1r/pp1b1pp1/2p5/4p2p/4P3/1P3P1n/PBPNB1PP/R1Q1R1qK w - - 7 17,e1g1 h3f2,892,mate matein1 onemove opening smotheredmate,Rxg1 Nf2#
+0hTwn,r2r2Qk/pp4pp/n1p4N/8/8/8/PB3PPP/2K5 b - - 8 21,d8g8 h6f7,895,endgame mate matein1 onemove smotheredmate,Rxg8 Nf7#
+0d5v9,r3r1k1/pQR2bb1/6pp/5p2/2P2N2/1B5n/PP4PP/5RqK w - - 4 28,f1g1 h3f2,896,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+08zS8,6k1/5ppp/3N3n/2r5/p2K1PP1/P1r4P/2P5/4R3 b - - 5 35,g8h8 e1e8 h6g8 d6f7,897,deflection endgame mate matein2 short smotheredmate,Kh8 Re8+ Ng8 Nxf7#
+0ljlm,r4rk1/pp3ppp/3p4/2nPp1PP/1bP5/n1N2P1N/PP1B2Q1/Kq1R3R w - - 7 25,d1b1 a3c2,897,master mate matein1 middlegame onemove smotheredmate,Rxb1 Nc2#
+0ZZrz,2B3k1/5ppp/1N6/p7/2p1p3/P6n/6PP/1R3RqK w - - 6 38,f1g1 h3f2,898,endgame mate matein1 onemove smotheredmate,Rxg1 Nf2#
+0NRqp,rnbkQ2r/ppppb2p/3N1n2/8/4P3/2N5/PPPP3P/R1B1KB1q b Q - 4 12,f6e8 d6f7,905,mate matein1 onemove opening smotheredmate,Nxe8 Nf7#
+0Wm1Q,b4rQk/6pp/6pN/4P3/P2p4/5P2/1Pr2qPP/R3R2K b - - 6 33,f8g8 h6f7,906,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+06Fmf,B1b2rk1/p1p2ppp/8/3p4/3bn3/8/PPP3PP/RNBQ1RqK w - - 2 14,f1g1 e4f2,907,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+05fLI,4rrQk/pbp3pp/1pn4N/8/3q2PP/3B4/PPP5/1K1R1R2 b - - 4 23,f8g8 h6f7,908,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0342j,r2qkbnr/1b1p1ppp/p3p3/n3P3/2p1N3/5N2/PPPPQPPP/R1B2RK1 b kq - 2 10,g8e7 e4d6,910,mate matein1 onemove opening smotheredmate,Ne7 Nd6#
+0P30m,r4b1r/ppp1k1p1/4p1Qp/4P3/8/2N4n/PPP3PP/R1BR2qK w - - 11 19,d1g1 h3f2,911,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0W2ba,r3r2B/3b3k/p2p3p/1p1P2pN/4Pp2/P1N2P1n/6PP/2RQR1qK w - - 7 33,e1g1 h3f2,913,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+00Tmr,2r2rQk/6pp/p6N/1p1p4/2pq4/P6P/1P3PP1/4R1K1 b - - 9 36,f8g8 h6f7,917,endgame mate matein1 onemove smotheredmate,Rxg8 Nf7#
+0fVMy,r2r4/2p3kp/p2N2p1/1p3p2/8/1B3P2/P3n1PN/3R1RqK w - - 1 40,f1g1 e2g3,919,mate matein1 middlegame onemove smotheredmate,Rxg1 Ng3#
+0oyB4,r1b2rQk/ppqp2pp/7N/5p2/3P4/6P1/PP1n2BP/R1B3K1 b - - 5 20,f8g8 h6f7,920,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0SVQT,7Q/r2p2pp/p1n2k2/1p4N1/5P2/7n/PP4PP/R3R1qK w - - 7 32,e1g1 h3f2,923,master mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0SI7q,r1bqkb1r/1p3ppp/p4n2/3pn3/8/1PP5/PB1NNPPP/R2QKB1R w KQkq - 0 10,c3c4 e5d3,924,mate matein1 onemove opening smotheredmate,c4 Nd3#
+0FgtK,rnbqkb1r/1p1pnppp/p3p3/2p1P3/4N3/5NP1/PPPP1PBP/R1BQK2R b KQkq - 3 7,b8c6 e4d6,924,master mate matein1 onemove opening smotheredmate,Nbc6 Nd6#
+0H7E6,r6r/ppp3p1/4k3/3pP2p/5P2/2N4n/PPP3PP/R2QR1qK w - - 8 20,e1g1 h3f2,927,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0ij6n,rq2r1Qk/p5pp/1n5N/1p4P1/3P4/2P5/PP5P/R4RK1 b - - 8 26,e8g8 h6f7,927,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0fsIV,5rQk/p5pp/7N/2pN4/4n3/8/q4PPP/5RK1 b - - 7 25,f8g8 h6f7,929,endgame mate matein1 onemove smotheredmate,Rxg8 Nf7#
+0oSo8,rn2r1Qk/1b1qb1pp/p2p3N/1p1P1p2/8/8/PPB2PPP/R1B1R1K1 b - - 11 23,e8g8 h6f7,929,mate matein1 onemove opening smotheredmate,Rxg8 Nf7#
+0Rsmk,2rqkb1r/p2nnp1b/1p2p1pp/1N1pP3/2PB4/1Q1B1N1P/PP3PP1/R4RK1 b k - 3 14,a7a6 b5d6,932,mate matein1 middlegame onemove smotheredmate,a6 Nd6#
+0DKpp,rnbk3r/pppp1Qpp/3b4/8/2B2P2/7n/PPPP2PP/RNB2RqK w - - 7 12,f1g1 h3f2,932,mate matein1 onemove opening smotheredmate,Rxg1 Nf2#
+0KdLT,r5Qk/4P1pp/7N/5p2/4pP1P/6P1/1P2qBK1/8 b - - 8 37,a8g8 h6f7,933,endgame mate matein1 onemove smotheredmate,Rxg8 Nf7#
+0GKhh,2r1r1k1/1p2b1pp/p7/6N1/4pP2/7n/PP1B2PP/RQ3RqK w - - 4 26,f1g1 h3f2,938,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0TjjC,r1b4k/pp3B1p/2n3p1/3P1p2/Q3pP2/7n/PP1N2PP/R3R1qK w - - 7 25,e1g1 h3f2,940,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0kdYW,r4rk1/p4pp1/2pbb2p/7Q/8/3B1P1n/PPPB2PP/R3R1qK w - - 7 23,e1g1 h3f2,940,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+03LKc,r5k1/5p1p/p5p1/8/2Q5/1P4Nn/P5PP/R5qK w - - 8 30,a1g1 h3f2,942,endgame mate matein1 onemove smotheredmate,Rxg1 Nf2#
+03RI0,2b2rQk/3p2pp/p5nN/p1P5/1P5q/P4p2/5PPP/3R1RK1 b - - 5 30,f8g8 h6f7,943,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+07ZwS,1nkr3r/1ppn1pp1/p2p3p/3N4/P3PP1b/3BB1PP/1PP5/2KR3R b - - 0 18,h4g3 d5e7,943,mate matein1 middlegame onemove smotheredmate,Bxg3 Ne7#
+0ZA9h,1r3rk1/1B3p1p/Q2pp1p1/8/2P5/7n/PP4PP/1R3RqK w - - 6 30,f1g1 h3f2,943,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0jIFf,5r1k/2p5/pp1p3b/3P3Q/NPP5/P6n/6BP/3R2qK w - - 12 35,d1g1 h3f2,944,master mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0jF4k,r7/1pkn1Rp1/p2b4/3ppB2/N7/1P5n/PBP3PP/R5qK w - - 6 25,a1g1 h3f2,945,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0Qggv,5rQk/pp4pp/5bnN/2p5/1qP5/1P4P1/P4PBP/3R2K1 b - - 8 30,f8g8 h6f7,945,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+05DRo,r4Qkr/pp3ppp/5nN1/3pb3/8/8/PP3PPP/4R1K1 b - - 6 27,a8f8 g6e7,946,endgame master mate matein1 onemove smotheredmate,Rxf8 Ne7#
+0dbTb,rn1r2Qk/pp2p1bp/6pN/q7/3pP3/2P1B3/P4PPP/2R2RK1 b - - 7 18,d8g8 h6f7,955,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0Vha7,r1bqkb1r/pp1pnppp/2n1p3/1Bp1P3/4NP2/5N2/PPPP2PP/R1BQK2R b KQkq - 4 7,a7a6 e4d6,959,mate matein1 onemove opening smotheredmate,a6 Nd6#
+07VlN,r3r1Qk/1bp3pp/pbq2N2/np2p1N1/8/1BPP3P/PP3PP1/R1B1R1K1 b - - 2 18,e8g8 g5f7,961,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0OOAD,r4Qkr/3n1ppp/pp2p1N1/8/3P4/2P1P3/P4Pq1/1R2KR2 b - - 10 26,d7f8 g6e7,962,mate matein1 middlegame onemove smotheredmate,Nxf8 Ne7#
+0U5eF,1r3rQk/p2b2pp/1q3pnN/1pp1p3/8/3P2P1/PP1B1PBP/R3R1K1 b - - 8 26,f8g8 h6f7,964,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0erah,r1bqkbnr/pppppppp/8/2n5/8/2P1P3/PP1P1PPP/RNBQKBNR w KQkq - 1 3,g1e2 c5d3,968,mate matein1 onemove opening smotheredmate,Ne2 Nd3#
+0HCEF,r1bqkb1r/ppppnpp1/5B1p/3NPn2/3P4/2P2N2/PP2Q1PP/R3KB1R b KQkq - 1 12,g7f6 d5f6,969,mate matein1 onemove opening smotheredmate,gxf6 Nxf6#
+0nSgt,kQ2r2r/pp3p2/N4P2/8/3P2P1/P6p/1PP2b2/7K b - - 7 41,e8b8 a6c7,972,endgame mate matein1 onemove smotheredmate,Rxb8 Nc7#
+0N68U,5rQk/1p2R1pp/p6N/5pP1/5P1q/8/P5K1/8 b - - 6 37,f8g8 h6f7,974,endgame master mate matein1 onemove smotheredmate,Rxg8 Nf7#
+08NUC,r3kb1r/ppp1pppp/5n2/6N1/6P1/2N4n/PPP3PP/R1BQ1RqK w kq - 7 13,f1g1 h3f2,976,mate matein1 onemove opening smotheredmate,Rxg1 Nf2#
+0kkSL,r1b2r2/ppp2kpR/3bp3/8/3P4/n1P1Q3/PP1B1PP1/Kq5R w - - 16 28,h1b1 a3c2,979,master mate matein1 middlegame onemove smotheredmate,Rxb1 Nc2#
+0SMu0,r1b2rQk/3p2pp/2p4N/pp2P3/3q4/8/1P3PPP/4RRK1 b - - 5 28,f8g8 h6f7,986,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0HrIQ,r1bqk2r/ppppnppp/8/4p3/1b1nP3/2NP2P1/PPP1NP1P/R1BQKB1R w KQkq - 1 6,c1d2 d4f3,991,mate matein1 onemove opening smotheredmate,Bd2 Nf3#
+0V7da,r2qkb2/1ppbnpp1/p2p2nQ/3Np3/B3P3/2PP1N1P/PP3PP1/R3K2R b KQq - 0 13,g7h6 d5f6,992,mate matein1 middlegame onemove smotheredmate,gxh6 Nf6#
+0MZKe,3B1rk1/1b3ppp/p1p1p3/8/8/3B3n/PPP3PP/1R1QR1qK w - - 3 19,e1g1 h3f2,994,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0FpEs,rnb2rk1/pp3p2/7p/2p3p1/3p4/3P1NPn/PPPNB1PP/R2QR1qK w - - 11 18,e1g1 h3f2,994,mate matein1 onemove opening smotheredmate,Rxg1 Nf2#
+0XUNv,6k1/2B2pp1/1p3q1p/p1p1nP2/P1Pp4/1P1n3Q/4r1PP/1R4RK w - - 0 35,c7e5 d3f2,997,mate matein1 middlegame onemove smotheredmate,Bxe5 Nf2#
+0eQCA,4r1k1/pp4p1/6Qp/3p4/5B2/3B3n/PPP3PP/R5qK w - - 4 25,a1g1 h3f2,1002,endgame mate matein1 onemove smotheredmate,Rxg1 Nf2#
+0WREU,5rQk/1b4pp/p4p1N/2pr4/1q2pP2/1P6/P5PP/2R2R1K b - - 7 27,f8g8 h6f7,1002,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+054Pk,rn3rQk/pp4pp/2p4N/q3p3/8/1PP1n3/P5PP/2KR2NR b - - 7 20,f8g8 h6f7,1006,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0cLXB,r1b2rk1/4ppbp/p2p1nPB/8/1n1P4/2N2N2/1PPQ1PP1/q1KR1B1R w - - 1 16,c3b1 b4a2,1015,mate matein1 middlegame onemove smotheredmate,Nb1 Na2#
+044zE,Q1b2rk1/3p1p2/p1p4p/1p4p1/8/1BP3Pn/PP4PP/RN2R1qK w - - 8 21,e1g1 h3f2,1027,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0hFYT,3r1rk1/1p3ppb/p4n1p/8/8/PQN2P1n/BP4PP/R2R2qK w - - 10 31,d1g1 h3f2,1027,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+06XV4,3qkb1r/pb1pppp1/1p3n2/nN4B1/2r5/P3QNP1/1P2PPB1/R4RK1 b k - 4 15,a7a6 b5d6,1035,master mastervsmaster mate matein1 middlegame onemove pin smotheredmate,a6 Nd6#
+0PRQB,r2qkb1r/3nnppb/2pp3p/1p2pN2/p3P1P1/P2PB2P/BPPNQP2/R3K2R b KQkq - 7 14,g7g6 f5d6,1038,mate matein1 middlegame onemove smotheredmate,g6 Nxd6#
+0Cbzh,r2qkbnr/pp2pppp/8/2p1n3/3p4/2P2P2/PP1PNP1P/R1BQKB1R w KQkq - 0 8,c3d4 e5f3,1038,mate matein1 onemove opening smotheredmate,cxd4 Nxf3#
+00Bn0,r1bqkb1r/pp1pnppp/2n1p3/1N6/5B2/8/PPP1PPPP/R2QKBNR b KQkq - 4 6,e6e5 b5d6,1040,mate matein1 onemove opening smotheredmate,e5 Nd6#
+0ZAey,r3r3/p1q3pp/1p2Nk2/2B5/1n4Q1/8/PP4PP/2Rn3K w - - 3 24,e6c7 e8e1 c5g1 d1f2,1045,mate matein2 middlegame pin short smotheredmate,Nxc7 Re1+ Bg1 Nf2#
+0UnrD,5rQk/p5pp/1p5N/2p5/3p4/P2P2P1/KPq4P/3nR3 b - - 9 30,f8g8 h6f7,1046,endgame mate matein1 onemove smotheredmate,Rxg8 Nf7#
+0JSUB,3r4/4Npkp/3p2p1/4P3/1Pb5/R6n/1Q2B1PP/1R4qK w - - 7 33,b1g1 h3f2,1048,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0FpwM,r3N3/pp3k2/7Q/8/8/nN4P1/PP5P/Kq5R w - - 5 31,h1b1 a3c2,1054,endgame mate matein1 onemove smotheredmate,Rxb1 Nc2#
+0pXui,r1b1k2r/pp3ppp/4p3/3p2Q1/8/2P3Pn/PPB3PP/RN2R1qK w kq - 7 20,e1g1 h3f2,1055,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+05W1D,1rr3Qk/6pp/7N/q4p2/6bb/P2PP1P1/5P1P/2B2KR1 b - - 7 28,c8g8 h6f7,1063,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0PjMm,r1b1kbnr/ppppqp2/7p/4n3/3N2p1/2P3B1/PP2PPPP/RN1QKB1R w KQkq - 0 8,b1d2 e5d3,1065,mate matein1 onemove opening pin smotheredmate,Nd2 Nd3#
+0ZlHZ,5rQk/3p2pp/1p5N/4Pp2/1p1P1p2/2r5/P2q2PP/R4R1K b - - 11 28,f8g8 h6f7,1066,endgame mate matein1 onemove smotheredmate,Rxg8 Nf7#
+0ETW8,6rk/1b4pp/3NQn2/p7/Pp3q1P/3P4/1P3PP1/1K2R3 b - - 2 25,b7d5 d6f7,1069,master mastervsmaster mate matein1 middlegame onemove smotheredmate,Bd5 Nf7#
+0daAL,r1bqkb1r/pp1ppppp/2n2n2/1N6/8/4Q3/PPP1PPPP/R1B1KBNR b KQkq - 4 5,a7a6 b5d6,1082,mate matein1 onemove opening pin smotheredmate,a6 Nd6#
+0iZc6,rnbqkb1r/pp2nppp/4p3/1B6/3PN3/8/PP3PPP/R1BQK1NR b KQkq - 2 7,c8d7 e4d6,1082,mate matein1 onemove opening smotheredmate,Bd7 Nd6#
+0Qk1z,r1r1bknQ/pp3pp1/1qn1p3/3pP1N1/1b1P4/2N5/PP3PPP/R1B2RK1 b - - 11 17,c6e7 g5h7,1083,mate matein1 onemove opening smotheredmate,Ne7 Nh7#
+0bYnd,r5Qk/2pqb1pp/p1n3rN/1pP1p2n/1P1pP3/P2P3P/4NPP1/R1B2RK1 b - - 8 22,a8g8 h6f7,1089,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0Y3Fn,4r1k1/2Q2ppp/8/2P5/8/7n/P5PP/5RqK w - - 6 27,f1g1 h3f2,1101,endgame mate matein1 onemove smotheredmate,Rxg1 Nf2#
+07jsZ,r1bqkb1r/pppp2pp/5n2/3Pnp2/2P1p3/2N1P3/PP1B1PPP/R2QKBNR w KQkq - 3 7,g1e2 e5d3,1102,mate matein1 onemove opening smotheredmate,Nge2 Nd3#
+0m0oG,r1b1kb1r/pp1pqp1p/2p5/4n1p1/2P2B2/1PN4P/P3PPP1/R2QKB1R w KQkq - 0 10,f4d2 e5d3,1102,mate matein1 onemove opening pin smotheredmate,Bd2 Nd3#
+0YSzr,r1k1Qb1r/ppp1n1pp/2n5/2N1P3/8/1P6/P2P1KPq/RN6 b - - 9 17,c6d8 e8d7 c8b8 d7d8 e7c8 c5d7,1106,deflection long mate matein3 middlegame queensideattack smotheredmate,Nd8 Qd7+ Kb8 Qxd8+ Nc8 Nd7#
+0NyiD,rn1qkbnr/p2bpppp/1p6/1Bp5/4NP2/8/PPPPQ1PP/R1B1K1NR b KQkq - 3 6,b8c6 e4d6,1122,mate matein1 onemove opening pin smotheredmate,Nc6 Nd6#
+01rgi,rn1qkbnr/pp2pppb/2p4p/7P/2P1N3/3B1N2/PP2QPP1/R1B1K2R b KQkq - 0 10,b8d7 e4d6,1128,mate matein1 onemove opening pin smotheredmate,Nd7 Nd6#
+0Q47e,r1bqkb1r/1pppnp2/p1n3p1/3N3p/B2pP2P/5N2/PPP2PP1/R1BQK2R b KQkq - 1 8,b7b5 d5f6,1143,master mate matein1 onemove opening smotheredmate,b5 Nf6#
+01fz7,r2qkb1r/pp1Npppp/4b3/1Np5/Q1P5/8/PP1P1PPP/R1B1R1K1 b kq - 0 13,e6d7 b5d6,1148,mate matein1 middlegame onemove pin smotheredmate,Bxd7 Nd6#
+0Ib0i,Qnkrn2r/1p1qbp2/3pb2p/RN2p1p1/2P1P3/3P1N1P/5PP1/4KB1R b K - 0 22,e8c7 b5a7,1148,mate matein1 middlegame onemove queensideattack smotheredmate,Nc7 Na7#
+0V8Fr,rnbqkb1r/1p1pnpp1/p1p1p2p/4P1B1/2PPN3/5N2/PP3PPP/R2QKB1R b KQkq - 1 8,h6g5 e4d6,1156,mate matein1 onemove opening smotheredmate,hxg5 Nd6#
+0TTIo,rnbqkb1r/pp2npp1/2p1p2p/8/3PN3/5NP1/PPP1QP1P/R1B1KB1R b KQkq - 0 7,b8d7 e4d6,1176,master mate matein1 onemove opening smotheredmate,Nd7 Nd6#
+0n3Aq,r2nkb1r/pppbnppp/1q6/1N1P2N1/2P1R3/4B3/PP4PP/R2Q1K2 b kq - 2 17,b6g6 b5c7,1177,mate matein1 middlegame onemove smotheredmate,Qg6 Nxc7#
+0FQxP,r4r1k/p1p3bp/Q2pNnp1/2q5/4P3/2P3P1/PP3nBP/R1B2R1K w - - 7 22,h1g1 f2h3 g1h1 c5g1 f1g1 h3f2,1180,doublecheck kingsideattack long mate matein3 middlegame sacrifice smotheredmate,Kg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+02U15,3rkbnr/pp1b1ppp/2n5/2pBP3/4NP2/5N2/PP4PP/R1B1K2R b KQk - 6 12,g8e7 e4d6,1181,mate matein1 onemove opening smotheredmate,Nge7 Nd6#
+0A8Ka,5rk1/1p3Nbp/8/r1pQ4/8/4q1n1/P1P2RPN/6K1 b - - 3 29,c5c4 f7h6 g8h8 d5g8 f8g8 h6f7,1193,doublecheck long mate matein3 middlegame sacrifice smotheredmate,c4 Nh6+ Kh8 Qg8+ Rxg8 Nf7#
+0oKCr,rnbqkb1r/pp2pppp/2p2n2/8/4N3/3P4/PPP1QPPP/R1B1KBNR b KQkq - 0 5,b8d7 e4d6,1199,master mastervsmaster mate matein1 onemove opening pin smotheredmate,Nbd7 Nd6#
+01Tfr,1q2r1Qk/4B1bp/6pN/p1pN4/8/8/P1P2PPP/1r1R2K1 b - - 8 25,e8g8 h6f7,1205,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+0DiLw,2r1kb1r/5p2/1n5p/p1n1PN2/1p1qP2P/8/PPPB4/1NKR3R w k - 0 24,f5d4 c5d3,1206,mate matein1 middlegame onemove pin smotheredmate,Nxd4 Nd3#
+02Int,r2qkbnr/pp1bnppp/3p4/1Np5/Q3P3/2PB4/PP3PPP/RNB1K2R b KQkq - 1 9,a7a6 b5d6,1207,mate matein1 onemove opening smotheredmate,a6 Nxd6#
+08XHa,r1bqk2r/pp1p1pbp/6p1/2pPp3/1n6/1P2P3/PB1PNPPP/R2QKB1R w KQkq - 1 9,b2a3 b4d3,1219,mate matein1 onemove opening smotheredmate,Ba3 Nd3#
+0lyyM,r5nr/p3bkp1/2pp4/q3p1Pp/1n2P2P/2N1B3/1PPQ1P1N/2KR1R2 w - - 2 21,f2f4 a5a1 c3b1 b4a2,1221,mate matein2 middlegame queensideattack short smotheredmate,f4 Qa1+ Nb1 Na2#
+0M5CF,r2q1rk1/2p1ppbp/p1npb1p1/1p6/1n1PP1P1/3B1N1P/PPPBQP2/1NKR3R w - - 1 13,d4d5 b4a2,1234,mate matein1 middlegame onemove queensideattack smotheredmate,d5 Nxa2#
+0ima6,2kr2r1/pp3p1p/2p4p/2bp1N2/8/2Pn1P2/P5PP/RQ3RqK w - - 2 25,f1g1 d3f2,1234,mate matein1 middlegame onemove smotheredmate,Rxg1 Nf2#
+0RQKZ,5r1k/1pQP2bp/p4np1/4B3/P1P5/4q2n/6PP/R4RK1 w - - 3 29,g1h1 e3g1 f1g1 h3f2,1238,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Kh1 Qg1+ Rxg1 Nf2#
+0TV4F,r1bqkb1r/pp1nppp1/2p4p/6B1/4N3/8/PPP1QPPP/R3KBNR b KQkq - 1 8,h6g5 e4d6,1245,mate matein1 onemove opening pin smotheredmate,hxg5 Nd6#
+0kuMo,r1b1k2r/ppppqppp/8/3PN3/1b1n4/6P1/PP1PPP1P/R1BQKB1R w KQkq - 1 8,e5d3 d4f3,1250,mate matein1 onemove opening pin smotheredmate,Nd3 Nf3#
+07Qdz,r1b1k1nr/1pp1qppp/1p6/4n3/1P1p4/P4N2/1B1NPPPP/R2QKB1R w KQkq - 0 11,b2d4 e5d3,1252,mate matein1 onemove opening pin smotheredmate,Bxd4 Nd3#
+0IWnA,1r3r1k/5Npp/5p2/1p1Qp3/p2p4/P2n3P/1q3PPK/R1n2R2 b - - 1 30,h8g8 f7h6 g8h8 d5g8 f8g8 h6f7,1255,doublecheck kingsideattack long mate matein3 middlegame sacrifice smotheredmate,Kg8 Nh6+ Kh8 Qg8+ Rxg8 Nf7#
+0oFhm,8/pNr3kp/Q4pp1/2Pp1p2/1P3P2/P6n/6PP/5RqK w - - 5 35,f1g1 h3f2,1255,endgame mate matein1 onemove smotheredmate,Rxg1 Nf2#
+0hCpf,6k1/2p3pp/p3P3/3b4/N2q1rn1/7Q/P5PP/4R1RK w - - 1 38,e6e7 g4f2,1263,mate matein1 middlegame onemove smotheredmate,e7 Nf2#
+0PHYj,r4rk1/pbp1bNpp/1p2Q3/q2n4/2BP1B2/2P2P2/2P3PP/1R3RK1 b - - 0 16,d5f4 f7h6 g8h8 e6g8 f8g8 h6f7,1278,doublecheck kingsideattack long mate matein3 middlegame sacrifice smotheredmate,Nxf4 Nh6+ Kh8 Qg8+ Rxg8 Nf7#
+01TmZ,r1b2rk1/1p2bppp/pqnp4/3Np3/2B1PP2/PN6/1PP2nPP/R1BQ1R1K w - - 5 13,h1g1 f2h3 g1h1 b6g1 f1g1 h3f2,1287,doublecheck kingsideattack long mate matein3 opening sacrifice smotheredmate,Kg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+0Cc9M,1n1k3r/6Qp/pq2p3/1p6/8/PB6/1P3nPP/R4R1K w - - 1 20,h1g1 f2h3 g1h1 b6g1 f1g1 h3f2,1289,doublecheck long mate matein3 middlegame sacrifice smotheredmate,Kg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+0d3CJ,r4b1r/pp1kpQpp/1q1p1n2/6N1/4PP2/2N5/PP3nPP/R1B2R1K w - - 7 15,h1g1 f2h3 g1h1 b6g1 f1g1 h3f2,1292,doublecheck kingsideattack long mate matein3 middlegame sacrifice smotheredmate,Kg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+05sSo,r4rk1/1p2pp2/3p1Bpp/p2P4/2P1RP2/5N1n/PP4PP/R1Q2BqK w - - 5 23,f3g1 h3f2,1293,master mate matein1 middlegame onemove smotheredmate,Nxg1 Nf2#
+0SSPW,r2qkb1r/1b1npppp/p4n2/1p3N2/3P4/3B4/PP3PPP/R1BQR1K1 b kq - 3 12,g7g6 f5d6,1295,mate matein1 onemove opening pin smotheredmate,g6 Nd6#
+0L9US,rnbqkb1r/pp2pppp/2p2n2/8/4N3/7P/PPPPQPP1/R1B1KBNR b KQkq - 0 5,b8d7 e4d6,1297,master mastervsmaster mate matein1 onemove opening pin smotheredmate,Nbd7 Nd6#
+0iBtZ,6k1/4R1pp/p2pb3/2Q1n1B1/4n3/8/P1P3PP/1N3r1K w - - 0 25,c5g1 e4f2,1305,mate matein1 middlegame onemove pin smotheredmate,Qg1 Nf2#
+0VQYm,r2qkb1r/pbppnp1p/1pn3pP/3NP1B1/8/8/PPP2PP1/R2QKBNR b KQkq - 0 10,c6e5 d5f6,1311,mate matein1 onemove opening smotheredmate,Nxe5 Nf6#
+0OpET,2k2r2/pp1b4/1qp5/4Q3/2P5/2BP1B2/P4nPP/4R2K w - - 1 34,h1g1 f2h3 g1h1 b6g1 e1g1 h3f2,1312,doublecheck long mate matein3 middlegame sacrifice smotheredmate,Kg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+0b5xt,4r1kr/p3Nppp/5nb1/2QP4/6P1/3P1P1q/PPP5/RN4K1 b - - 2 20,g8f8 e7g6 f8g8 c5f8 e8f8 g6e7,1315,doublecheck long mate matein3 middlegame sacrifice smotheredmate,Kf8 Nxg6+ Kg8 Qf8+ Rxf8 Ne7#
+0Flch,rn1qkb1r/pp2ppp1/3p1n1p/2pP4/4N3/2P5/PP2QPPP/RNB1K2R b KQkq - 1 9,b8d7 e4d6,1316,mate matein1 onemove opening pin smotheredmate,Nbd7 Nxd6#
+0cHDi,r3k2r/ppp1qppp/2n5/4n3/1bPp4/P6P/1P1NPPPB/R2QKB1R w KQkq - 1 12,a3b4 e5d3,1324,mate matein1 middlegame onemove pin smotheredmate,axb4 Nd3#
+04fMB,2r2rk1/3Q1ppp/pq2p3/1p2N3/1P3P2/P1P5/5nPP/RNB2R1K w - - 3 18,h1g1 f2h3 g1h1 b6g1 f1g1 h3f2,1324,doublecheck kingsideattack long mate matein3 middlegame sacrifice smotheredmate,Kg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+0Br4c,3Q4/6pk/4pp1p/pPq5/P1p5/6R1/5nPP/5R1K w - - 7 48,h1g1 f2h3 g1h1 c5g1 f1g1 h3f2,1326,doublecheck endgame long mate matein3 sacrifice smotheredmate,Kg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+08Aqq,r4rk1/1p2bNpp/pq3R2/3Q4/8/P2P4/1PP3PP/R1B4K b - - 0 18,e7f6 f7h6 g8h8 d5g8 f8g8 h6f7,1330,doublecheck kingsideattack long mate matein3 middlegame sacrifice smotheredmate,Bxf6 Nh6+ Kh8 Qg8+ Rxg8 Nf7#
+0F9In,6k1/1p3p1p/p2P2p1/2pP4/3b4/1Q1Bq2n/PP4PP/4RRK1 w - - 1 27,g1h1 e3g1 f1g1 h3f2,1330,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Kh1 Qg1+ Rxg1 Nf2#
+0MVgZ,r3kbnr/ppp1qppp/8/3p4/1n1P4/1P6/PBbNNPPP/2RQKB1R w Kkq - 0 9,c1c2 b4d3,1335,mate matein1 onemove opening smotheredmate,Rxc2 Nd3#
+0123H,3r1r1k/5Qpp/1qp3n1/p3p1N1/P2B4/3P4/B1P2P2/R4K2 b - - 2 25,b6d4 f7g8 f8g8 g5f7,1335,mate matein2 middlegame sacrifice short smotheredmate,Qxd4 Qg8+ Rxg8 Nf7#
+0Xi5I,3r1rk1/p4Nbp/1p4p1/4p3/8/1QP5/PP2q1PP/3R1R1K b - - 0 21,d8d1 f7h6 g8h8 b3g8 f8g8 h6f7,1340,doublecheck long mate matein3 middlegame sacrifice smotheredmate,Rxd1 Nh6+ Kh8 Qg8+ Rxg8 Nf7#
+0hsdb,2n2rQk/6bp/6pN/p4p1q/1p1P4/3BP1BP/PP3PP1/5RK1 b - - 3 26,f8g8 h6f7,1340,mate matein1 middlegame onemove smotheredmate,Rxg8 Nf7#
+07KvB,r2qkbnr/pp1n1p1p/2p3p1/3p1N2/3P4/3QR3/PPP2PPP/RN4K1 b kq - 0 11,g8e7 f5d6,1342,mate matein1 middlegame onemove smotheredmate,Ne7 Nd6#
+0aBFu,r1b1kr2/p2p1p1Q/1qp1p3/4P3/1PB5/2P5/P4nPP/RNB2RbK w q - 1 16,h1g1 f2h3 g1h1 b6g1 f1g1 h3f2,1345,doublecheck kingsideattack long mate matein3 opening sacrifice smotheredmate,Kxg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+0LPBO,r1b1k2N/pppp2pp/2n5/2b5/2B1n2q/8/PPPP1PPP/RNBQ1RK1 w q - 2 8,f1e1 h4f2 g1h1 f2g1 e1g1 e4f2,1346,kingsideattack long mate matein3 middlegame sacrifice smotheredmate,Re1 Qxf2+ Kh1 Qg1+ Rxg1 Nf2#
+0gx3F,Q7/pp2kp2/1qpp2pp/8/4PP2/1P4P1/P4nBP/R4R1K w - - 1 21,h1g1 f2h3 g1h1 b6g1 f1g1 h3f2,1350,doublecheck endgame kingsideattack long mate matein3 sacrifice smotheredmate,Kg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+06D4f,r7/ppp2Q2/8/4k3/3nb3/8/PPq2PPP/K2RR3 w - - 3 24,f2f3 c2b1 d1b1 d4c2,1367,mate matein2 middlegame sacrifice short smotheredmate,f3 Qb1+ Rxb1 Nc2#
+05bKI,r1b1k2N/pppp2pp/8/2q1p3/2B1n3/5n2/PPP3PP/RNBQ1RK1 w q - 1 11,g1h1 c5g1 f1g1 e4f2,1373,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Kh1 Qg1+ Rxg1 Nf2#
+04lPa,5rk1/1b1n2pp/p3q3/1p6/3Q4/2Nn4/PPP3PP/4R2K w - - 6 24,e1e6 f8f1 d4g1 d3f2,1377,mate matein2 middlegame pin short smotheredmate,Rxe6 Rf1+ Qg1 Nf2#
+0Te90,rn1qkb1r/pp2pppp/2p2n2/8/4N3/8/PPPPQPPP/R1B1KB1R b KQkq - 0 7,b8d7 e4d6,1378,mate matein1 onemove opening pin smotheredmate,Nbd7 Nd6#
+0MuLd,1r1q1rk1/p2b2bp/2n2ppN/8/3p3B/1Q1B4/PP3PPP/2R2RK1 b - - 11 20,g8h8 b3g8 f8g8 h6f7,1381,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Kh8 Qg8+ Rxg8 Nf7#
+0Eu1x,5r1k/1Qp3pp/1p1p4/8/3qP3/P4P2/1PP2nPP/R4R1K w - - 3 21,h1g1 f2h3 g1h1 d4g1 f1g1 h3f2,1383,doublecheck endgame kingsideattack long mate matein3 sacrifice smotheredmate,Kg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+0AuRM,k3r2r/ppQ1n1pp/2n2p2/1N1p4/3P4/2PB2B1/PPK2P1P/7q b - - 2 20,h1a1 c7b8 c6b8 b5c7,1387,mate matein2 middlegame queensideattack sacrifice short smotheredmate,Qa1 Qb8+ Nxb8 Nc7#
+08lfY,rnb1k2N/ppp4p/3p2p1/2b1p2B/3qn3/8/PPPP2PP/RNBQ1R1K w q - 0 11,h8g6 d4g1 f1g1 e4f2,1388,kingsideattack mate matein2 opening sacrifice short smotheredmate,Nxg6 Qg1+ Rxg1 Nf2#
+0GpyZ,5Bk1/6pp/p7/1p6/4R3/2P4n/P4qPP/R6K w - - 0 28,f8d6 f2g1 a1g1 h3f2,1391,endgame mate matein2 sacrifice short smotheredmate,Bd6 Qg1+ Rxg1 Nf2#
+0gm5T,r1r4k/3bpQbp/3p2p1/p1P3N1/5P2/P6P/BPq3P1/R6K b - - 0 25,d7c6 f7g8 c8g8 g5f7,1392,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Bc6 Qg8+ Rxg8 Nf7#
+0Fge4,Q7/p4k1p/2n3p1/8/3bP1n1/5N2/PP3qPP/2RR3K w - - 0 19,a8c6 f2g1 f3g1 g4f2,1395,mate matein2 middlegame sacrifice short smotheredmate,Qxc6 Qg1+ Nxg1 Nf2#
+0VhUb,r2qkbnr/pp1b1ppp/2n5/1Bp2N2/4P3/2N5/PP3PPP/R1BQ1RK1 b kq - 5 11,g8e7 f5d6,1399,mate matein1 onemove opening smotheredmate,Nge7 Nd6#
+0OMuG,r4rk1/1p1bppbp/pq1p2p1/3N4/4PP2/P5P1/1PP2nBP/R1BQ1R1K w - - 5 15,h1g1 f2h3 g1h1 b6g1 f1g1 h3f2,1399,doublecheck kingsideattack long mate matein3 middlegame sacrifice smotheredmate,Kg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+0InLe,r1b1k1nr/ppp1qppp/8/4n3/2Pp4/P4N2/1P1NPPPP/R2QKB1R w KQkq - 0 9,g2g3 e5d3,1400,mate matein1 onemove opening pin smotheredmate,g3 Nd3#
+0JRN7,r1b1k2r/5ppp/p2bp3/3pN3/1p1nnPP1/3Q4/PPqB2BP/1NKR3R w kq - 0 15,d3c2 d4e2,1418,mate matein1 middlegame onemove smotheredmate,Qxc2 Ne2#
+0mdnF,r4r1k/pp3Npp/4Q3/3pP3/3P4/8/1q3PPP/5RK1 b - - 1 20,h8g8 f7h6 g8h8 e6g8 f8g8 h6f7,1420,doublecheck endgame long mate matein3 sacrifice smotheredmate,Kg8 Nh6+ Kh8 Qg8+ Rxg8 Nf7#
+0JHtW,5rk1/pp4bp/1qn1Q3/5pNp/2B5/1P2P1P1/P4P2/6K1 b - - 0 27,g8h8 e6g8 f8g8 g5f7,1424,mate matein2 middlegame sacrifice short smotheredmate,Kh8 Qg8+ Rxg8 Nf7#
+00wPZ,r1b2rk1/ppp2ppp/8/1B1pN3/3bn3/8/PPP2qPP/RNBQR2K w - - 0 12,e5f3 f2g1 f3g1 e4f2,1426,kingsideattack mate matein2 opening sacrifice short smotheredmate,Nf3 Qg1+ Nxg1 Nf2#
+0m5N0,r1bqkb1r/pp1nnp1p/4p1pP/3P2B1/3pN3/3B4/PPP2PP1/R2QK1NR b KQkq - 1 10,e6d5 e4d6,1428,mate matein1 onemove opening smotheredmate,exd5 Nd6#
+0HbQp,rn1qr2k/pbp3pp/1p6/4N3/3P3P/PQP5/B4P2/R3K1R1 b Q - 6 18,b8d7 b3g8 e8g8 e5f7,1432,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Nd7 Qg8+ Rxg8 Nf7#
+0Eqfr,6k1/5ppp/4pn2/2bpN3/p3nP2/4q3/1PQr2PP/1R2BR1K w - - 10 35,e1d2 e3g1 f1g1 e4f2,1434,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Bxd2 Qg1+ Rxg1 Nf2#
+0jz6j,4rr1k/p4B2/3p2Q1/2p3P1/7p/4q3/PP3nPP/R4R1K w - - 1 27,h1g1 f2h3 g1h1 e3g1 f1g1 h3f2,1442,doublecheck long mate matein3 middlegame sacrifice smotheredmate,Kg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+0cEHV,7r/6pk/r5bp/pQqN1p2/P1P5/5PP1/5nBP/R4R1K w - - 2 32,h1g1 f2h3 g1h1 c5g1 f1g1 h3f2,1453,doublecheck kingsideattack long mate matein3 middlegame sacrifice smotheredmate,Kg1 Nh3+ Kh1 Qg1+ Rxg1 Nf2#
+0hFYt,r4rk1/ppqnb1pp/7N/8/4p3/1Q6/PB3PPP/RN4K1 b - - 1 18,g8h8 b3g8 f8g8 h6f7,1458,kingsideattack mate matein2 middlegame pin sacrifice short smotheredmate,Kh8 Qg8+ Rxg8 Nf7#
+058MB,1rR3k1/pQ1b2pp/1p3n2/q3N3/3P4/P7/1B3PPP/6K1 b - - 0 27,d7c8 b7f7 g8h8 f7f8 f6g8 e5f7,1487,long mate matein3 middlegame smotheredmate,Bxc8 Qf7+ Kh8 Qf8+ Ng8 Nf7#
+00pER,r2q1rk1/4N1bp/p2p2p1/2p3N1/Pp4P1/1Q5P/1P1n1P2/5RK1 b - - 0 21,g8h8 b3g8 f8g8 g5f7,1494,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Kh8 Qg8+ Rxg8 Nf7#
+0kunF,8/2Q2pk1/7p/2p5/2Bbn3/1P6/5qPP/3R3K w - - 2 38,d1f1 f2g1 f1g1 e4f2,1514,endgame mate matein2 sacrifice short smotheredmate,Rf1 Qg1+ Rxg1 Nf2#
+0Z2zV,r4rk1/pp2Bppp/3p4/4p3/4P1n1/2P2N2/PPQNnqPP/2R3RK w - - 4 18,d2c4 f2g1 c1g1 g4f2,1523,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Nc4 Qxg1+ Rxg1 Nf2#
+03sho,r1b1k2r/ppppqppp/8/4n3/1bP5/1P5P/P2NPPP1/R2QKBNR w KQkq - 3 9,g1f3 e5d3,1531,mate matein1 onemove opening pin smotheredmate,Nf3 Nd3#
+0L9o5,1k2r2r/1pp3p1/3p2p1/p4qP1/2PP4/n1B1P2n/PP2BPR1/1KR2Q2 w - - 17 29,b1a1 f5b1 c1b1 a3c2,1535,mate matein2 middlegame sacrifice short smotheredmate,Ka1 Qb1+ Rxb1 Nc2#
+0YPGX,r4rk1/1pp3pp/p3Q2N/8/8/7P/Pq3PPK/RN6 b - - 4 20,g8h8 e6g8 f8g8 h6f7,1550,mate matein2 middlegame sacrifice short smotheredmate,Kh8 Qg8+ Rxg8 Nf7#
+0l7fz,rn1q1r1k/p3NQbp/1p1B2p1/2p3N1/2B5/8/P4PPP/1b3RK1 b - - 0 17,d8d6 f7g8 f8g8 g5f7,1551,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Qxd6 Qg8+ Rxg8 Nf7#
+08Xtt,r2q1r1k/1b1np1bp/p1npQ1p1/1p4N1/3P4/1B5P/PP3PP1/RNBR2K1 b - - 2 15,c6d4 e6g8 f8g8 g5f7,1554,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Nxd4 Qg8+ Rxg8 Nf7#
+0bXL2,rn1q1r1k/p5bp/6p1/3nN3/2Q2P2/1B6/PP4PP/R1B2K2 b - - 2 19,d5f4 c4g8 f8g8 e5f7,1563,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Nxf4 Qg8+ Rxg8 Nf7#
+0dP0I,3r1r1k/6pp/p3Q3/1b2Np2/4q3/1B5P/P4PP1/R5K1 b - - 4 30,d8e8 e6g8 f8g8 e5f7,1567,mate matein2 middlegame sacrifice short smotheredmate,Rde8 Qg8+ Rxg8 Nf7#
+0GSYx,r1b1k2r/ppppqppp/2n5/4n3/1bP5/2N2N1P/PP1BPPP1/R2QKB1R w KQkq - 0 8,a2a3 e5d3,1569,mate matein1 onemove opening pin smotheredmate,a3 Nd3#
+0NiyE,1k1r4/pp3Q2/2n3p1/1N6/2pR4/P3qP2/1PP5/1K6 b - - 0 26,d8d4 f7c7 b8a8 c7c8 c6b8 b5c7,1620,endgame long mate matein3 smotheredmate,Rxd4 Qc7+ Ka8 Qc8+ Nb8 Nc7#
+0cxyU,r4rk1/ppqb2pp/1b1N2n1/3Qp3/5PP1/1B5P/PP6/R1B2R1K b - - 0 21,g8h8 d5g8 f8g8 d6f7,1621,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Kh8 Qg8+ Rxg8 Nf7#
+09c6n,6k1/1p2bqpp/p7/6B1/P3p1n1/1PQP4/2P1N1PP/6K1 w - - 0 25,g5e7 f7f2 g1h1 f2f1 e2g1 g4f2,1643,endgame fork long mate matein3 smotheredmate,Bxe7 Qf2+ Kh1 Qf1+ Ng1 Nf2#
+0ovNH,rn3r1k/pbp1p1bp/Bp4pN/2q5/5n2/1QN4P/PP3PP1/3R1RK1 b - - 3 17,b8a6 b3g8 f8g8 h6f7,1646,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Nxa6 Qg8+ Rxg8 Nf7#
+0OZcw,rnbq1r1k/p1p3pp/1p6/4Np2/2QPnB2/1B6/P1P3PP/R4RK1 b - - 2 15,c8a6 c4g8 f8g8 e5f7,1657,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,Ba6 Qg8+ Rxg8 Nf7#
+0NNDI,r1r5/3Q1ppk/p5q1/3Pp3/8/1NP1nP2/PP5P/1K1R3R w - - 5 23,b1a1 e3c2 a1b1 c2a3 b1a1 g6b1 d1b1 a3c2,1677,doublecheck mate matein4 middlegame sacrifice smotheredmate verylong,Ka1 Nc2+ Kb1 Na3+ Ka1 Qb1+ Rxb1 Nc2#
+01bxA,5rk1/p5pp/8/6N1/2Q5/8/Pq3P1P/1b3RK1 b - - 3 30,g8h8 g5f7 h8g8 f7h6 g8h8 c4g8 f8g8 h6f7,1690,doublecheck endgame mate matein4 sacrifice smotheredmate verylong,Kh8 Nf7+ Kg8 Nh6+ Kh8 Qg8+ Rxg8 Nf7#
+0FSx9,rn1q1rnk/1bppbppp/1p2p3/p3N2Q/3P4/1P1BP3/PBPN1PPP/R4RK1 b - - 5 10,f7f5 e5g6,1698,mate matein1 middlegame onemove pin smotheredmate,f5 Ng6#
+06Jy4,r5k1/pbp3pp/1p1ppr2/5p1q/2PPn3/P1PBP2P/1BQ2nPN/5RRK w - - 0 18,f1f2 e4g3,1705,mate matein1 middlegame onemove smotheredmate,Rxf2 Ng3#
+0Di6g,2rqkbQ1/1p1bn2N/2n2r2/1pp5/3p4/3P4/PPP2PPP/R3R1K1 b - - 1 17,f6f5 g8g6 f5f7 h7f6,1722,mate matein2 middlegame pin short smotheredmate,Rf5 Qg6+ Rf7 Nf6#
+0ns1J,4r1k1/pp4pp/b1pN1n2/2b3B1/3q4/1QN5/P4PPP/R5K1 b - - 3 21,g8h8 d6f7 h8g8 f7h6 g8h8 b3g8 f6g8 h6f7,1734,doublecheck kingsideattack mate matein4 middlegame sacrifice smotheredmate verylong,Kh8 Nf7+ Kg8 Nh6+ Kh8 Qg8+ Nxg8 Nf7#
+0XnGM,5r1k/bp4pp/p2pb3/4P2q/1PPp2n1/P2P2Q1/3B1PBP/R5RK w - - 1 30,f2f4 h5h2 g3h2 g4f2,1779,kingsideattack mate matein2 middlegame sacrifice short smotheredmate,f4 Qxh2+ Qxh2 Nf2#
+0WwmS,5rk1/6pp/p3N3/8/1Ppbnq2/P7/6PP/3QR2K w - - 0 29,d1d4 f4f1 e1f1 f8f1 d4g1 e4f2,1887,endgame long master mate matein3 pin sacrifice smotheredmate,Qxd4 Qf1+ Rxf1 Rxf1+ Qg1 Nf2#
+0BSZ7,r3k2r/1p2ppbp/pq1p2p1/8/3nPPn1/2NB4/PPPQ2PP/R1B2RK1 w kq - 2 16,c3d5 d4e2 g1h1 b6g1 f1g1 g4f2,2189,doublecheck kingsideattack long mate matein3 middlegame sacrifice smotheredmate,Nd5 Ne2+ Kh1 Qg1+ Rxg1 Nf2#

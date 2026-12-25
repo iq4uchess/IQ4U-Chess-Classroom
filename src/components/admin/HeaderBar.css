@@ -1,0 +1,66 @@
+.admin-header-row,
+.admin-header-primary,
+.admin-header-view-controls,
+.admin-header-account {
+  min-width: 0;
+}
+
+.admin-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-header-primary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-header-view-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-header-account {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-header-teacher-name {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .admin-header-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-header-primary {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .admin-header-view-controls {
+    width: 100%;
+  }
+
+  .admin-header-account {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .admin-header-match-clock {
+    flex-wrap: wrap;
+  }
+}

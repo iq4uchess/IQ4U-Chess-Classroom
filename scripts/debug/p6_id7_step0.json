@@ -1,0 +1,107 @@
+{
+  "actualFen": "2Rr2k1/5ppp/4p3/3pP3/rp1P4/N2n4/1P2NPPP/6K1",
+  "orientation": "white",
+  "pieceCount": 20,
+  "lastMoveSquares": [
+    "last-move",
+    "last-move"
+  ],
+  "rawBoard": {
+    "orientation": "white",
+    "bw": 416,
+    "cell": 52,
+    "pieces": {
+      "a4": {
+        "color": "b",
+        "role": "rook"
+      },
+      "d3": {
+        "color": "b",
+        "role": "knight"
+      },
+      "g8": {
+        "color": "b",
+        "role": "king"
+      },
+      "d8": {
+        "color": "b",
+        "role": "rook"
+      },
+      "b4": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "d5": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "e6": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "f7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "g7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "h7": {
+        "color": "b",
+        "role": "pawn"
+      },
+      "b2": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "d4": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "e5": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "f2": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "g2": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "h2": {
+        "color": "w",
+        "role": "pawn"
+      },
+      "c8": {
+        "color": "w",
+        "role": "rook"
+      },
+      "e2": {
+        "color": "w",
+        "role": "knight"
+      },
+      "g1": {
+        "color": "w",
+        "role": "king"
+      },
+      "a3": {
+        "color": "w",
+        "role": "knight"
+      }
+    },
+    "lastMoveSquares": [
+      "last-move",
+      "last-move"
+    ],
+    "pieceCount": 20
+  },
+  "puzzle": {
+    "id": "7",
+    "fen": "1k3r2/ppp5/2p5/2b5/3P2p1/2PKR1P1/P4q2/4R3 b - - 9 34",
+    "moves": "c5b6 e3e8 f8e8 e1e8",
+    "rating": 400
+  }
+}

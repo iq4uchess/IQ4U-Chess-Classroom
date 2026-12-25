@@ -1,0 +1,12 @@
+﻿node_modules/
+dist/
+.firebase/
+.phase6-regression-tmp/
+.env*
+functions/.env*
+*.log
+
+tests/*-results.json
+test-results/
+playwright-report/
+

@@ -1,0 +1,51 @@
+.play-options {
+  max-width: 520px;
+  margin: 32px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.play-card {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
+}
+
+.play-card h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.play-select {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+  margin-bottom: 12px;
+}
+
+.card-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.card-row input,
+.card-row select {
+  flex: 1;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+}
+
+.play-action-btn {
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+  background: linear-gradient(90deg, #84fab0, #8fd3f4);
+  color: #fff;
+}

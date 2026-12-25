@@ -1,0 +1,168 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, rmSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PROJECT = "demo-iq4u-admin";
+const root = fileURLToPath(new URL("../", import.meta.url));
+if (Number(process.versions.node.split(".")[0]) !== 22) {
+  throw new Error(`Phase 6 regression runner requires Node.js 22; got ${process.versions.node}. Run: npm run test:regressions:phase6`);
+}
+if (process.env.GCLOUD_PROJECT && process.env.GCLOUD_PROJECT !== PROJECT) {
+  throw new Error(`Refusing Phase 6 emulator regression run with GCLOUD_PROJECT=${process.env.GCLOUD_PROJECT}.`);
+}
+
+const logDir = path.join(root, ".phase6-regression-tmp");
+mkdirSync(logDir, { recursive: true });
+const runtimeTemp = path.join(logDir, "runtime-temp");
+mkdirSync(runtimeTemp, { recursive: true });
+const safeEnv = {
+  ...process.env,
+  TEMP: runtimeTemp,
+  TMP: runtimeTemp,
+  GCLOUD_PROJECT: PROJECT,
+  RTDB_EMULATOR_NAMESPACE: `${PROJECT}-default-rtdb`
+};
+safeEnv.RTDB_RETENTION_DELETE_ENABLED = "false";
+safeEnv.RETENTION_EMULATORS = "auth,database,functions";
+delete safeEnv.E2E_GREP;
+delete safeEnv.E2E_TEST_FILES;
+delete safeEnv.RETENTION_TEST_NAME_PATTERN;
+delete safeEnv.GOOGLE_APPLICATION_CREDENTIALS;
+delete safeEnv.GOOGLE_CLOUD_PROJECT;
+delete safeEnv.FIREBASE_TOKEN;
+
+const outcomes = new Map();
+const totals = { pass: 0, fail: 0, skipped: 0 };
+function run(name, command, args, { cwd = root, env = safeEnv, timeout = 900_000 } = {}) {
+  console.log(`\n=== ${name} ===`);
+  console.log(`COMMAND ${command} ${args.join(" ")}`);
+  const result = spawnSync(command, args, { cwd, env, stdio: "inherit", windowsHide: true, timeout });
+  const status = result.error || result.status !== 0 ? "FAIL" : "PASS";
+  outcomes.set(name, status);
+  totals[status.toLowerCase()] += 1;
+  console.log(`${status} ${name}${result.error ? `: ${result.error.message}` : result.signal ? `: signal ${result.signal}` : `: exit ${result.status}`}`);
+  return status;
+}
+
+console.log(`Phase 6 regression runner Node ${process.versions.node} (${process.execPath})`);
+console.log(`Isolated project: ${PROJECT}; log directory: ${logDir}`);
+
+const clientTests = [
+  "tests/adminWatchIndex-parity.test.js",
+  "tests/board-annotation-authz.regression.test.js",
+  "tests/board-annotation-sync.test.js",
+  "tests/board-controls-lock.regression.test.js",
+  "tests/move-score-annotation.test.js",
+  "tests/opportunity-rule-engine.test.js",
+  "tests/opportunity-scoring.test.js",
+  "tests/play-online-board-state.test.js",
+  "tests/play-training-score-mirror.test.js",
+  "tests/play-training-session.test.js",
+  "tests/play-training-turn-sync.test.js",
+  "tests/play-training-workflow.test.js",
+  "tests/phase6-regression-contract.test.js",
+  "tests/retention-lifecycle-client.test.js",
+];
+const functionUnitTests = [
+  "test/adminWatchIndex.test.js",
+  "test/boardControlsLock.focused.test.js",
+  "test/gameplayBackfill.test.js",
+  "test/retentionLifecycle.test.js",
+  "test/retentionSchemas.test.js",
+  "test/rtdbManagementAudit.test.js",
+  "test/rtdbRetention.test.js",
+  "test/teacherViews.emulator.test.js",
+];
+const fastTests = run("client and Functions unit regressions", process.execPath,
+  ["--test", "--test-concurrency=1", ...clientTests, ...functionUnitTests], { cwd: root, timeout: 300_000 });
+
+const emulatorFiles = [
+  "rtdbRetention.emulator.test.js",
+  "rtdbRetentionWave4.emulator.test.js",
+  "rtdbManagement.emulator.test.js",
+  "rtdbManagement.rules.emulator.test.js",
+  "localGameSessions.emulator.test.js",
+  "authorization.emulator.test.js",
+  "retentionRedesign.emulator.test.js",
+  "authorizationConsistency.emulator.test.js",
+  "boardControlsLock.emulator.test.js",
+  "lessonPermissions.emulator.test.js",
+  "rooms.playInvite.emulator.test.js",
+  "teacherViews.emulator.test.js",
+  "teachingSessions.emulator.test.js",
+].join(",");
+// Firebase CLI defaults its Functions trigger queue to 50. On this Windows
+// test host, that allows many per-trigger Node workers to boot at once and
+// exhausts their available memory. Serial emulator dispatch preserves every
+// assertion and transaction path while keeping runtime workers healthy.
+const emulatorEnv = { ...safeEnv, RETENTION_TEST_FILES: emulatorFiles, FUNCTIONS_EMULATOR_PARALLEL: "1" };
+const emulator = run("isolated Auth + RTDB + Functions regression suites", process.execPath,
+  ["functions/scripts/run-retention-emulator-suite.mjs"], { env: emulatorEnv, timeout: 1_200_000 });
+
+const browserTraining = run("authenticated Student + Admin training/history browser E2E", process.execPath,
+  ["functions/scripts/run-playwright-emulator-e2e.mjs"], {
+    env: { ...safeEnv, E2E_TEST_FILES: "emulator-e2e.spec.js" }, timeout: 1_200_000
+  });
+const browserAnnotations = run("authenticated Student + Admin annotation browser E2E", process.execPath,
+  ["functions/scripts/run-playwright-emulator-e2e.mjs"], {
+    env: {
+      ...safeEnv,
+      E2E_TEST_FILES: "draw-sync-e2e.spec.js",
+      E2E_GREP: "^(?!.*Drawing clearing in both directions)(?!.*Admin Reset reaches Student board).*"
+    }, timeout: 1_200_000
+  });
+const browserDrawingClear = run("authenticated bidirectional annotation clearing E2E", process.execPath,
+  ["functions/scripts/run-playwright-emulator-e2e.mjs"], {
+    env: {
+      ...safeEnv,
+      E2E_TEST_FILES: "draw-sync-e2e.spec.js",
+      E2E_GREP: "Drawing clearing in both directions"
+    }, timeout: 1_200_000
+  });
+
+const integrity = run("source, callable, region, registry, and release-readiness gate", process.execPath,
+  ["scripts/check-phase6-integrity.mjs"], { timeout: 60_000 });
+
+const buildOut = path.join(logDir, "production-build");
+const build = run("production build to isolated temporary output", process.execPath,
+  ["node_modules/vite/bin/vite.js", "build", "--outDir", buildOut, "--emptyOutDir"], { timeout: 300_000 });
+if (!buildOut.startsWith(`${logDir}${path.sep}`)) throw new Error("Refusing to clean a build path outside the Phase 6 temp directory.");
+rmSync(buildOut, { recursive: true, force: true });
+
+totals.skipped += 1;
+console.log("SKIPPED Admin Reset BUG-06: OPEN / DEFERRED by instruction; no reset E2E is run.");
+
+const requirements = [
+  [1, "shared client/server schemas", ["client and Functions unit regressions"]],
+  [2, "Admin Watch Index projection parity", ["client and Functions unit regressions"]],
+  [3, "Teacher View field preservation", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites"]],
+  [4, "teaching-session ownership and recovery", ["isolated Auth + RTDB + Functions regression suites"]],
+  [5, "Board Lock default and automatic release", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites", "authenticated Student + Admin training/history browser E2E"]],
+  [6, "bidirectional annotation synchronization", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites", "authenticated Student + Admin annotation browser E2E", "authenticated bidirectional annotation clearing E2E"]],
+  [7, "candidate publication and removal", ["authenticated Student + Admin training/history browser E2E"]],
+  [8, "Opportunity Detection ON/OFF isolation", ["authenticated Student + Admin training/history browser E2E"]],
+  [9, "Student Decision and notation score alignment", ["client and Functions unit regressions", "authenticated Student + Admin training/history browser E2E"]],
+  [10, "local and online scoring consistency", ["client and Functions unit regressions", "authenticated Student + Admin training/history browser E2E"]],
+  [11, "history persistence through 100 plies", ["authenticated Student + Admin training/history browser E2E"]],
+  [12, "retention lifecycle and deletion safeguards", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites"]],
+  [13, "authorization and RTDB Security Rules", ["isolated Auth + RTDB + Functions regression suites", "authenticated Student + Admin training/history browser E2E", "authenticated Student + Admin annotation browser E2E", "authenticated bidirectional annotation clearing E2E"]],
+  [14, "release candidate and source integrity", ["source, callable, region, registry, and release-readiness gate"]],
+  [15, "cross-feature dependency and change-impact checks", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites", "authenticated Student + Admin training/history browser E2E", "authenticated Student + Admin annotation browser E2E", "authenticated bidirectional annotation clearing E2E", "source, callable, region, registry, and release-readiness gate", "production build to isolated temporary output"]],
+];
+
+console.log("\n=== Phase 6 pillar results ===");
+let pillarFailures = 0;
+for (const [number, name, groups] of requirements) {
+  const failed = groups.filter((group) => outcomes.get(group) !== "PASS");
+  const status = failed.length ? "FAIL" : "PASS";
+  if (status === "FAIL") pillarFailures += 1;
+  console.log(`${status} P${String(number).padStart(2, "0")} ${name}${failed.length ? `; failed groups: ${failed.join(", ")}` : ""}`);
+}
+console.log(`\nRUNNER_GROUPS pass=${totals.pass} fail=${totals.fail} skipped=${totals.skipped}`);
+console.log(`PILLARS pass=${requirements.length - pillarFailures} fail=${pillarFailures} skipped=0`);
+console.log("SKIPPED Phase 1 pillar 12 deployed Cloud Logging audit: Phase 7 only; no deployment was requested or run.");
+console.log("SKIPPED Phase 1 pillar 13 deployed Functions/Hosting hash comparison: Phase 7 only; no deployment was requested or run.");
+console.log("Admin Reset BUG-06: OPEN / DEFERRED; not tested or changed by Phase 6.");
+console.log("Production deployment and production database writes: NOT RUN.");
+process.exit(totals.fail || pillarFailures ? 1 : 0);

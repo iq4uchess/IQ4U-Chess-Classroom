@@ -1,0 +1,335 @@
+﻿{
+  "rules": {
+    "presence": {
+      ".read": true,
+      ".write": "auth != null",
+      "$uid": {
+        ".read": true,
+        ".write": "$uid === auth.uid || auth != null"
+      }
+    },
+    "challenges": {
+      ".read": "auth != null",
+      "$targetUid": {
+        ".read": "$targetUid === auth.uid",
+        "$challengeId": {
+          ".read": "$targetUid === auth.uid",
+          ".write": false
+        }
+      }
+    },
+    "playInvites": {
+      ".read": false,
+      ".write": false,
+      "$inviteId": {
+        ".read": "auth != null && (data.child('senderUid').val() === auth.uid || data.child('targetUid').val() === auth.uid)",
+        ".write": false
+      }
+    },
+    "playInviteAccounts": {
+      ".read": false,
+      ".write": false,
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "activePlayInvites": {
+      ".read": false,
+      ".write": false
+    },
+    "playRoomClaims": {
+      ".read": false,
+      ".write": false
+    },
+    "playInvitationClaims": {
+      ".read": false,
+      ".write": false
+    },
+    "profiles": {
+      ".read": "auth != null",
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "$uid === auth.uid"
+      }
+    },
+    "authorization": {
+      "users": {
+        "$uid": {
+          "accountStatus": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": false
+          },
+          "roles": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": false
+          },
+          "revokedAfterAuthTimeSeconds": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": false
+          },
+          "lessonPermissions": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": false
+          },
+          "lessonPermissionRevision": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": false
+          }
+        }
+      },
+      "teacherStudentPairs": {
+        "$teacherUid": {
+          "$studentUid": {
+            "assignment": {
+              "active": {
+                ".read": "auth != null && (auth.uid === $studentUid || auth.uid === $teacherUid)",
+                ".write": false
+              }
+            },
+            "watch": {
+              ".read": "auth != null && (auth.uid === $studentUid || auth.uid === $teacherUid)",
+              ".write": false
+            }
+          }
+        }
+      }
+    },
+    "users": {
+      "$uid": {
+        "playTraining": {
+          ".read": "auth != null && auth.uid === $uid",
+          "localGames": {
+            "$gameId": {
+              ".write": false,
+              "activeSessions": {
+                "$sessionId": {
+                  ".write": "auth != null && auth.uid === $uid && !newData.exists() && data.parent().parent().child('sync/gameOwnerSessionId').val() === $sessionId"
+                }
+              }
+            }
+          },
+          "index": {
+            ".write": false
+          }
+        },
+        "tacticsReview": {
+          ".read": "auth != null && (auth.uid === $uid || root.child('authorization/users').child(auth.uid).child('roles/teacher').val() === true || root.child('authorization/users').child(auth.uid).child('roles/platformAdmin').val() === true)",
+          ".write": false
+        },
+        "progress": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+    "rooms": {
+      ".read": "auth != null",
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null && !data.exists() && newData.child('meta').child('createdBy').val() === auth.uid",
+        "meta": {
+          ".read": "auth != null",
+          ".write": false
+        },
+        "status": {
+          ".read": "auth != null",
+          ".write": false
+        },
+        "participants": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "gameConfig": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === data.parent().child('meta').child('createdBy').val() && !data.exists() && newData.child('locked').val() === true && newData.child('configuredBy').val() === auth.uid"
+        },
+        "spectators": {
+          ".read": "auth != null",
+          ".write": "auth != null",
+          "$uid": {
+            ".read": "auth != null",
+            ".write": "auth != null"
+          }
+        },
+        "board": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "requests": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "history": {
+          ".read": "auth != null",
+          "$entryKey": {
+            ".write": "auth != null && !root.child('retentionFences').child('roomHistory').child($roomId).exists() && !root.child('managementDeletedRoomHistory').child($roomId).child('history').child($entryKey).exists()"
+          }
+        },
+        "redoStack": {
+          ".read": "auth != null",
+          "$entryKey": {
+            ".write": "auth != null && !root.child('retentionFences').child('roomHistory').child($roomId).exists() && !root.child('managementDeletedRoomHistory').child($roomId).child('redoStack').child($entryKey).exists()"
+          }
+        },
+        "clockResult": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "clockState": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "voiceCall": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "training": {
+          ".read": "auth != null",
+          "$uid": {
+            ".read": "auth != null",
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "permissions": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        }
+      }
+    },
+    "userRooms": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "$uid === auth.uid || auth != null"
+      }
+    },
+    "roomLinks": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": ["roomId", "expiresAt"]
+    },
+    "liveBoards": {
+      ".read": "auth != null",
+      "$uid": {
+        ".read": "auth != null",
+        "$field": {
+          ".write": "auth != null && (($field === 'savedPlay' && auth.uid === $uid && !data.child('retentionLifecycleAt').exists() && !newData.child('retentionLifecycleAt').exists()) || ($field !== 'savedPlay' && $field !== 'savedPlayGames'))",
+          "$gameId": {
+            "$gameField": {
+              ".write": "auth != null && auth.uid === $uid && $field === 'savedPlayGames' && ($gameField === 'gameId' || $gameField === 'startingFen' || $gameField === 'status' || $gameField === 'finished' || $gameField === 'completedAt' || $gameField === 'startedAt' || $gameField === 'fen' || $gameField === 'drawings' || $gameField === 'source' || $gameField === 'page' || $gameField === 'roomId' || $gameField === 'lastMove' || $gameField === 'lastSan' || $gameField === 'lastUci' || $gameField === 'moveHistory' || $gameField === 'updatedAt') && ($gameField !== 'gameId' || newData.val() === $gameId) && !data.parent().child('retentionLifecycleAt').exists() && !root.child('managementDeletedPlayGames').child($uid).child($gameId).exists() && !root.child('retentionFences').child('savedPlayGames').child($uid).child($gameId).exists()"
+            }
+          }
+        }
+      }
+    },
+    "adminWatchIndex": {
+      ".read": "auth != null",
+      "students": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      },
+      "savedGames": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": false,
+          "$gameId": {
+            ".write": "auth != null && auth.uid === $uid && !root.child('retentionFences').child('savedPlayGames').child($uid).child($gameId).exists()"
+          }
+        }
+      },
+      "tacticsReviews": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": false
+        }
+      }
+    },
+    "boardAnnotations": {
+      ".read": "auth != null",
+      ".write": false
+    },
+    "undoLocks": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "newData.isBoolean() || (newData.hasChildren(['enabled']) && newData.child('enabled').isBoolean())"
+      }
+    },
+    "answerLocks": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "newData.isBoolean() || (newData.hasChildren(['enabled']) && newData.child('enabled').isBoolean())"
+      }
+    },
+    "boardControlsLocks": {
+      ".indexOn": ["adminUid"],
+      ".read": "auth != null && (root.child('authorization/users').child(auth.uid).child('roles/teacher').val() === true || root.child('authorization/users').child(auth.uid).child('roles/platformAdmin').val() === true)",
+      ".write": false,
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('authorization/users').child(auth.uid).child('roles/teacher').val() === true || root.child('authorization/users').child(auth.uid).child('roles/platformAdmin').val() === true)",
+        ".write": false
+      }
+    },
+    "studentTeachingControl": {
+      "$studentUid": {
+        "status": {
+          ".read": "auth != null && (auth.uid === $studentUid || root.child('authorization/users').child(auth.uid).child('roles/teacher').val() === true || root.child('authorization/users').child(auth.uid).child('roles/platformAdmin').val() === true)",
+          ".write": false
+        },
+        "activeSessionId": {
+          ".read": "auth != null && (auth.uid === $studentUid || root.child('authorization/users').child(auth.uid).child('roles/teacher').val() === true || root.child('authorization/users').child(auth.uid).child('roles/platformAdmin').val() === true)",
+          ".write": false
+        },
+        "generation": {
+          ".read": "auth != null && (auth.uid === $studentUid || root.child('authorization/users').child(auth.uid).child('roles/teacher').val() === true || root.child('authorization/users').child(auth.uid).child('roles/platformAdmin').val() === true)",
+          ".write": false
+        },
+        "primaryTeacherUid": {
+          ".read": "auth != null && (auth.uid === $studentUid || root.child('authorization/users').child(auth.uid).child('roles/teacher').val() === true || root.child('authorization/users').child(auth.uid).child('roles/platformAdmin').val() === true)",
+          ".write": false
+        }
+      }
+    },
+
+    "serverSecrets": {
+      ".read": false,
+      ".write": false
+    },
+    "managementDeletedPlayGames": {
+      ".read": false,
+      ".write": false
+    },
+    "managementDeletedChallenges": {
+      ".read": false,
+      ".write": false
+    },
+    "managementDeletedRoomHistory": {
+      ".read": false,
+      ".write": false
+    },
+    "managementGates": {
+      ".read": false,
+      ".write": false
+    },
+    "expiryQueue": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": ["expiresAt"]
+    },
+    "retentionRuns": { ".read": false, ".write": false },
+    "retentionFences": { ".read": false, ".write": false },
+    "retentionLocks": { ".read": false, ".write": false },
+    ".read": false,
+    ".write": false
+  }
+}
+

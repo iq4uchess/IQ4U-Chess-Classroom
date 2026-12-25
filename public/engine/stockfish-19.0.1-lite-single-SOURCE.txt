@@ -1,0 +1,17 @@
+Stockfish.js 19.0.1 Lite Single-Thread Corresponding Source
+
+Complete Corresponding Source archive: https://github.com/iq4uchess/IQ4U-Chess-Classroom/raw/refs/heads/main/public/engine/stockfish-19.0.1-lite-single-source.tar.gz
+Local source archive: ./stockfish-19.0.1-lite-single-source.tar.gz
+Clickable source page: ./stockfish-19.0.1-lite-single-SOURCE.html
+GPL license: ./stockfish-19.0.1-lite-single-Copying.txt
+Authors and attributions: ./stockfish-19.0.1-lite-single-AUTHORS.txt
+
+Upstream source: https://github.com/nmrugg/stockfish.js/tree/v19.0.1
+Upstream release commit: 0d5dd79
+Build command: npm run build-single-lite
+Emscripten version: 6.0.9
+Lite NNUE: ./nn-61e7af4bb97d.nnue
+Lite NNUE SHA-256: 61E7AF4BB97D51EEEB25D322916F86513B5CD3A827CE189C98C6E31946F99E5B
+
+The archive contains the complete upstream Stockfish.js source/build tree, the matching Lite network, GPL license, AUTHORS, and build instructions.
+Stockfish.js and Stockfish are distributed under GPL-3.0-or-later. The source archive is served next to the engine assets and is not loaded by the application.

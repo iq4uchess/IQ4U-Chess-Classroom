@@ -1,0 +1,652 @@
+PuzzleId,FEN,Moves,Rating,Themes,SAN
+0hT1F,8/8/1p6/pP1k4/P7/3K4/8/8 w - - 9 51,d3c3 d5c5 c3d3 c5b4 d3d4 b4a4,666,crushing endgame long master pawnendgame zugzwang,Kc3 Kc5 Kd3 Kb4 Kd4 Kxa4
+0bzbM,8/8/1p2k3/1P3p2/2K1pPp1/4P1P1/8/8 w - - 3 56,c4b4 e6d5 b4c3 d5c5,701,crushing endgame pawnendgame short zugzwang,Kb4 Kd5 Kc3 Kc5
+0Lgue,8/8/2p2pp1/1p1pk3/1P4KP/2P2P2/2P5/8 w - - 6 47,f3f4 e5e4 f4f5 g6f5,727,crushing defensivemove endgame pawnendgame short zugzwang,f4+ Ke4 f5 gxf5+
+0MH1w,8/R4k2/4r1p1/6P1/5K2/8/8/8 b - - 2 44,e6e7 a7e7 f7e7 f4e5,738,crushing defensivemove endgame rookendgame short zugzwang,Re7 Rxe7+ Kxe7 Ke5
+0CC7Z,8/8/8/1p6/1P2K3/Pk6/8/8 w - - 7 50,e4d5 b3a3 d5c5 a3a4,783,crushing endgame master pawnendgame short zugzwang,Kd5 Kxa3 Kc5 Ka4
+01tUB,8/8/p4k2/P2p3p/3P1K1P/8/8/8 w - - 4 48,f4f3 f6f5 f3e3 f5g4,801,crushing endgame pawnendgame short zugzwang,Kf3 Kf5 Ke3 Kg4
+0T4nK,8/8/1p1p1pk1/1P1P2Pp/5K1P/5P2/8/8 b - - 0 40,f6g5 h4g5 h5h4 f4g4 h4h3 g4h3,836,crushing endgame long pawnendgame zugzwang,fxg5+ hxg5 h4 Kg4 h3 Kxh3
+0Jrpo,8/8/p7/1p4K1/1P2k1p1/1P4P1/8/8 b - - 5 60,e4f3 g5h4 f3e4 h4g4,853,crushing endgame master pawnendgame short zugzwang,Kf3 Kh4 Ke4 Kxg4
+02P6P,8/8/p1p5/Pp1p3p/1P1Pk1p1/2P3PP/4K3/8 w - - 0 50,h3g4 h5g4 e2d2 e4f3,860,crushing endgame pawnendgame short zugzwang,hxg4 hxg4 Kd2 Kf3
+0VQxN,8/8/2p3k1/1p1p2p1/3P3q/2P1P3/p4Q1K/B7 w - - 8 50,f2h4 g5h4 h2h3 g6g5,875,crushing defensivemove endgame short zugzwang,Qxh4 gxh4 Kh3 Kg5
+0OCd5,8/5p2/1k2p1p1/3rP2p/2K2P1P/3R2P1/8/8 b - - 11 57,b6c6 d3d5 e6d5 c4d4,880,crushing endgame master rookendgame short zugzwang,Kc6 Rxd5 exd5+ Kd4
+0jYpY,8/8/8/8/Kpk5/8/1P6/8 w - - 3 54,b2b3 c4c3 a4b5 c3b3,887,crushing defensivemove endgame pawnendgame short zugzwang,b3+ Kc3 Kb5 Kxb3
+000o3,8/2p1k3/6p1/1p1P1p2/1P3P2/3K2Pp/7P/8 b - - 1 43,e7d6 d3d4 g6g5 f4g5,891,crushing endgame pawnendgame short zugzwang,Kd6 Kd4 g5 fxg5
+0PHAU,8/8/8/5p1p/2k2PpP/4K1P1/8/8 w - - 9 57,e3d2 c4d4 d2e2 d4e4,895,crushing endgame pawnendgame short zugzwang,Kd2 Kd4 Ke2 Ke4
+0J4KQ,8/2n5/2K5/1p3k2/1P6/8/8/8 b - - 2 51,f5e5 c6c7 e5d5 c7b6 d5c4 b6a5,896,crushing endgame hangingpiece long zugzwang,Ke5 Kxc7 Kd5 Kb6 Kc4 Ka5
+0AfZp,8/8/4p3/1p1pP1p1/k2P1p2/PpK2PpP/1P4P1/8 w - - 3 44,c3d3 b5b4 a3b4 a4b4,902,crushing endgame pawnendgame short zugzwang,Kd3 b4 axb4 Kxb4
+0hL8c,8/8/8/8/1Kpk4/8/2P5/8 w - - 4 45,c2c3 d4d3 b4c5 d3c3,905,crushing defensivemove endgame pawnendgame short zugzwang,c3+ Kd3 Kc5 Kxc3
+0K05h,8/8/3p2p1/1k1P1p1p/p2K1P1P/P5P1/8/8 b - - 4 47,b5a5 d4c4 a5a6 c4b4 a6b6 b4a4,906,crushing endgame long pawnendgame zugzwang,Ka5 Kc4 Ka6 Kb4 Kb6 Kxa4
+0PlKC,8/8/2p5/p1pk4/P7/1PP5/4K3/8 w - - 2 39,e2d3 c5c4 b3c4 d5c5 d3d2 c5c4,918,crushing endgame long pawnendgame zugzwang,Kd3 c4+ bxc4+ Kc5 Kd2 Kxc4
+0amZl,8/8/8/5ppp/7k/5K2/6PP/8 b - - 1 44,g5g4 f3f4 g4g3 h2g3,921,defensivemove endgame mate matein2 pawnendgame short zugzwang,g4+ Kf4 g3 hxg3#
+0VfH6,8/8/p6p/1p1k1p1P/1P3P2/P2K4/8/8 b - - 1 42,d5d6 d3d4 d6e6 d4c5,923,crushing endgame pawnendgame short zugzwang,Kd6 Kd4 Ke6 Kc5
+0V1L8,8/2p5/4p3/1KPkP3/8/8/8/8 b - - 2 57,c7c6 b5b6 d5e5 b6c6,923,crushing defensivemove endgame pawnendgame short zugzwang,c6+ Kb6 Kxe5 Kxc6
+0PirS,8/8/5p2/1p2k1p1/1Pp3Pp/2P1KP1P/8/8 w - - 0 35,e3f2 e5f4 f2e2 f4g3,934,crushing endgame pawnendgame short zugzwang,Kf2 Kf4 Ke2 Kg3
+0NNmr,8/8/3k4/1p3p1p/pP1K1P1P/P7/8/8 w - - 0 43,d4d3 d6d5 d3c3 d5e4,937,crushing endgame pawnendgame short zugzwang,Kd3 Kd5 Kc3 Ke4
+0KKfj,8/5p2/1p2kPp1/2p1P1Pp/p1P1PK1P/P7/8/8 w - - 10 55,f4e3 e6e5 e3f3 e5d4 f3f4 d4c4,942,advantage endgame long pawnendgame zugzwang,Ke3 Kxe5 Kf3 Kd4 Kf4 Kxc4
+0S5TA,8/8/4k2p/2p3p1/p1P1K1P1/P6P/8/8 w - - 4 49,e4e3 e6e5 e3d3 e5f4,943,crushing endgame pawnendgame short zugzwang,Ke3 Ke5 Kd3 Kf4
+0W69x,8/6p1/1p6/p1p5/P1P2KPk/1P6/8/8 b - - 3 45,g7g5 f4f5 h4g3 f5g5,953,crushing defensivemove endgame pawnendgame short zugzwang,g5+ Kf5 Kg3 Kxg5
+0VzDC,8/7p/3k2pP/p4p2/1pPp1P2/1P4P1/P2K4/8 b - - 1 41,d6c5 d2d3 a5a4 b3a4 b4b3 a2b3,970,crushing endgame long pawnendgame zugzwang,Kc5 Kd3 a4 bxa4 b3 axb3
+0Z0BY,8/8/1p1k4/p5p1/P1PK2Pp/2P4P/8/8 w - - 2 36,d4d3 d6c5 d3e4 c5c4,976,crushing endgame pawnendgame short zugzwang,Kd3 Kc5 Ke4 Kxc4
+0QYKo,8/p7/3k1p2/2p2Pp1/2P3P1/8/P2K4/8 w - - 1 44,d2e3 d6e5 e3f3 e5d4,981,crushing endgame pawnendgame short zugzwang,Ke3 Ke5 Kf3 Kd4
+0U4Ep,8/5B2/1p1k4/1P1n2p1/PK3p1p/5P1P/8/8 w - - 2 42,f7d5 d6d5 b4c3 d5c5 c3d3 c5b4 d3e4 b4a4 e4f5 a4b5,986,crushing endgame verylong zugzwang,Bxd5 Kxd5 Kc3 Kc5 Kd3 Kb4 Ke4 Kxa4 Kf5 Kxb5
+0dJ5K,8/7p/8/4k1P1/1p3p1P/1P2K3/P7/8 w - - 0 34,e3f3 e5f5 h4h5 f5g5,1001,crushing endgame pawnendgame short zugzwang,Kf3 Kf5 h5 Kxg5
+0GkkT,8/8/1p1k2p1/p4p1p/P1PK1P1P/5P2/8/8 w - - 0 45,d4c3 d6c5 c3d3 c5b4,1007,crushing endgame pawnendgame short zugzwang,Kc3 Kc5 Kd3 Kb4
+06VY4,3k4/1p2r3/1P4p1/4p1Pp/2R1K2P/8/8/8 b - - 0 43,d8e8 c4c8 e8d7 c8c7 d7d6 c7e7 d6e7 e4e5,1021,crushing endgame exposedking rookendgame verylong zugzwang,Ke8 Rc8+ Kd7 Rc7+ Kd6 Rxe7 Kxe7 Kxe5
+0YBwD,3r4/7p/3Pk1p1/1p3p2/1P1R1P2/4K2P/6P1/8 b - - 7 38,d8d6 d4d6 e6d6 e3d4,1034,crushing defensivemove endgame rookendgame short zugzwang,Rxd6 Rxd6+ Kxd6 Kd4
+0RoCZ,8/8/8/p1k1Pp2/P2p1Pp1/6P1/2K5/8 b - - 3 52,c5d5 c2d3 d5c5 e5e6 c5d6 d3d4,1035,crushing endgame long pawnendgame zugzwang,Kd5 Kd3 Kc5 e6 Kd6 Kxd4
+0L40A,8/8/8/p1p2k1p/P1P1p1pP/1P1K2P1/8/8 w - - 0 37,d3e3 f5e5 e3e2 e5d4 e2d2 e4e3,1036,crushing endgame long pawnendgame zugzwang,Ke3 Ke5 Ke2 Kd4 Kd2 e3+
+0Srq0,8/8/5k2/p1p2pp1/P1P2PP1/5K2/8/8 w - - 0 51,f4g5 f6g5 g4f5 g5f5 f3e3 f5e5,1038,crushing defensivemove endgame long pawnendgame zugzwang,fxg5+ Kxg5 gxf5 Kxf5 Ke3 Ke5
+0OObT,8/5k2/5p2/p1p1rP1p/P2pR2P/1P3K2/2P5/8 w - - 1 37,e4e5 f6e5 f3e4 f7f6 e4d5 f6f5,1048,crushing endgame long zugzwang,Rxe5 fxe5 Ke4 Kf6 Kd5 Kxf5
+0aifz,8/8/1p1k2p1/p4p1p/P1PK1P1P/6P1/8/8 w - - 3 38,d4c3 d6c5 c3d3 c5b4,1052,crushing endgame pawnendgame short zugzwang,Kc3 Kc5 Kd3 Kb4
+01wxe,8/8/4k1p1/1p1p3p/pP3P1P/P1P3K1/8/8 w - - 3 52,g3f3 e6f5 f3e3 f5g4,1053,crushing endgame pawnendgame short zugzwang,Kf3 Kf5 Ke3 Kg4
+046wz,8/8/1p6/3k1p2/pP2pP1p/P1K1P2P/6P1/8 w - - 0 41,c3b2 d5c4 b2c2 b6b5 c2d2 c4b3,1054,crushing endgame long pawnendgame quietmove zugzwang,Kb2 Kc4 Kc2 b5 Kd2 Kb3
+01ghr,8/8/5k2/6p1/r2RK1P1/5P2/8/8 b - - 51 68,a4d4 e4d4 f6e6 d4e4,1065,crushing defensivemove endgame short zugzwang,Rxd4+ Kxd4 Ke6 Ke4
+0cbos,8/8/4k3/1p1p3p/p2PP1P1/P4K2/1P6/8 b - - 0 44,h5g4 f3g4 d5e4 g4f4 e6d5 f4e3,1071,crushing endgame long pawnendgame zugzwang,hxg4+ Kxg4 dxe4 Kf4 Kd5 Ke3
+0ijtE,8/8/6p1/1pk1p1P1/p3P3/P1K4N/1P2n3/8 w - - 4 37,c3d3 e2f4 h3f4 e5f4,1073,crushing endgame knightendgame master short zugzwang,Kd3 Nf4+ Nxf4 exf4
+0o9r0,8/3k4/2p1p3/p2pPp2/P2K1Pp1/4P1P1/8/8 b - - 0 48,d7c7 d4c5 c7d7 c5b6 c6c5 b6c5 d7c7 c5b5,1076,crushing endgame pawnendgame verylong zugzwang,Kc7 Kc5 Kd7 Kb6 c5 Kxc5 Kc7 Kb5
+09bDP,8/1b6/p2k2p1/1p1P1p1p/1P3P1P/P7/B3K3/8 w - - 1 40,e2d3 b7d5 a2d5 d6d5 d3e3 d5c4,1076,bishopendgame crushing endgame long zugzwang,Kd3 Bxd5 Bxd5 Kxd5 Ke3 Kc4
+0EgOS,8/2r5/2P5/p2k3p/P1R5/1K4P1/8/8 b - - 2 44,c7c6 c4c6 d5c6 b3c4 c6d6 c4b5,1077,crushing endgame long rookendgame zugzwang,Rxc6 Rxc6 Kxc6 Kc4 Kd6 Kb5
+0FVSm,8/2p5/1p1p1k2/1P1P2pp/4K3/6PP/8/8 b - - 0 44,h5h4 g3h4 g5h4 e4f4 f6g6 f4g4,1085,crushing endgame long pawnendgame zugzwang,h4 gxh4 gxh4 Kf4 Kg6 Kg4
+09gjM,8/8/1p2k3/pP3ppp/P2KP3/6PP/8/8 b - - 0 48,f5e4 d4e4 e6d6 e4f5,1086,crushing endgame pawnendgame short zugzwang,fxe4 Kxe4 Kd6 Kf5
+0OjUx,8/5p2/1k4pp/p2pPp2/K2P1P1P/1P4P1/8/8 b - - 0 38,h6h5 b3b4 a5b4 a4b4,1087,crushing endgame pawnendgame short zugzwang,h5 b4 axb4 Kxb4
+0LbRK,6n1/8/p7/1p1k1pBp/1P3P1P/P2K4/8/8 b - - 4 42,d5d6 d3d4 d6e6 d4c5,1089,crushing endgame short zugzwang,Kd6 Kd4 Ke6 Kc5
+0O40H,8/pp4p1/4k1p1/6P1/5PKP/8/PP6/8 w - - 1 31,h4h5 g6h5 g4h5 e6f5 h5h4 f5f4,1090,crushing endgame long pawnendgame zugzwang,h5 gxh5+ Kxh5 Kf5 Kh4 Kxf4
+0kvWv,8/8/1p3p1p/p1k1pP1P/P2pP3/1P1P4/2K5/8 w - - 9 55,c2b2 c5b4 b2a2 b4c3,1099,crushing endgame pawnendgame short zugzwang,Kb2 Kb4 Ka2 Kc3
+0Svz6,8/8/3k3p/1p3p2/1P1K1P2/7P/8/8 w - - 1 45,d4d3 d6d5 h3h4 h6h5 d3e3 d5c4,1101,crushing endgame long pawnendgame quietmove zugzwang,Kd3 Kd5 h4 h5 Ke3 Kc4
+06g7j,8/8/p3k2p/Pp1p2pP/1P1PK3/6P1/8/8 w - - 0 41,e4e3 e6f5 e3f3 g5g4 f3e3 f5g5 e3d2 g5h5,1103,crushing endgame pawnendgame verylong zugzwang,Ke3 Kf5 Kf3 g4+ Ke3 Kg5 Kd2 Kxh5
+0cAUs,8/7p/p2k4/1p1P2P1/PP1P4/1K6/8/8 w - - 1 53,a4a5 d6d5 b3c3 d5e4 c3d2 e4d4,1113,crushing endgame long pawnendgame zugzwang,a5 Kxd5 Kc3 Ke4 Kd2 Kxd4
+0ZsjW,8/5p2/3k1p2/1p3P2/pPp1p3/P1P1P1K1/3P4/8 b - - 2 53,d6d5 g3f4 d5c6 f4e4,1116,crushing endgame pawnendgame short zugzwang,Kd5 Kf4 Kc6 Kxe4
+0mv6S,8/5p2/1k2p1p1/3pP2p/pP1P1P1P/6P1/K7/8 b - - 2 38,b6b5 a2a3 b5c4 a3a4 c4d4 b4b5 d4c5 a4a5,1117,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,Kb5 Ka3 Kc4 Kxa4 Kxd4 b5 Kc5 Ka5
+0OPEF,4k3/6K1/3bPP2/8/8/8/8/8 b - - 2 69,d6f8 g7g8 f8d6 f6f7 e8e7 f7f8q,1121,advancedpawn bishopendgame crushing defensivemove endgame exposedking long promotion zugzwang,Bf8+ Kg8 Bd6 f7+ Ke7 f8=Q+
+03FZ5,8/8/3k1np1/p4p2/1pBP1Pp1/1P2K1P1/7P/8 b - - 1 45,f6d5 c4d5 d6d5 e3d3 d5d6 d3c4 d6c6 d4d5,1123,crushing endgame verylong zugzwang,Nd5+ Bxd5 Kxd5 Kd3 Kd6 Kc4 Kc6 d5+
+08s4P,8/8/8/p7/1pPkp1p1/1P4P1/P2K4/8 b - - 1 51,e4e3 d2e2 d4e4 c4c5 e4d5 e2e3,1129,crushing defensivemove endgame long master pawnendgame quietmove zugzwang,e3+ Ke2 Ke4 c5 Kd5 Kxe3
+0kwfY,8/1k6/3p4/P1pPp1p1/1pP3Pp/1K1P1P1P/8/8 w - - 5 46,b3a4 b7a6 a4b3 a6a5 b3c2 a5a4,1136,crushing defensivemove endgame long pawnendgame zugzwang,Ka4 Ka6 Kb3 Kxa5 Kc2 Ka4
+0CSH7,8/8/2p1kp2/p1p2p2/P1P2PP1/1P3K2/8/8 b - - 0 43,f5g4 f3g4 e6f7 g4f5 f7g7 f5e6,1137,crushing endgame long pawnendgame zugzwang,fxg4+ Kxg4 Kf7 Kf5 Kg7 Ke6
+0Z9D4,8/8/2k2p2/p2p1p1p/P2K1P1P/4P1P1/8/8 w - - 3 35,d4c3 c6c5 c3d3 c5b4 d3d4 b4a4,1138,crushing endgame long pawnendgame zugzwang,Kc3 Kc5 Kd3 Kb4 Kd4 Kxa4
+01BTT,8/7p/6pP/pp1k1p2/3P1P2/PP2K3/8/8 b - - 0 49,b5b4 a3b4 a5b4 e3d3 d5e6 d3c4,1139,crushing endgame long pawnendgame zugzwang,b4 axb4 axb4 Kd3 Ke6 Kc4
+0Zyxn,8/6b1/4N2p/1p6/1P1pK1P1/8/3k4/8 b - - 1 56,d2c3 e6g7 d4d3 g7f5 d3d2 f5e3,1150,crushing defensivemove endgame hangingpiece long zugzwang,Kc3 Nxg7 d3 Nf5 d2 Ne3
+0TLJl,8/7p/p7/1p1k4/PP6/3K3P/8/8 w - - 0 46,a4b5 a6b5 h3h4 h7h5,1154,crushing defensivemove endgame pawnendgame short zugzwang,axb5 axb5 h4 h5
+0aVoS,8/2k5/1r4p1/1pK1R1P1/8/8/8/8 b - - 13 53,b6b7 e5e7 c7c8 e7b7 c8b7 c5b5 b7c7 b5c5 c7d7 c5d5 d7e7 d5e5,1157,crushing defensivemove endgame rookendgame verylong zugzwang,Rb7 Re7+ Kc8 Rxb7 Kxb7 Kxb5 Kc7 Kc5 Kd7 Kd5 Ke7 Ke5
+04PnX,8/8/1p1k4/p7/P1P1p1p1/4P1P1/2K5/8 b - - 3 40,d6e5 c2c3 e5d6 c3d4 d6c6 d4e4,1161,crushing endgame long pawnendgame zugzwang,Ke5 Kc3 Kd6 Kd4 Kc6 Kxe4
+0fHMH,8/8/8/1p2pkp1/1P4Pp/4KP1P/8/8 b - - 0 54,f5e6 e3e4 e6d6 e4f5,1172,crushing endgame pawnendgame short zugzwang,Ke6 Ke4 Kd6 Kf5
+0gS3x,8/6p1/2k2p1p/p1p2PPP/PpK2P2/8/1P6/8 w - - 1 53,g5h6 g7h6 b2b3 c6d6,1172,crushing defensivemove endgame pawnendgame short zugzwang,gxh6 gxh6 b3 Kd6
+0erar,8/8/8/5p1k/4p3/4P1PK/8/8 w - - 4 55,h3g2 h5g4 g2f2 g4h3,1179,crushing endgame pawnendgame short zugzwang,Kg2 Kg4 Kf2 Kh3
+09FJw,8/8/1p1p4/2pP1k2/P1P1p1p1/1P1K2P1/8/8 w - - 0 49,d3e3 f5e5 b3b4 c5b4,1181,crushing endgame master pawnendgame short zugzwang,Ke3 Ke5 b4 cxb4
+0OrmH,8/8/8/p1p1k1Pp/P4p1P/1P6/4K3/8 b - - 1 46,e5f5 e2f3 f5e5 g5g6,1181,crushing endgame pawnendgame short zugzwang,Kf5 Kf3 Ke5 g6
+670000,8/5p2/p1k1p3/Pp2Pp1p/1P1K3P/8/6P1/8 b - - 0 42,c6b7 d4c5 b7c7 g2g3 f7f6 e5f6,1182,advantage endgame long pawnendgame quietmove zugzwang,Kb7 Kc5 Kc7 g3 f6 exf6
+0MSUP,8/8/7p/1p1pk1pP/1P3pP1/2PK1P2/8/8 b - - 2 42,e5d6 d3d4 d6e6 d4c5 e6e5 c5b5,1189,crushing endgame long pawnendgame zugzwang,Kd6 Kd4 Ke6 Kc5 Ke5 Kxb5
+0hifD,8/8/3k1p1p/p5p1/P1pP2P1/5P1P/3K4/8 b - - 1 39,d6d5 d2c3 f6f5 g4f5,1193,crushing endgame pawnendgame short zugzwang,Kd5 Kc3 f5 gxf5
+0Sdhh,8/8/7p/2p2kp1/p1P5/P3K1PP/8/8 w - - 0 44,g3g4 f5e5 e3d3 e5f4,1197,crushing defensivemove endgame master pawnendgame short zugzwang,g4+ Ke5 Kd3 Kf4
+0QTq5,8/8/1p3p2/1p2k1p1/pP2P1P1/P2KP3/8/8 b - - 0 35,e5d6 d3d4 d6e6 e4e5 f6e5 d4e4 e6d6 e4f5 d6d5 f5g5,1197,crushing defensivemove endgame pawnendgame verylong zugzwang,Kd6 Kd4 Ke6 e5 fxe5+ Ke4 Kd6 Kf5 Kd5 Kxg5
+0oIX9,8/8/8/1p4k1/p4p2/P1P2P1p/1P6/6K1 w - - 4 53,g1h2 g5h4 h2g1 h4g3,1200,crushing endgame pawnendgame short zugzwang,Kh2 Kh4 Kg1 Kg3
+0eh7l,8/8/6k1/5p1p/p6P/P4KP1/8/8 b - - 3 53,g6f6 f3f4 f6e6 f4g5 e6e5 g5h5,1212,crushing endgame long pawnendgame zugzwang,Kf6 Kf4 Ke6 Kg5 Ke5 Kxh5
+0g8PH,8/8/8/2B2p2/3Pk1p1/2b3P1/4K3/8 w - - 8 58,e2f2 c3d4 c5d4 e4d4 f2e2 d4e4,1217,bishopendgame crushing defensivemove endgame long zugzwang,Kf2 Bxd4+ Bxd4 Kxd4 Ke2 Ke4
+0EfOl,8/3k4/4p2p/2PpP1p1/2p3P1/K1P4P/8/8 w - - 5 54,a3b4 d7c6 b4a4 c6c5,1217,crushing endgame pawnendgame short zugzwang,Kb4 Kc6 Ka4 Kxc5
+0Ij5X,8/8/4p3/5pp1/3P3p/1p2NPk1/1P1K2P1/8 w - - 0 43,d2e2 f5f4 e3g4 g3g2,1219,crushing endgame knightendgame short zugzwang,Ke2 f4 Ng4 Kxg2
+04zcb,8/8/1k6/1Pp1p1p1/p1P1P1Pp/7P/1K6/8 b - - 0 47,b6a5 b2a3 a5b6 a3a4 b6c7 a4a5,1223,crushing defensivemove endgame long pawnendgame zugzwang,Ka5 Ka3 Kb6 Kxa4 Kc7 Ka5
+0MErc,8/8/4k1p1/5pPp/2pP1P1P/8/3K4/8 b - - 2 54,e6d5 d2c3 d5e4 c3c4 e4f4 d4d5 f4g3 d5d6 f5f4 d6d7,1227,advancedpawn crushing endgame pawnendgame quietmove verylong zugzwang,Kd5 Kc3 Ke4 Kxc4 Kxf4 d5 Kg3 d6 f4 d7
+0aGc8,8/8/5p2/2pk3p/1p3Pp1/pP1PK1P1/P1P4P/8 w - - 1 42,f4f5 d5e5 e3d2 e5f5,1229,advantage endgame pawnendgame short zugzwang,f5 Ke5 Kd2 Kxf5
+0HaRr,8/8/K1p2p1p/2k3pP/6P1/1P4P1/8/8 b - - 0 47,c5b4 a6b6 c6c5 b6c6 c5c4 b3c4,1237,crushing endgame long pawnendgame zugzwang,Kb4 Kb6 c5 Kc6 c4 bxc4
+0OJ6t,8/8/p4pp1/1pp2k2/2P2P1P/PP4K1/8/8 b - - 0 38,b5c4 b3c4 f5e4 g3g4 f6f5 g4g5 e4d3 g5g6,1237,crushing endgame pawnendgame verylong zugzwang,bxc4 bxc4 Ke4 Kg4 f5+ Kg5 Kd3 Kxg6
+0cm8g,8/8/5pp1/5k2/5P1P/6K1/8/8 b - - 1 54,f5e4 g3g4 f6f5 g4g5 e4f3 g5g6,1247,crushing defensivemove endgame long pawnendgame zugzwang,Ke4 Kg4 f5+ Kg5 Kf3 Kxg6
+07EXF,8/8/8/8/5p2/5b2/5P2/4KBk1 w - - 20 86,f1e2 f3e2 e1e2 g1g2,1250,bishopendgame crushing endgame master short zugzwang,Be2 Bxe2 Kxe2 Kg2
+0lhCH,8/8/4k2p/1p1p4/pP3KP1/P1P5/8/8 w - - 6 50,f4e3 e6e5 e3f3 d5d4,1256,crushing endgame pawnendgame short zugzwang,Ke3 Ke5 Kf3 d4
+0IZrs,8/5p2/kp2p2p/3pP2P/PK1P1P2/8/8/8 w - - 1 73,b4c3 a6a5 c3b3 b6b5 a4b5 a5b5,1261,crushing endgame long pawnendgame zugzwang,Kc3 Ka5 Kb3 b5 axb5 Kxb5
+0hhci,8/7p/k1p3p1/p1Pp1pP1/K2P1P1P/1P6/8/8 w - - 0 42,a4a3 a6b5 a3b2 b5b4,1262,crushing endgame pawnendgame short zugzwang,Ka3 Kb5 Kb2 Kb4
+0kmJZ,8/5pp1/4p1p1/2k1P1P1/1p2KP2/1P6/8/8 b - - 2 39,c5b5 e4d4 b5b6 d4c4 b6c6 c4b4,1270,crushing endgame long pawnendgame zugzwang,Kb5 Kd4 Kb6 Kc4 Kc6 Kxb4
+0LXHu,8/8/8/4Kpk1/3R4/4P1p1/5rP1/8 w - - 8 56,d4f4 f2f4 e3f4 g5g4 e5d5 g4f4,1271,crushing endgame long rookendgame zugzwang,Rf4 Rxf4 exf4+ Kg4 Kd5 Kxf4
+02ccm,8/8/r3k2p/4p1p1/4P1P1/RK3P1P/8/8 b - - 0 47,a6a3 b3a3 e6d7 a3b4 d7c6 b4c4,1274,crushing defensivemove endgame long zugzwang,Rxa3+ Kxa3 Kd7 Kb4 Kc6 Kc4
+0G9cR,8/8/pk4p1/P4p1p/1K3P1P/6P1/8/8 b - - 0 51,b6c6 b4c4 c6d6 c4d4,1281,crushing defensivemove endgame pawnendgame short zugzwang,Kc6 Kc4 Kd6 Kd4
+0Dl01,8/8/p1k1p2p/1p2P1p1/1P1K2P1/7P/P7/8 b - - 0 49,c6d7 d4c5 d7c7 a2a3 c7b7 c5d6,1281,crushing endgame long pawnendgame quietmove zugzwang,Kd7 Kc5 Kc7 a3 Kb7 Kd6
+09Mof,8/7p/1p6/p7/P5Pp/1P5P/k1K5/8 b - - 0 44,h7h6 c2c3 a2a3 c3c4,1294,crushing defensivemove endgame pawnendgame short zugzwang,h6 Kc3 Ka3 Kc4
+0hYuk,8/8/8/5kp1/7p/4KP1P/8/8 w - - 0 49,e3f2 f5f4 f2g2 f4e3,1305,crushing endgame pawnendgame short zugzwang,Kf2 Kf4 Kg2 Ke3
+09JvN,8/p1p3p1/1kp2p2/6p1/2PK2P1/1P1P4/5P2/8 b - - 2 36,c6c5 d4d5 g7g6 d5e6 b6a5 e6f6,1308,crushing defensivemove endgame long pawnendgame zugzwang,c5+ Kd5 g6 Ke6 Ka5 Kxf6
+0SiRp,8/p2k1p2/P1p3p1/2K1PP2/6P1/8/8/8 b - - 0 42,g6f5 g4f5 d7c7 e5e6,1309,crushing endgame pawnendgame short zugzwang,gxf5 gxf5 Kc7 e6
+0fJEV,8/8/4k3/3p1p2/3P4/4PK2/8/8 b - - 0 45,e6f6 f3f4 f6g6 f4e5,1312,crushing endgame pawnendgame short zugzwang,Kf6 Kf4 Kg6 Ke5
+0FcdF,8/p7/2k1p2p/P1p1P1p1/2K3P1/1P6/7P/8 w - - 0 43,h2h3 a7a6 b3b4 c5b4 c4b4 c6d5,1314,crushing endgame long pawnendgame quietmove zugzwang,h3 a6 b4 cxb4 Kxb4 Kd5
+0kGFd,8/p7/1p1p1k2/1P1K4/2P5/8/8/8 b - - 9 62,f6e7 d5c6 e7e6 c6b7 d6d5 c4d5 e6d5 b7a7 d5c5 a7a6,1314,crushing endgame pawnendgame verylong zugzwang,Ke7 Kc6 Ke6 Kb7 d5 cxd5+ Kxd5 Kxa7 Kc5 Ka6
+0UNte,8/8/8/p1pk3p/7P/PP1K4/8/8 b - - 1 45,d5d6 d3c4 a5a4 b3a4 d6c6 a4a5,1316,crushing defensivemove endgame long pawnendgame zugzwang,Kd6 Kc4 a4 bxa4 Kc6 a5
+0R23v,8/8/5k2/5p1p/5K1P/5P2/8/8 w - - 2 67,f4g3 f6e5 g3f2 e5f4 f2e2 f4g3,1318,crushing endgame long pawnendgame zugzwang,Kg3 Ke5 Kf2 Kf4 Ke2 Kg3
+0En1o,8/8/8/p3p2p/Pp2P1k1/1P4P1/5K2/8 b - - 1 38,g4h3 f2f3 h3h2 g3g4 h5g4 f3g4,1323,crushing endgame long pawnendgame zugzwang,Kh3 Kf3 Kh2 g4 hxg4+ Kxg4
+03WcF,8/8/8/1k4p1/2q5/2Q5/2K5/8 w - - 20 62,c3c4 b5c4 c2d2 c4d4 d2e2 d4e4,1325,crushing defensivemove endgame long zugzwang,Qxc4+ Kxc4 Kd2 Kd4 Ke2 Ke4
+0PuYY,8/5k2/5n2/4R1p1/7p/5K2/6P1/8 w - - 10 50,f3e3 f6g4 e3d4 g4e5 d4e5 f7g6,1326,crushing defensivemove endgame fork long master zugzwang,Ke3 Ng4+ Kd4 Nxe5 Kxe5 Kg6
+0J5v2,8/6p1/4kn2/p2p2p1/Pp1P1K1P/1P6/3N4/8 w - - 0 34,f4g5 f6e4 d2e4 d5e4 g5f4 e6d5 f4e3 g7g6 e3e2 d5d4,1332,crushing endgame knightendgame quietmove verylong zugzwang,Kxg5 Ne4+ Nxe4 dxe4 Kf4 Kd5 Ke3 g6 Ke2 Kxd4
+0Ziho,8/8/3k2p1/pp1pp1P1/3PP3/PP2K3/8/8 b - - 0 40,d5e4 e3e4 e5d4 e4d4 d6e6 d4c5 e6f5 c5b5,1337,crushing endgame pawnendgame verylong zugzwang,dxe4 Kxe4 exd4 Kxd4 Ke6 Kc5 Kf5 Kxb5
+0oDFB,8/4kp2/6p1/7p/7P/5KP1/5P2/8 b - - 1 42,e7f6 f3f4 f6e6 f4g5,1344,crushing endgame master pawnendgame short zugzwang,Kf6 Kf4 Ke6 Kg5
+0Vdz8,8/8/1pkn2p1/1p1p2p1/3P2P1/2K1P3/3N1P2/8 b - - 7 68,d6e4 d2e4 d5e4 c3b4 c6d6 b4b5,1346,crushing endgame knightendgame long zugzwang,Ne4+ Nxe4 dxe4 Kb4 Kd6 Kxb5
+0FFRR,8/8/2k1p3/pp3p2/3P1Pp1/PP1K2P1/8/8 w - - 1 36,a3a4 b5a4 b3a4 c6d5 d3e3 d5c4,1348,crushing endgame long pawnendgame zugzwang,a4 bxa4 bxa4 Kd5 Ke3 Kc4
+0gtTK,8/6p1/5P1p/p4k1P/P2p1P2/3P2K1/8/8 b - - 0 45,g7f6 g3f3 f5e6 f3e4,1350,crushing endgame pawnendgame short zugzwang,gxf6 Kf3 Ke6 Ke4
+0FHA1,8/8/4k1p1/6P1/4KP1p/8/8/8 w - - 0 55,e4f3 e6f5 f3e3 f5g4,1352,crushing endgame master pawnendgame short zugzwang,Kf3 Kf5 Ke3 Kg4
+0NP0k,8/8/4kp2/6p1/p2KP1P1/P7/8/8 w - - 3 50,d4e3 e6e5 e3f3 e5d4,1354,crushing endgame pawnendgame short zugzwang,Ke3 Ke5 Kf3 Kd4
+0n7Dn,8/1p1k2pp/2pP4/4K3/1P5P/6P1/8/8 b - - 0 33,b7b5 g3g4 c6c5 b4c5,1355,crushing endgame pawnendgame quietmove short zugzwang,b5 g4 c5 bxc5
+0odbO,8/5pp1/4p1p1/3kP1P1/3P3P/4K3/8/8 b - - 6 44,d5c4 e3e4 c4b5 d4d5,1358,crushing endgame pawnendgame short zugzwang,Kc4 Ke4 Kb5 d5
+0bmXv,8/8/1p6/2p1k3/4pP2/1P2K3/2P5/8 b - f3 0 53,e5f5 c2c4 f5f6 e3e4,1359,crushing endgame pawnendgame quietmove short zugzwang,Kf5 c4 Kf6 Kxe4
+0NFRA,8/6K1/4k3/5p2/5P2/8/8/8 b - - 2 77,e6d5 g7f6 d5e4 f6g5,1363,crushing endgame pawnendgame short zugzwang,Kd5 Kf6 Ke4 Kg5
+0lSqC,6R1/8/8/7p/r7/5KPk/8/8 b - - 8 56,a4g4 g8g4 h5g4 f3f4 h3h2 f4g4,1363,crushing endgame long rookendgame zugzwang,Rg4 Rxg4 hxg4+ Kf4 Kh2 Kxg4
+00m6L,8/8/k6p/p4p1P/p1p1pP2/K1P1P3/1P6/8 w - - 1 49,a3a4 a6b6 a4a3 b6b5 a3a2 b5a4,1370,crushing defensivemove endgame long pawnendgame zugzwang,Kxa4 Kb6 Ka3 Kb5 Ka2 Ka4
+0IyTx,8/5p2/p1k5/P1p1P1pp/2K5/7P/6P1/8 b - - 0 39,g5g4 h3g4 h5g4 g2g3 f7f6 e5f6,1374,crushing endgame long pawnendgame quietmove zugzwang,g4 hxg4 hxg4 g3 f6 exf6
+0bU2x,8/5pk1/4q1p1/7p/3Q3P/5PK1/6P1/8 b - - 10 45,e6f6 d4f6 g7f6 g3f4 f6e6 f4g5,1378,crushing endgame long queenendgame zugzwang,Qf6 Qxf6+ Kxf6 Kf4 Ke6 Kg5
+0WO7U,8/8/pp6/4k2p/1P4pP/P2K2P1/8/8 w - - 2 46,a3a4 e5d5 d3e3 d5c4,1384,crushing endgame pawnendgame short zugzwang,a4 Kd5 Ke3 Kc4
+0E1pa,8/p2k1p2/8/1PK2P1p/8/6P1/8/8 b - - 0 47,f7f6 c5d5 d7c7 d5e6 c7b6 e6f6,1384,crushing endgame long pawnendgame zugzwang,f6 Kd5 Kc7 Ke6 Kb6 Kxf6
+0B1GK,8/8/8/4kp1p/7P/4K1P1/8/8 b - - 1 45,e5f6 e3f4 f6e6 f4g5 e6e5 g5h5 e5f6 h5h6 f5f4 g3f4,1390,crushing endgame pawnendgame verylong zugzwang,Kf6 Kf4 Ke6 Kg5 Ke5 Kxh5 Kf6 Kh6 f4 gxf4
+09m4A,8/8/6k1/5p1p/7P/5KP1/8/8 b - - 3 62,g6f6 f3f4 f6e6 f4g5 e6e5 g5h5 e5f6 h5h6 f5f4 g3f4,1399,crushing endgame pawnendgame verylong zugzwang,Kf6 Kf4 Ke6 Kg5 Ke5 Kxh5 Kf6 Kh6 f4 gxf4
+04iyl,8/8/1pk5/4p1pp/2K1Pp2/2P2P1P/6P1/8 b - - 0 38,h5h4 c4b4 b6b5 c3c4 b5c4 b4c4,1404,crushing endgame long pawnendgame quietmove zugzwang,h4 Kb4 b5 c4 bxc4 Kxc4
+0l4Cv,5b2/8/5P2/3K2k1/1p2P3/1P6/P7/8 w - - 1 53,e4e5 g5f5 d5d4 f5e6,1407,bishopendgame crushing endgame short zugzwang,e5 Kf5 Kd4 Ke6
+0il8s,8/2p5/7p/p1p1kPp1/PpP3P1/1P3K1P/8/8 b - - 1 38,c7c6 f3e3 e5f6 e3e4 f6f7 e4e5 f7e7 f5f6,1430,crushing endgame pawnendgame verylong zugzwang,c6 Ke3 Kf6 Ke4 Kf7 Ke5 Ke7 f6+
+01wap,8/5p2/4k3/6p1/3KP1P1/8/8/8 w - - 5 56,d4d3 e6e5 d3e3 f7f6 e3f3 e5d4,1430,crushing endgame long master pawnendgame quietmove zugzwang,Kd3 Ke5 Ke3 f6 Kf3 Kd4
+0HgUJ,8/8/p6p/P5p1/kPp2pP1/2Pp1P1P/8/2K5 w - - 2 43,c1d2 a4b3 b4b5 a6b5 a5a6 b5b4 a6a7 b4c3 d2c1 d3d2,1442,advancedpawn crushing endgame pawnendgame verylong zugzwang,Kd2 Kb3 b5 axb5 a6 b4 a7 bxc3+ Kc1 d2+
+0j46N,8/5p2/4kp2/p7/P3PKP1/8/8/8 w - - 1 46,g4g5 f6g5 f4g5 e6e5 g5g4 e5e4,1449,crushing endgame long pawnendgame zugzwang,g5 fxg5+ Kxg5 Ke5 Kg4 Kxe4
+0ZVsS,8/8/8/8/3kp1p1/6P1/4KP2/8 b - - 1 60,d4e5 e2e3 e5d5 e3f4,1452,crushing endgame pawnendgame short zugzwang,Ke5 Ke3 Kd5 Kf4
+09goD,8/6p1/3k1p2/2pb3P/2B2PP1/3K4/8/8 b - - 2 58,d5c4 d3c4 d6e6 c4c5,1452,crushing endgame short zugzwang,Bxc4+ Kxc4 Ke6 Kxc5
+08ArW,8/8/4k1p1/7p/4KP1P/8/8/8 w - - 6 51,e4f3 e6f5 f3e3 f5g4 e3e4 g4h4 e4f3 h4h3 f4f5 g6f5,1459,crushing endgame pawnendgame verylong zugzwang,Kf3 Kf5 Ke3 Kg4 Ke4 Kxh4 Kf3 Kh3 f5 gxf5
+03nUA,8/8/p6p/2p1k1p1/P3P1P1/4K3/1P6/8 b - - 0 39,c5c4 a4a5 e5e6 e3d4 h6h5 g4h5,1461,crushing endgame long pawnendgame quietmove zugzwang,c4 a5 Ke6 Kd4 h5 gxh5
+09VB6,8/6p1/2p5/2Pk1p1p/1P1p1P2/3K2P1/7P/8 w - - 0 37,h2h4 g7g6 b4b5 c6b5,1471,crushing endgame pawnendgame quietmove short zugzwang,h4 g6 b5 cxb5
+0asse,8/8/3pkp1p/1pp1p2P/1P2PpK1/2PP1P2/8/8 b - - 0 31,c5c4 d3c4 b5c4 b4b5 e6d7 g4f5 d7e7 b5b6,1473,crushing endgame pawnendgame quietmove verylong zugzwang,c4 dxc4 bxc4 b5 Kd7 Kf5 Ke7 b6
+0F3fy,8/5p2/3k2p1/4p1P1/4KP2/8/8/8 w - - 0 45,f4e5 d6e6 e4f4 e6d5 f4e3 d5e5,1485,crushing defensivemove endgame long pawnendgame zugzwang,fxe5+ Ke6 Kf4 Kd5 Ke3 Kxe5
+0TfX8,8/8/5p2/p3p3/1k2P1p1/4P1P1/PK6/8 w - - 0 35,a2a3 b4c4 b2c2 a5a4 c2d2 c4b3,1492,crushing defensivemove endgame long pawnendgame quietmove zugzwang,a3+ Kc4 Kc2 a4 Kd2 Kb3
+01VR8,3r4/5p2/1k2p3/pp1BPp1p/5P1P/1P2K1P1/P2R4/8 b - - 2 32,d8d5 d2d5 e6d5 e3d4 b6c6 a2a3,1501,crushing defensivemove endgame long rookendgame zugzwang,Rxd5 Rxd5 exd5 Kd4 Kc6 a3
+0Oiyp,8/1p6/1k3p2/1Pp1pP1p/K1P1P1p1/6P1/7P/8 b - - 2 37,b6c7 a4a5 c7c8 a5b6 c8b8 b6c5,1503,crushing endgame long pawnendgame zugzwang,Kc7 Ka5 Kc8 Kb6 Kb8 Kxc5
+0GPQ9,8/8/3kpK1p/6p1/4P1P1/7P/8/8 w - - 4 68,e4e5 d6d5 f6g6 d5e5 g6h6 e5f4,1503,crushing defensivemove endgame long pawnendgame zugzwang,e5+ Kd5 Kg6 Kxe5 Kxh6 Kf4
+0eeit,8/5pk1/6p1/7p/7P/5KP1/5P2/8 b - - 0 58,g7f6 f3f4 g6g5 h4g5 f6g6 f2f3,1503,crushing defensivemove endgame long master mastervsmaster pawnendgame zugzwang,Kf6 Kf4 g5+ hxg5+ Kg6 f3
+04Xjf,8/1k1n1p1p/p2Bp1p1/Pp1pP1P1/1K1P1P1P/1P6/8/8 b - - 4 42,d7b8 d6b8 b7b8 b4c5 b8c7 b3b4 c7b7 c5d6,1506,crushing endgame quietmove verylong zugzwang,Nb8 Bxb8 Kxb8 Kc5 Kc7 b4 Kb7 Kd6
+0TaM0,8/6p1/8/3p1P1p/3P1K1P/1k6/8/8 b - - 1 55,b3c4 f4e5 c4c3 e5d5,1517,crushing endgame pawnendgame short zugzwang,Kc4 Ke5 Kc3 Kxd5
+0gd1P,8/6p1/p1p2k2/1p1p1P2/1P3K2/P1P5/8/8 b - - 0 41,g7g5 f4g4 f6e5 g4g5 d5d4 c3d4,1522,crushing defensivemove endgame long pawnendgame zugzwang,g5+ Kg4 Ke5 Kxg5 d4 cxd4+
+08zM7,8/8/8/8/4k1p1/6PP/6K1/8 b - - 0 45,g4h3 g2h3 e4f5 h3h4 f5g6 h4g4,1523,crushing defensivemove endgame long pawnendgame zugzwang,gxh3+ Kxh3 Kf5 Kh4 Kg6 Kg4
+0pTOl,8/3k1p2/1K2p3/4PpP1/5P2/8/8/8 b - - 5 64,d7d8 b6c6 d8e7 c6c7,1524,crushing defensivemove endgame pawnendgame short zugzwang,Kd8 Kc6 Ke7 Kc7
+0mlfh,8/8/p7/4pP1k/1P2P1p1/8/5K2/8 b - - 1 46,h5g5 f2g3 g5h5 f5f6 h5g6 g3g4,1524,crushing endgame long pawnendgame zugzwang,Kg5 Kg3 Kh5 f6 Kg6 Kxg4
+0pBWw,8/8/8/5pk1/8/5pPK/5P2/8 b - - 1 80,f5f4 g3g4 g5f6 h3h4 f6g6 g4g5,1526,crushing endgame long pawnendgame quietmove zugzwang,f4 g4 Kf6 Kh4 Kg6 g5
+0MDP0,8/4n1k1/2p1p1P1/1p4K1/3PB3/1P6/8/8 b - - 15 60,e7d5 e4d5 c6d5 b3b4 e6e5 d4e5,1544,crushing endgame long quietmove zugzwang,Nd5 Bxd5 cxd5 b4 e5 dxe5
+0E2XV,8/8/1p4p1/p1p5/P4KPk/1P6/8/8 b - - 6 56,g6g5 f4f5 h4h3 f5g5 b6b5 a4b5 c5c4 b3c4,1546,crushing defensivemove endgame pawnendgame verylong zugzwang,g5+ Kf5 Kh3 Kxg5 b5 axb5 c4 bxc4
+0oJvn,8/8/1pp2k1p/5Pp1/1P2K1P1/7P/8/8 b - - 0 40,f6e7 e4e5 e7d7 e5f6,1548,crushing endgame pawnendgame short zugzwang,Ke7 Ke5 Kd7 Kf6
+0D36d,8/8/1p6/p7/2k5/P7/1KP5/8 w - - 0 64,c2c3 a5a4 b2c2 b6b5 c2d2 c4b3,1551,crushing endgame long master pawnendgame quietmove zugzwang,c3 a4 Kc2 b5 Kd2 Kb3
+0opb6,8/5p1p/p7/4kp2/3p4/PP1K2P1/7P/8 b - - 0 34,f7f6 b3b4 e5d5 a3a4 d5e5 b4b5,1555,crushing endgame long pawnendgame quietmove zugzwang,f6 b4 Kd5 a4 Ke5 b5
+0m4YY,8/6p1/p3k3/1p1p3P/1P4K1/P1P5/8/8 b - - 0 43,e6f6 g4f4 f6e6 f4g5 e6f7 g5f5,1555,crushing defensivemove endgame long pawnendgame zugzwang,Kf6 Kf4 Ke6 Kg5 Kf7 Kf5
+0TWuu,8/2p2kr1/1p1p2Rp/p2P1P2/P1P3K1/1P6/8/8 w - - 9 52,g4h5 g7g6 f5g6 f7g7,1557,crushing endgame rookendgame short zugzwang,Kh5 Rxg6 fxg6+ Kg7
+09sEE,8/p4p2/1pp2k2/3p3p/P2P1KpP/1PP3P1/6P1/8 b - - 0 35,a7a5 b3b4 a5b4 c3b4,1558,crushing endgame pawnendgame short zugzwang,a5 b4 axb4 cxb4
+0mMOP,8/8/5p2/4pP1k/7p/4PP1K/8/8 w - - 3 60,f3f4 e5e4 h3h2 h5g4 h2g2 h4h3,1561,crushing endgame long master pawnendgame quietmove zugzwang,f4 e4 Kh2 Kg4 Kg2 h3+
+0TikG,8/4k1p1/7p/4KP1P/8/8/8/8 w - - 1 44,e5f4 e7f6 f4e4 f6g5 e4e5 g5h5 e5f4 h5h4,1564,crushing defensivemove endgame pawnendgame verylong zugzwang,Kf4 Kf6 Ke4 Kg5 Ke5 Kxh5 Kf4 Kh4
+05VzD,8/5k2/4pNp1/pp1pP2n/2pP3P/P1P5/1P6/5K2 w - - 0 36,f6h5 g6h5 f1e2 f7g6 e2e3 g6f5 a3a4 b5a4 e3f3 a4a3 b2a3 a5a4 f3e3 f5g4,1565,crushing endgame quietmove verylong zugzwang,Nxh5 gxh5 Ke2 Kg6 Ke3 Kf5 a4 bxa4 Kf3 a3 bxa3 a4 Ke3 Kg4
+0Yr5I,8/4k1p1/2p5/3pK2P/1p1p4/1P1P4/2P5/8 w - - 12 54,e5d4 e7d6 d4e3 d6e5,1565,advantage defensivemove endgame master pawnendgame short zugzwang,Kxd4 Kd6 Ke3 Ke5
+0IPxl,8/8/8/pp2kpK1/8/8/PP3P2/8 w - - 2 36,f2f4 e5e4 a2a3 a5a4,1567,crushing defensivemove endgame pawnendgame short zugzwang,f4+ Ke4 a3 a4
+0YiHk,8/4kp1p/8/4KPP1/8/8/8/8 b - - 2 45,e7f8 e5f6 f8g8 f6e7,1568,crushing endgame pawnendgame short zugzwang,Kf8 Kf6 Kg8 Ke7
+0UzZU,4k3/6P1/6K1/5P2/2b5/8/8/8 b - - 2 58,c4g8 f5f6 g8d5 g6h7,1568,bishopendgame crushing defensivemove endgame master short zugzwang,Bg8 f6 Bd5 Kh7
+09uw5,8/8/p1k4p/p2p2p1/2PPp1P1/1P2K3/7P/8 w - - 0 43,c4d5 c6d5 h2h3 a5a4 b3a4 a6a5,1575,crushing defensivemove endgame long pawnendgame zugzwang,cxd5+ Kxd5 h3 a4 bxa4 a5
+0emZl,8/8/2pk2p1/pp2p1Pp/P3P2P/1P1K4/8/8 b - - 0 43,b5a4 b3a4 d6c5 d3c3,1576,defensivemove endgame equality pawnendgame short zugzwang,bxa4 bxa4 Kc5 Kc3
+03E2z,8/8/6p1/3kP3/8/3K4/8/8 w - - 1 56,d3e3 d5e5 e3f3 e5f5 f3g3 f5g5,1578,crushing defensivemove endgame long pawnendgame zugzwang,Ke3 Kxe5 Kf3 Kf5 Kg3 Kg5
+0oKSN,2k5/p4n2/Pp6/1Pp1Bp1p/2P1pP2/4P1KP/8/8 b - - 5 45,f7e5 f4e5 c8d7 g3f4 d7e6 h3h4,1580,crushing defensivemove endgame long master zugzwang,Nxe5 fxe5 Kd7 Kf4 Ke6 h4
+04yy4,8/p7/1pp5/8/PPP5/4Kp2/5Pk1/8 w - - 0 41,c4c5 b6c5 b4c5 a7a5 e3e4 g2f2,1586,crushing endgame long pawnendgame quietmove zugzwang,c5 bxc5 bxc5 a5 Ke4 Kxf2
+0TKk0,8/8/6k1/1p3p2/1Pp1pP2/2P4P/5K2/8 w - - 6 44,f2g3 g6h5 g3f2 h5h4 f2g2 e4e3,1589,crushing endgame long pawnendgame zugzwang,Kg3 Kh5 Kf2 Kh4 Kg2 e3
+01UwB,8/8/8/4kp1p/7P/4K1P1/8/8 b - - 0 45,e5f6 e3f4 f6e6 f4g5 e6e5 g5h5 e5f6 h5h6 f5f4 g3f4,1590,crushing endgame pawnendgame verylong zugzwang,Kf6 Kf4 Ke6 Kg5 Ke5 Kxh5 Kf6 Kh6 f4 gxf4
+0T7Uo,8/8/4k2p/1p6/p4K1P/P7/1P6/8 w - - 1 45,h4h5 e6f6 f4e3 f6g5 e3d4 g5h5,1591,crushing endgame long pawnendgame zugzwang,h5 Kf6 Ke3 Kg5 Kd4 Kxh5
+0kBgO,8/nk6/p2p1p2/PP1Pp2p/1KP1P2P/4P3/8/8 w - - 3 55,b5a6 b7a6 b4a4 a7c8,1594,crushing defensivemove endgame knightendgame short zugzwang,bxa6+ Kxa6 Ka4 Nc8
+02kQm,8/8/8/pp6/4k1p1/P1P3P1/1P3K2/8 w - - 2 53,f2e2 a5a4 b2b3 a4b3,1602,crushing endgame pawnendgame quietmove short zugzwang,Ke2 a4 b3 axb3
+0SWvf,8/8/8/p3k1pp/P1P1p3/4K1PP/8/8 w - - 0 43,h3h4 g5g4 c4c5 e5d5 c5c6 d5c6 e3e4 c6c5 e4f4 c5b4 f4g5 b4a4,1604,crushing endgame master pawnendgame quietmove verylong zugzwang,h4 g4 c5 Kd5 c6 Kxc6 Kxe4 Kc5 Kf4 Kb4 Kg5 Kxa4
+0WItT,8/8/5p1p/1p2p1k1/p1p1P1P1/P1P2PK1/1P6/8 b - - 2 49,h6h5 g4h5 g5h5 f3f4 e5f4 g3f4,1610,crushing endgame long pawnendgame zugzwang,h5 gxh5 Kxh5 f4 exf4+ Kxf4
+0X9ly,8/p7/1p3kp1/7p/5P1P/1P2pP2/P3K3/8 w - - 0 38,e2e3 f6f5 a2a4 a7a5 e3e2 f5f4,1612,crushing endgame long pawnendgame quietmove zugzwang,Kxe3 Kf5 a4 a5 Ke2 Kxf4
+0pDTj,8/8/p6p/1p1k1pp1/PP1P1P2/3K2P1/6P1/8 w - - 0 59,a4a5 g5g4 d3c3 d5e4 d4d5 e4d5,1612,crushing endgame long pawnendgame quietmove zugzwang,a5 g4 Kc3 Ke4 d5 Kxd5
+0f0uh,8/8/5k2/4p1pK/1r2B2p/5P1P/8/8 b - - 2 46,b4e4 f3e4 g5g4 h5g4,1617,crushing endgame hangingpiece short zugzwang,Rxe4 fxe4 g4 Kxg4
+0BAeh,8/8/5kp1/7p/5P1P/6K1/8/8 w - - 1 47,g3f3 f6f5 f3e3 f5g4 e3e4 g4h4 e4f3 h4h3,1617,crushing endgame pawnendgame verylong zugzwang,Kf3 Kf5 Ke3 Kg4 Ke4 Kxh4 Kf3 Kh3
+0LhAL,8/6p1/R1rk1p1p/7P/5PPK/8/8/8 w - - 5 65,a6c6 d6c6 h4g3 c6d5 g3f3 d5d4,1623,crushing defensivemove endgame long zugzwang,Rxc6+ Kxc6 Kg3 Kd5 Kf3 Kd4
+0F4TI,8/8/8/6p1/6Pp/4k3/6KN/8 w - - 3 70,g2h3 e3f2 h2f1 f2f1,1628,crushing endgame knightendgame short zugzwang,Kh3 Kf2 Nf1 Kxf1
+0PqwE,8/8/4kp2/6p1/4PK2/7P/8/8 w - - 0 53,f4e3 e6e5 e3d3 e5f4 d3d4 f4g3 d4d5 g3h3 d5e6 g5g4 e6f6 g4g3 e4e5 g3g2 e5e6 g2g1q,1629,advancedpawn crushing endgame pawnendgame promotion quietmove verylong zugzwang,Ke3 Ke5 Kd3 Kf4 Kd4 Kg3 Kd5 Kxh3 Ke6 g4 Kxf6 g3 e5 g2 e6 g1=Q
+0nyik,8/3bk3/3p1p2/1p5p/1P1KP1P1/4P3/6P1/3B4 b - - 0 43,d7g4 d1g4 h5g4 d4d5 e7d7 g2g3,1629,bishopendgame crushing defensivemove endgame long zugzwang,Bxg4 Bxg4 hxg4 Kd5 Kd7 g3
+0OkvG,8/6p1/p3p1k1/P2pPp2/3P1P1P/7K/8/8 b - - 5 38,g6f7 h4h5 f7g8 h3h4 g8h8 h4g5 h8h7 h5h6 g7h6 g5f6 h6h5 f6e6,1630,crushing endgame pawnendgame quietmove verylong zugzwang,Kf7 h5 Kg8 Kh4 Kh8 Kg5 Kh7 h6 gxh6+ Kf6 h5 Kxe6
+08Oqo,8/4k3/2R1P3/2Pp4/4r2p/3K2pP/6P1/8 b - - 0 55,e4e6 c6e6 e7e6 d3d4,1636,crushing endgame rookendgame short zugzwang,Rxe6 Rxe6+ Kxe6 Kd4
+0Snuw,8/8/pp1p1k2/3Pp1p1/4P2p/PP3K1P/6P1/8 b - - 0 37,f6g6 f3g4 a6a5 a3a4 g6f6 g4h5,1636,crushing endgame long pawnendgame quietmove zugzwang,Kg6 Kg4 a5 a4 Kf6 Kh5
+05o9S,8/8/5p2/4k3/6p1/3KP3/7P/8 w - - 2 48,d3d2 e5e4 d2e2 f6f5 e2d2 e4f3 d2d3 f3g2,1641,crushing endgame pawnendgame quietmove verylong zugzwang,Kd2 Ke4 Ke2 f5 Kd2 Kf3 Kd3 Kg2
+0UZfV,4b3/6k1/p3p2p/1p1pP3/3P2PK/8/PP6/1B6 b - - 0 37,e8g6 b1g6 g7g6 b2b4,1648,bishopendgame crushing defensivemove endgame short zugzwang,Bg6 Bxg6 Kxg6 b4
+0RLYg,8/8/pp2k3/6p1/2P1K1P1/P7/8/8 b - - 0 39,a6a5 a3a4 e6d6 e4f5 d6c5 f5g5,1649,crushing endgame long pawnendgame quietmove zugzwang,a5 a4 Kd6 Kf5 Kc5 Kxg5
+0HXhL,8/5p1p/2k5/p1P2p2/1p1K1P2/6PP/P7/8 b - - 0 38,h7h5 d4c4 a5a4 c4b4,1650,crushing endgame pawnendgame short zugzwang,h5 Kc4 a4 Kxb4
+05PrB,8/4k3/2pb1p2/5P2/p1P1K3/2P5/P2B4/8 w - - 4 49,d2f4 d6f4 e4f4 e7d6 f4e4 d6c5 e4d3 a4a3,1651,bishopendgame crushing endgame master verylong zugzwang,Bf4 Bxf4 Kxf4 Kd6 Ke4 Kc5 Kd3 a3
+08mKy,8/8/8/6pp/6k1/8/5KPP/8 b - - 7 48,g4h4 f2f3 g5g4 f3f4 g4g3 h2g3,1651,defensivemove endgame long mate matein3 pawnendgame zugzwang,Kh4 Kf3 g4+ Kf4 g3 hxg3#
+0eHJL,8/8/4k3/7r/5P2/5KP1/8/8 b - - 5 46,e6f5 g3g4 f5g6 g4h5 g6h5 f3e4 h5g6 e4e5 g6f7 e5f5,1660,crushing defensivemove endgame fork rookendgame verylong zugzwang,Kf5 g4+ Kg6 gxh5+ Kxh5 Ke4 Kg6 Ke5 Kf7 Kf5
+0WFIJ,8/7p/3k1pp1/1p6/1P1K1PP1/6P1/8/8 b - - 0 32,f6f5 g4g5 d6c6 d4e5,1663,crushing endgame pawnendgame quietmove short zugzwang,f5 g5 Kc6 Ke5
+0AQ4f,8/8/5kp1/5p1p/5K1P/5PP1/8/8 b - - 4 58,f6e6 f4g5 e6f7 g5h6,1666,crushing endgame pawnendgame short zugzwang,Ke6 Kg5 Kf7 Kh6
+0Bmhd,8/8/p5p1/Pp1k1p1p/1P1p1P1P/3K2P1/8/8 b - - 2 42,d5d6 d3d4 d6d7 d4d5,1666,crushing defensivemove endgame pawnendgame short zugzwang,Kd6 Kxd4 Kd7 Kd5
+0JZyC,8/5p2/2k1p2p/p1p3p1/K1P1P1P1/5P1P/8/8 b - - 3 39,c6d6 a4a5 d6e5 a5b5 e5d4 e4e5 d4e5 b5c5,1667,advantage deflection endgame pawnendgame quietmove verylong zugzwang,Kd6 Kxa5 Ke5 Kb5 Kd4 e5 Kxe5 Kxc5
+0bsHG,8/5p2/7p/4p1k1/4P1P1/5PK1/8/8 w - - 0 56,g3f2 g5f4 f2g2 f4e3,1670,crushing endgame pawnendgame short zugzwang,Kf2 Kf4 Kg2 Ke3
+0W1vo,8/8/6p1/p1pk2p1/5p2/PPK2P1P/6P1/8 b - - 1 38,d5d6 c3c4 d6c6 a3a4,1671,crushing defensivemove endgame pawnendgame short zugzwang,Kd6 Kc4 Kc6 a4
+0aX9g,8/8/p1p1k2p/2Pp1p2/PP3Pp1/4K1P1/7P/8 b - - 1 37,h6h5 e3d4 e6f6 b4b5,1677,crushing endgame pawnendgame short zugzwang,h5 Kd4 Kf6 b5
+0iClP,8/8/4k2p/ppp4P/4KP2/P7/1P6/8 w - - 0 38,b2b3 a5a4 b3a4 b5a4,1678,crushing endgame pawnendgame short zugzwang,b3 a4 bxa4 bxa4
+0d9sY,8/8/8/p3K3/Pk1p4/3P4/8/8 b - - 4 55,b4c3 e5e4 c3b3 e4d4 b3b4 d4d5,1680,crushing defensivemove endgame long pawnendgame zugzwang,Kc3 Ke4 Kb3 Kxd4 Kb4 Kd5
+0nfQB,8/2pk2p1/1p6/p2PKP1p/P1P4P/8/8/8 w - - 1 40,e5d4 d7d6 d4e4 d6c5 e4e5 c5c4,1681,crushing endgame long pawnendgame zugzwang,Kd4 Kd6 Ke4 Kc5 Ke5 Kxc4
+08zzU,8/8/pp6/2k5/P1P5/1K6/8/8 w - - 0 43,b3c3 a6a5 c3b3 c5d4,1682,crushing endgame pawnendgame quietmove short zugzwang,Kc3 a5 Kb3 Kd4
+02U6o,8/6R1/3Pk1p1/3r4/2K5/6P1/8/8 b - - 16 54,d5d6 g7g6 e6e5 g6d6 e5d6 c4d4 d6e6 d4e4 e6f6 e4f4 f6g6 f4g4,1683,crushing defensivemove endgame rookendgame verylong zugzwang,Rxd6 Rxg6+ Ke5 Rxd6 Kxd6 Kd4 Ke6 Ke4 Kf6 Kf4 Kg6 Kg4
+0WEQ8,8/p7/1p2k2p/3pP1p1/PP1K2P1/7P/8/8 w - - 0 36,a4a5 b6a5 b4a5 a7a6 d4c3 e6e5,1685,crushing endgame long pawnendgame quietmove zugzwang,a5 bxa5 bxa5 a6 Kc3 Kxe5
+0LETl,8/2p5/p1pk3p/6p1/PP1K2P1/7P/8/8 b - - 2 41,d6e6 d4c5 e6d7 a4a5 d7e8 c5c6,1686,crushing endgame long pawnendgame quietmove zugzwang,Ke6 Kc5 Kd7 a5 Ke8 Kxc6
+0QwZP,8/1p6/p1k2p1p/P4Pp1/1P4P1/3K3P/8/8 b - - 1 41,c6d5 d3c3 d5c6 c3c4,1691,crushing defensivemove endgame pawnendgame short zugzwang,Kd5 Kc3 Kc6 Kc4
+0nMAJ,8/6pp/1p2k3/p1p1p3/2P1K3/1P6/P5PP/8 b - - 2 41,g7g5 g2g4 e6f6 e4d5,1694,crushing endgame pawnendgame quietmove short zugzwang,g5 g4 Kf6 Kd5
+07KTr,8/8/6kp/pp1p4/2pP2K1/P1P4P/1P6/8 w - - 2 48,h3h4 h6h5 g4f4 g6f6,1697,crushing defensivemove endgame master pawnendgame short zugzwang,h4 h5+ Kf4 Kf6
+0AaTJ,8/p2r4/1pR1k2p/6p1/4K1P1/1P6/P7/8 b - - 2 47,d7d6 c6d6 e6d6 e4f5 d6d5 f5g6 d5e4 g6h6 e4f4 h6h5 a7a5 a2a4,1699,crushing defensivemove endgame master rookendgame verylong zugzwang,Rd6 Rxd6+ Kxd6 Kf5 Kd5 Kg6 Ke4 Kxh6 Kf4 Kh5 a5 a4
+0YaE4,8/8/p1pk1p1p/5PpP/1P1K2P1/8/8/8 b - - 1 51,d6c7 d4c5 c7d7 c5b6 d7d6 b6a6 d6c7 a6a7,1703,crushing defensivemove endgame pawnendgame verylong zugzwang,Kc7 Kc5 Kd7 Kb6 Kd6 Kxa6 Kc7 Ka7
+09JmS,8/7p/5p2/1p5P/1Pp2Pk1/2P1K3/8/8 w - - 1 37,e3e4 f6f5 e4e5 h7h6 e5f6 g4f4,1717,crushing endgame long master pawnendgame quietmove zugzwang,Ke4 f5+ Ke5 h6 Kf6 Kxf4
+0Deg3,8/8/8/3k2p1/3P1p2/3K1P2/8/8 b - - 1 67,d5e6 d3e4 e6f6 d4d5 f6e7 e4f5 e7d6 f5g5,1724,crushing endgame pawnendgame quietmove verylong zugzwang,Ke6 Ke4 Kf6 d5 Ke7 Kf5 Kd6 Kxg5
+0VOpC,8/6pk/8/5r1r/4Q1K1/8/8/8 w - - 0 66,e4f5 h5f5 g4f5 h7h6 f5g4 h6g6,1726,crushing defensivemove endgame long zugzwang,Qxf5+ Rxf5 Kxf5 Kh6 Kg4 Kg6
+0FElV,8/8/8/3pkp2/8/p3K2P/P5P1/8 b - - 1 75,f5f4 e3d3 d5d4 h3h4 e5d5 h4h5 d5e5 h5h6,1728,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,f4+ Kd3 d4 h4 Kd5 h5 Ke5 h6
+05QfW,8/p7/1p1k1n2/3p1P2/PP1K1N2/8/8/8 b - - 0 48,a7a5 b4b5 f6e4 f4d5,1729,crushing endgame knightendgame master quietmove short zugzwang,a5 b5 Ne4 Nxd5
+0WTBy,8/8/5pp1/4p1k1/4PnP1/5P2/5KN1/8 w - - 5 45,g2f4 g5f4 f2e2 f4g3 g4g5 f6g5,1729,crushing endgame long zugzwang,Nxf4 Kxf4 Ke2 Kg3 g5 fxg5
+08Cz3,8/8/1k4p1/1Pp2p1p/2P2P1P/1K6/8/8 b - - 8 49,b6a5 b3a3 a5b6 a3a4 b6b7 a4a5,1731,crushing defensivemove endgame long pawnendgame zugzwang,Ka5 Ka3 Kb6 Ka4 Kb7 Ka5
+0lIyD,8/7p/2N2p2/4b1k1/4P1P1/5K2/8/8 w - - 2 68,c6e5 f6e5 f3g3 h7h6 g3f3 g5h4,1736,crushing endgame long quietmove zugzwang,Nxe5 fxe5 Kg3 h6 Kf3 Kh4
+0ATnP,8/1pp5/5p1p/P2p1k2/P2P1p2/2P2K1P/5P2/8 b - - 1 35,h6h5 h3h4 c7c6 a5a6 b7a6 a4a5 c6c5 d4c5,1736,crushing endgame master pawnendgame quietmove verylong zugzwang,h5 h4 c6 a6 bxa6 a5 c5 dxc5
+0fvBz,K1k5/8/P7/6p1/8/7P/8/8 w - - 3 70,a6a7 c8c7 h3h4 g5g4 h4h5 g4g3 h5h6 g3g2 h6h7 g2g1q h7h8q g1g2,1737,advancedpawn endgame mate matein5 pawnendgame promotion quietmove verylong zugzwang,a7 Kc7 h4 g4 h5 g3 h6 g2 h7 g1=Q h8=Q Qg2#
+05uVC,8/4kp2/2p4p/p1P2Kp1/6P1/7P/PP6/8 w - - 0 34,a2a3 a5a4 f5e5 f7f6 e5f5 e7f7,1739,crushing defensivemove endgame long pawnendgame quietmove zugzwang,a3 a4 Ke5 f6+ Kf5 Kf7
+0eeDY,8/7p/2k3pP/3p2P1/1p1K2P1/1P6/P7/8 w - - 1 42,d4e5 c6c5 e5f4 c5d4,1741,crushing defensivemove endgame master pawnendgame short zugzwang,Ke5 Kc5 Kf4 Kd4
+0XofW,8/8/7p/4K1p1/6Pk/5P2/8/8 b - - 0 52,h6h5 e5f5 h5g4 f3g4 h4h3 f5g5,1741,crushing endgame long pawnendgame zugzwang,h5 Kf5 hxg4 fxg4 Kh3 Kxg5
+0Tru5,4B3/8/8/pkpb4/8/1PK5/P7/8 b - - 9 54,d5c6 a2a4 b5b6 e8c6 b6c6 c3c4 c6d6 c4b5 d6d5 b5a5 c5c4 b3c4,1744,bishopendgame crushing endgame verylong zugzwang,Bc6 a4+ Kb6 Bxc6 Kxc6 Kc4 Kd6 Kb5 Kd5 Kxa5 c4 bxc4+
+0dflw,8/6k1/3p1p2/1p1PpPpp/1P2P2P/P6K/8/8 w - - 3 51,h3g3 g5h4 g3h4 g7h6 a3a4 b5a4 b4b5 a4a3 b5b6 a3a2 b6b7 a2a1q,1753,advancedpawn crushing endgame pawnendgame promotion verylong zugzwang,Kg3 gxh4+ Kxh4 Kh6 a4 bxa4 b5 a3 b6 a2 b7 a1=Q
+0L4vs,8/4kp2/6p1/4P1P1/5K2/8/8/8 w - - 4 50,f4e4 e7e6 e4f4 e6d5 e5e6 f7e6,1754,crushing endgame long pawnendgame zugzwang,Ke4 Ke6 Kf4 Kd5 e6 fxe6
+0GzRt,8/1p6/p1p3p1/2P1k3/1P5P/P3K3/8/8 b - - 3 41,e5e6 e3e4 e6f6 e4f4,1757,crushing defensivemove endgame pawnendgame short zugzwang,Ke6 Ke4 Kf6 Kf4
+08uwv,8/8/5pp1/2k5/p6P/P1K5/5P2/8 w - - 6 55,f2f4 f6f5 c3d3 c5d5,1759,crushing defensivemove endgame pawnendgame quietmove short zugzwang,f4 f5 Kd3 Kd5
+0hYiw,8/4kpK1/6p1/6P1/5P2/8/8/8 b - - 8 56,e7e6 g7f8 f7f6 f8g7 f6g5 f4g5 e6f5 g7h6,1761,crushing endgame pawnendgame verylong zugzwang,Ke6 Kf8 f6 Kg7 fxg5 fxg5 Kf5 Kh6
+0Gz4w,8/8/1pp5/p4k2/P1P4p/1P2K2P/8/8 w - - 0 45,e3f3 c6c5 f3e3 f5e5,1764,advantage defensivemove endgame pawnendgame quietmove short zugzwang,Kf3 c5 Ke3 Ke5
+0Mihi,8/8/p2k2pp/1p2p3/1P2K1PP/P4P2/8/8 w - - 0 35,g4g5 h6g5 h4g5 d6e6 e4d3 e6f5 d3e3 f5g5 e3e4 g5f6,1764,crushing defensivemove endgame pawnendgame verylong zugzwang,g5 hxg5 hxg5 Ke6 Kd3 Kf5 Ke3 Kxg5 Ke4 Kf6
+0FTxV,8/6p1/4k3/5p1p/2pP3P/5PP1/3K4/8 b - - 0 35,e6d5 d2c3 f5f4 g3f4 g7g6 f4f5 g6f5 f3f4 d5e4 c3c4 e4f4 d4d5 f4g3 d5d6 f5f4 d6d7,1769,advancedpawn crushing endgame pawnendgame quietmove verylong zugzwang,Kd5 Kc3 f4 gxf4 g6 f5 gxf5 f4 Ke4 Kxc4 Kxf4 d5 Kg3 d6 f4 d7
+00YbG,8/7p/3k2p1/p5P1/P2K4/8/8/8 b - - 4 47,d6c6 d4c4 c6d6 c4b5,1771,crushing endgame pawnendgame short zugzwang,Kc6 Kc4 Kd6 Kb5
+0iY2P,8/5rk1/pR4p1/1p5p/1P5P/5PK1/P7/8 b - - 1 35,f7f6 b6f6 g7f6 g3f4 g6g5 h4g5 f6g6 a2a3 h5h4 f4g4,1771,crushing endgame quietmove rookendgame verylong zugzwang,Rf6 Rxf6 Kxf6 Kf4 g5+ hxg5+ Kg6 a3 h4 Kg4
+0Il2O,8/p5p1/2p1k3/1p3p1p/1P3K1P/2P2PP1/P7/8 b - - 0 37,g7g6 f4g5 e6f7 g5h6 f5f4 g3f4,1777,crushing endgame long pawnendgame zugzwang,g6 Kg5 Kf7 Kh6 f4 gxf4
+0VY24,8/4k1p1/7p/5P1P/6K1/8/8/8 w - - 2 55,g4f4 e7f6 f4g4 f6e5 f5f6 g7f6,1780,crushing endgame long pawnendgame zugzwang,Kf4 Kf6 Kg4 Ke5 f6 gxf6
+0a9Zu,8/8/7p/1p3K2/pP4P1/P6k/8/8 b - - 1 57,h3h4 f5f4 h4h3 g4g5 h6g5 f4g5 h3g3 g5f5,1782,crushing defensivemove endgame pawnendgame verylong zugzwang,Kh4 Kf4 Kh3 g5 hxg5+ Kxg5 Kg3 Kf5
+0mLDG,8/5p2/6k1/1p6/p5KP/P1P5/8/8 w - - 0 35,h4h5 g6h6 g4f4 h6h5 f4f5 h5h4,1789,crushing defensivemove endgame long pawnendgame zugzwang,h5+ Kh6 Kf4 Kxh5 Kf5 Kh4
+0SH8m,8/8/5p1p/3kpp2/5PP1/3KP2P/8/8 b - - 0 42,e5e4 d3c3 f5g4 h3g4 d5c5 f4f5,1789,crushing defensivemove endgame long pawnendgame zugzwang,e4+ Kc3 fxg4 hxg4 Kc5 f5
+0ape3,8/8/8/p1p1p3/P1P3N1/1P3Pbp/8/5K1k w - - 2 51,g4f2 g3f2 f1f2 h1h2,1790,crushing defensivemove endgame short zugzwang,Nf2+ Bxf2 Kxf2 Kh2
+0kueb,8/8/8/q1p5/3k4/1P1P4/1K2N3/2R5 b - - 0 59,d4e5 c1c5 a5c5 d3d4 c5d4 e2d4 e5d4 b2a3 d4c5 a3a4 c5b6 a4b4,1791,crushing defensivemove endgame fork sacrifice verylong zugzwang,Ke5 Rxc5+ Qxc5 d4+ Qxd4+ Nxd4 Kxd4 Ka3 Kc5 Ka4 Kb6 Kb4
+0Gvwi,8/7p/1p1k1pp1/pP6/P2K1PPP/8/8/8 w - - 1 40,f4f5 g6f5 g4f5 h7h5 d4e4 d6c5,1793,crushing endgame long pawnendgame quietmove zugzwang,f5 gxf5 gxf5 h5 Ke4 Kc5
+0Mkgs,8/3B4/8/p3kPp1/P3n3/5KP1/8/8 w - - 7 46,f3g4 e4f6 g4g5 f6d7 g5g6 d7f6,1795,crushing defensivemove endgame fork long zugzwang,Kg4 Nf6+ Kxg5 Nxd7 Kg6 Nf6
+0g8xx,4Q3/8/6p1/5p1p/5P1P/2q2KP1/8/2k5 w - - 1 57,e8e3 c3e3 f3e3 c1d1 e3f2 d1d2,1799,crushing defensivemove endgame long queenendgame zugzwang,Qe3+ Qxe3+ Kxe3 Kd1 Kf2 Kd2
+0552M,8/8/p7/P4p2/3Kp1kp/4P3/5PP1/8 b - - 1 40,h4h3 g2h3 g4h3 d4e5 h3g4 e5f6 f5f4 f6e5 f4e3 f2e3,1805,crushing endgame pawnendgame verylong zugzwang,h3 gxh3+ Kxh3 Ke5 Kg4 Kf6 f4 Ke5 fxe3 fxe3
+0TAn2,8/5p2/4k2p/6p1/4KPP1/8/7P/8 b - - 0 65,e6f6 f4f5 f6e7 e4e5 f7f6 e5d5,1806,crushing defensivemove endgame long pawnendgame quietmove zugzwang,Kf6 f5 Ke7 Ke5 f6+ Kd5
+08oog,8/1p3p2/8/1kPK1p1p/5P2/6PP/8/8 w - - 2 37,d5d6 b5c4 d6e5 c4c5,1808,crushing endgame pawnendgame short zugzwang,Kd6 Kc4 Ke5 Kxc5
+0bCCy,8/5p2/5kpp/8/4KPP1/8/7P/8 b - - 0 39,g6g5 f4f5 f6e7 e4e5 f7f6 e5d5,1812,crushing defensivemove endgame long pawnendgame quietmove zugzwang,g5 f5 Ke7 Ke5 f6+ Kd5
+05meP,8/8/1p3r1p/pP3RkP/P1R5/6K1/8/8 b - - 0 51,g5f5 c4f4 f5e5 f4f6 e5f6 g3f4 f6e6 f4e4,1813,crushing defensivemove endgame master rookendgame verylong zugzwang,Kxf5 Rf4+ Ke5 Rxf6 Kxf6 Kf4 Ke6 Ke4
+0Tr6H,8/8/5k2/4bp1p/5N1P/5KP1/8/8 b - - 5 65,e5f4 f3f4 f6e6 f4g5 e6e5 g5h5 e5f6 h5h6 f5f4 g3f4,1816,crushing endgame verylong zugzwang,Bxf4 Kxf4 Ke6 Kg5 Ke5 Kxh5 Kf6 Kh6 f4 gxf4
+0ehNQ,8/8/p4p2/Pp2k1pK/1P4P1/7P/8/8 w - - 6 49,h3h4 e5f4 h4g5 f6g5 h5g6 f4g4,1818,crushing endgame long pawnendgame zugzwang,h4 Kf4 hxg5 fxg5 Kg6 Kxg4
+0URfg,8/1p6/p3pk2/3p1n2/3P1P2/1P3Kr1/P7/4Q3 w - - 7 48,e1g3 f5g3 f3g3 f6f5 g3f3 a6a5,1824,crushing defensivemove endgame long zugzwang,Qxg3 Nxg3 Kxg3 Kf5 Kf3 a5
+0TwLW,8/8/6p1/p1p1k1P1/1pP2p1P/1P2K3/1P6/8 w - - 0 50,e3f3 e5f5 h4h5 g6h5,1826,crushing endgame pawnendgame short zugzwang,Kf3 Kf5 h5 gxh5
+0XP3e,8/6k1/8/3n4/3KP3/8/8/8 b - - 0 79,g7f8 d4d5 f8e7 d5e5,1832,crushing defensivemove endgame hangingpiece short zugzwang,Kf8 Kxd5 Ke7 Ke5
+0h43H,8/5p2/p2kp3/1p5p/1P1PKPp1/P5P1/6P1/8 w - - 2 42,e4e3 d6d5 e3d3 f7f5 d3c3 d5e4 c3d2 e4d4,1832,crushing endgame pawnendgame quietmove verylong zugzwang,Ke3 Kd5 Kd3 f5 Kc3 Ke4 Kd2 Kxd4
+0PAXH,8/8/pp3pkp/2p1p3/P1P3P1/2P2PKP/8/8 b - - 4 35,g6g5 h3h4 g5g6 f3f4 e5f4 g3f4 g6f7 f4f5 f7e7 f5g6,1835,crushing endgame pawnendgame verylong zugzwang,Kg5 h4+ Kg6 f4 exf4+ Kxf4 Kf7 Kf5 Ke7 Kg6
+0e5xI,8/7p/p1p1pk2/P1P2p2/5P2/4K1PP/8/8 b - - 1 40,h7h5 e3d4 e6e5 f4e5 f6e6 h3h4,1835,crushing defensivemove endgame long pawnendgame zugzwang,h5 Kd4 e5+ fxe5+ Ke6 h4
+08kas,8/1q6/8/5k2/2R5/2P5/2K5/8 b - - 22 83,b7e4 c4e4 f5e4 c2b3 e4d5 b3b4 d5c6 b4c4,1838,crushing defensivemove endgame verylong zugzwang,Qe4+ Rxe4 Kxe4 Kb3 Kd5 Kb4 Kc6 Kc4
+0ZKbQ,8/8/7p/p5p1/1k4P1/1P5P/2K5/8 b - - 8 58,b4a3 c2c3 a3a2 b3b4 a5b4 c3b4,1838,crushing endgame long pawnendgame zugzwang,Ka3 Kc3 Ka2 b4 axb4+ Kxb4
+0jVtU,8/6k1/5pp1/6P1/4K2P/8/8/8 b - - 1 52,f6g5 h4g5 g7f7 e4d5 f7e7 d5e5,1839,crushing defensivemove endgame long pawnendgame zugzwang,fxg5 hxg5 Kf7 Kd5 Ke7 Ke5
+0HYCy,8/8/4k2p/p1p2p2/P3pK1P/1P3P2/8/8 b - - 0 41,e6f6 f3e4 f5e4 f4e4 f6e6 h4h5 e6d6 e4f5 d6d5 f5g6,1841,crushing endgame pawnendgame quietmove verylong zugzwang,Kf6 fxe4 fxe4 Kxe4 Ke6 h5 Kd6 Kf5 Kd5 Kg6
+0AIwy,8/5k2/1p4pp/3Ppp2/P5PP/5K2/5P2/8 w - - 0 42,f3e3 f5g4 e3e4 f7f6 d5d6 f6e6,1846,crushing endgame long pawnendgame zugzwang,Ke3 fxg4 Ke4 Kf6 d6 Ke6
+03RBY,8/5p2/3kp1p1/p1p3P1/2P1KP2/1P6/8/8 b - - 2 39,e6e5 f4f5 a5a4 b3a4 g6f5 e4f5,1847,crushing endgame long pawnendgame zugzwang,e5 f5 a4 bxa4 gxf5+ Kxf5
+0U50v,8/p7/P7/6p1/5p2/5P2/5kPK/8 w - - 0 41,h2h3 f2g1 g2g3 g1f2 g3f4 g5f4 h3g4 f2e3 g4f5 e3f3,1850,crushing endgame pawnendgame verylong zugzwang,Kh3 Kg1 g3 Kf2 gxf4 gxf4 Kg4 Ke3 Kf5 Kxf3
+0Ne22,8/8/8/4k1p1/6Pp/5K1P/8/8 w - - 0 60,f3g2 e5e4 g2f2 e4f4,1851,crushing endgame pawnendgame short zugzwang,Kg2 Ke4 Kf2 Kf4
+0eoEY,8/p7/1p4k1/8/6Pp/1P6/P5K1/8 b - - 5 37,g6g5 g2h3 b6b5 b3b4 g5f6 h3h4,1854,crushing endgame long pawnendgame quietmove zugzwang,Kg5 Kh3 b5 b4 Kf6 Kxh4
+0Sx4u,8/8/3k2p1/6Pp/4K3/8/5P2/8 w - - 5 47,f2f4 d6e6 e4f3 e6f5,1855,crushing endgame pawnendgame short zugzwang,f4 Ke6 Kf3 Kf5
+0jfu0,8/1n6/P1k5/8/1KP5/8/8/8 b - - 0 49,c6b6 a6b7 b6b7 b4b5 b7c7 b5c5,1856,advancedpawn crushing defensivemove endgame long master zugzwang,Kb6 axb7 Kxb7 Kb5 Kc7 Kc5
+0oW5p,8/6p1/5pk1/7p/6qP/4Q1P1/5PK1/8 w - - 4 46,e3f3 g4f3 g2f3 g6f5 f3e2 f5g4,1860,crushing endgame long master queenendgame zugzwang,Qf3 Qxf3+ Kxf3 Kf5 Ke2 Kg4
+0X72g,8/8/8/1k1p1K2/3P4/8/8/8 b - - 0 67,b5b4 f5e6 b4c4 e6e5 c4c3 e5d5,1862,crushing endgame long pawnendgame zugzwang,Kb4 Ke6 Kc4 Ke5 Kc3 Kxd5
+0TCnT,8/8/8/2pk2p1/1p4P1/3K4/1PP5/8 w - - 0 36,c2c4 d5e5 d3e3 b4b3 e3f3 e5d4,1866,crushing defensivemove endgame long pawnendgame zugzwang,c4+ Ke5 Ke3 b3 Kf3 Kd4
+0hdhQ,8/8/2p5/3p4/p2P2k1/P1P1K3/8/8 w - - 2 44,e3d3 g4f3 d3d2 f3f2,1867,crushing defensivemove endgame master pawnendgame short zugzwang,Kd3 Kf3 Kd2 Kf2
+0azDd,8/1p6/2k2pp1/p1P4p/P1PK1P2/6PP/8/8 w - - 0 48,f4f5 g6g5 d4d3 c6c5,1870,crushing endgame master pawnendgame quietmove short zugzwang,f5 g5 Kd3 Kxc5
+0n2ea,8/8/p7/P1pk4/1p3p2/3K1P2/1PP5/8 w - - 3 40,b2b3 c5c4 b3c4 d5c5,1870,crushing endgame master pawnendgame short zugzwang,b3 c4+ bxc4+ Kc5
+0dXn6,8/8/8/2kpQ3/8/3p4/3K4/8 w - - 2 62,e5e2 d3e2 d2e2 c5c4 e2d2 c4d4,1872,advancedpawn crushing defensivemove endgame long zugzwang,Qe2 dxe2 Kxe2 Kc4 Kd2 Kd4
+0QbrR,8/6k1/6q1/6Q1/5PK1/8/8/8 b - - 0 49,g6g5 g4g5 g7f7 g5f5,1872,crushing defensivemove endgame short zugzwang,Qxg5+ Kxg5 Kf7 Kf5
+0R7cz,8/8/k1p5/p5p1/2PP2P1/1K6/8/8 b - - 13 46,a6b6 b3a4 b6a6 c4c5 a6a7 a4a5,1873,crushing endgame long pawnendgame quietmove zugzwang,Kb6 Ka4 Ka6 c5 Ka7 Kxa5
+0dl9S,8/6p1/5p1p/4kP2/2p3P1/2P1K1P1/8/8 w - - 2 42,e3f3 h6h5 g4h5 e5f5 g3g4 f5g5 f3g3 f6f5,1877,crushing deflection endgame pawnendgame verylong zugzwang,Kf3 h5 gxh5 Kxf5 g4+ Kg5 Kg3 f5
+0fel3,8/2k2p2/1p2p1p1/1K2P1P1/P4P2/8/8/8 w - - 3 41,b5a6 c7c6 a6a7 b6b5 a4b5 c6b5,1879,crushing endgame long pawnendgame zugzwang,Ka6 Kc6 Ka7 b5 axb5+ Kxb5
+0PkNm,8/5pk1/3K1p2/5P2/4P3/8/8/8 b - - 12 58,g7f8 d6d7 f8g8 d7e8 g8g7 e8e7,1880,crushing endgame long pawnendgame zugzwang,Kf8 Kd7 Kg8 Ke8 Kg7 Ke7
+0NQ0Q,8/5k2/4p2p/4K1p1/6P1/5P1P/8/8 w - - 1 46,e5d6 f7f6 d6d7 f6e5 d7e7 e5f4,1883,crushing endgame long pawnendgame zugzwang,Kd6 Kf6 Kd7 Ke5 Ke7 Kf4
+0YKyf,8/5p2/5k1p/6p1/4K1P1/6P1/5P2/8 b - - 0 48,f6g6 e4e5 h6h5 g4h5,1885,crushing endgame pawnendgame short zugzwang,Kg6 Ke5 h5 gxh5+
+0CZan,8/8/8/4k1p1/5p1p/2K2P2/6PP/8 b - - 2 56,e5f5 c3d4 f5e6 d4e4 e6f6 e4d5 h4h3 g2h3,1887,crushing endgame pawnendgame verylong zugzwang,Kf5 Kd4 Ke6 Ke4 Kf6 Kd5 h3 gxh3
+0QpQc,8/K1k5/P4p2/6pp/7P/6P1/5P2/8 w - - 0 46,a7a8 g5g4 a8a7 f6f5,1892,crushing defensivemove endgame pawnendgame quietmove short zugzwang,Ka8 g4 Ka7 f5
+09G7d,8/6p1/3k1p1p/5p1P/8/4P1P1/5PK1/8 b - - 0 43,d6e5 g2f3 e5d5 f3f4 d5e6 f2f3 e6f7 f4f5,1893,crushing endgame pawnendgame quietmove verylong zugzwang,Ke5 Kf3 Kd5 Kf4 Ke6 f3 Kf7 Kxf5
+0I9dT,8/8/1p3k2/p2p2p1/P2P1pPP/5K2/1P6/8 b - - 0 36,f6g6 h4g5 g6g5 b2b3 g5g6 f3f4,1895,crushing endgame long pawnendgame quietmove zugzwang,Kg6 hxg5 Kxg5 b3 Kg6 Kxf4
+0YE01,8/6p1/2p5/2k2p1p/2P2P2/3K3P/6P1/8 w - - 1 37,d3c3 h5h4 c3d3 c5b4,1898,crushing endgame pawnendgame quietmove short zugzwang,Kc3 h4 Kd3 Kb4
+0iHpS,8/3k4/4p3/2PP3r/5Kp1/8/5P2/3R4 b - - 0 43,h5d5 d1d5 e6d5 f4e5 d7c6 e5d4,1898,crushing endgame long rookendgame zugzwang,Rxd5 Rxd5+ exd5 Ke5 Kc6 Kd4
+0nvPY,8/8/p5pp/1p3k2/1P3P1P/P5K1/8/8 b - - 1 42,f5e4 g3g4 e4e3 f4f5 g6f5 g4f5,1902,crushing endgame long pawnendgame zugzwang,Ke4 Kg4 Ke3 f5 gxf5+ Kxf5
+08lAK,8/8/7p/2k3p1/Kp6/7P/P5P1/8 b - - 2 48,c5c4 g2g4 c4c3 a4b5 b4b3 a2b3,1903,crushing endgame long pawnendgame quietmove zugzwang,Kc4 g4 Kc3 Kb5 b3 axb3
+0lGf3,8/8/4pk2/6p1/4K1P1/8/5P2/8 b - - 0 56,f6e7 e4e5 e7f7 e5d6,1904,crushing endgame pawnendgame short zugzwang,Ke7 Ke5 Kf7 Kd6
+01F65,8/8/8/8/8/3K1p1k/5P2/8 b - - 3 63,h3h2 d3e4 h2g2 e4e3,1905,crushing endgame pawnendgame short zugzwang,Kh2 Ke4 Kg2 Ke3
+0TNOU,8/8/8/3k2p1/p3p3/1P2K3/P6P/8 b - - 0 50,a4a3 h2h3 d5c5 e3e4,1908,crushing endgame pawnendgame quietmove short zugzwang,a3 h3 Kc5 Kxe4
+01Tlc,8/1p3k2/p1p3p1/P1P3K1/1P5P/8/8/8 w - - 9 60,g5h6 f7f6 h6h7 g6g5 h4g5 f6g5,1909,crushing endgame long pawnendgame zugzwang,Kh6 Kf6 Kh7 g5 hxg5+ Kxg5
+0L22p,8/8/6pp/8/6K1/6PP/6k1/8 w - - 1 51,g4h4 g2f3 g3g4 f3f4 g4g5 h6g5,1911,endgame long mate matein3 pawnendgame zugzwang,Kh4 Kf3 g4 Kf4 g5 hxg5#
+0GzXk,8/5pp1/4p3/4P1PK/4kP2/8/8/8 w - - 1 50,h5g4 g7g6 g4g3 e4e3,1911,crushing endgame pawnendgame quietmove short zugzwang,Kg4 g6 Kg3 Ke3
+0KrP2,8/p7/1p3p2/1Ppk1P2/P2p1K2/3P4/2P5/8 b - - 1 41,d5d6 f4e4 d6c7 e4d5 c7d7 a4a5 b6a5 d5c5,1911,crushing deflection endgame pawnendgame verylong zugzwang,Kd6 Ke4 Kc7 Kd5 Kd7 a5 bxa5 Kxc5
+0Qt8Z,8/8/1p3p2/1p2k1p1/3pP3/PP1K4/2P3P1/8 b - - 1 50,g5g4 g2g3 b5b4 a3a4 f6f5 e4f5 e5f5 d3d4,1913,crushing endgame pawnendgame quietmove verylong zugzwang,g4 g3 b4 a4 f5 exf5 Kxf5 Kxd4
+0fuX6,8/5p2/4p2k/p1p1P1p1/P1P3K1/5P2/7P/8 w - - 8 43,h2h3 h6g6 f3f4 g5f4 g4f4 g6h5,1914,advantage defensivemove endgame long pawnendgame zugzwang,h3 Kg6 f4 gxf4 Kxf4 Kh5
+0bshC,8/6p1/7p/pp3p1P/2k2P2/4K1P1/PP6/8 w - - 0 32,e3d2 c4d4 b2b4 a5b4,1914,crushing endgame pawnendgame short zugzwang,Kd2 Kd4 b4 axb4
+0H0zr,8/8/2p1p3/1p2P1k1/pPpP4/P1P2K2/8/8 w - - 2 52,f3e4 g5g4 e4e3 g4g3,1916,crushing defensivemove endgame pawnendgame short zugzwang,Ke4 Kg4 Ke3 Kg3
+0EAxs,8/8/p7/2K2p2/1P3P1p/k6P/8/8 b - - 1 37,a3a4 c5c4 a4a3 b4b5 a6b5 c4b5,1917,crushing endgame long pawnendgame zugzwang,Ka4 Kc4 Ka3 b5 axb5+ Kxb5
+05pbB,8/2k5/p4p2/PpKp4/4PP2/8/8/8 w - - 0 39,e4d5 f6f5 d5d6 c7d7 c5d5 b5b4 d5c4 d7d6,1922,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,exd5 f5 d6+ Kd7 Kd5 b4 Kc4 Kxd6
+0BSkg,8/8/8/4kp2/3R4/4KP2/3p3r/8 w - - 10 60,d4d2 f5f4 e3d3 h2d2 d3d2 e5d4,1923,crushing defensivemove endgame long master mastervsmaster rookendgame zugzwang,Rxd2 f4+ Kd3 Rxd2+ Kxd2 Kd4
+0flDK,8/6p1/7p/7K/5kP1/8/7P/8 w - - 2 42,h2h4 g7g5 h4g5 h6g5 h5h6 f4g4,1924,crushing endgame long pawnendgame zugzwang,h4 g5 hxg5 hxg5 Kh6 Kxg4
+0b1dr,8/8/5kP1/1p1p4/1P1P1Kp1/8/8/8 b - - 1 41,g4g3 f4g3 f6g6 g3g4 g6f6 g4f4,1927,crushing defensivemove endgame long master pawnendgame zugzwang,g3 Kxg3 Kxg6 Kg4 Kf6 Kf4
+0Ke4x,8/8/4p3/1k2P1K1/8/8/8/8 b - - 3 45,b5c6 g5g6 c6c5 g6f7 c5d5 f7f6,1928,crushing endgame long master pawnendgame zugzwang,Kc6 Kg6 Kc5 Kf7 Kd5 Kf6
+0cW9f,8/2k5/p3p2p/P1K1P1p1/4P1P1/7P/8/3N1b2 b - - 1 48,f1h3 d1e3 c7d7 c5b6 h6h5 g4h5,1929,crushing endgame long quietmove zugzwang,Bxh3 Ne3 Kd7 Kb6 h5 gxh5
+0LU3v,8/6p1/5k1p/R4prP/5KP1/5P2/8/8 b - - 13 57,f5g4 a5g5 h6g5 f4g4 f6e5 g4g5,1931,crushing endgame long master mastervsmaster rookendgame zugzwang,fxg4 Rxg5 hxg5+ Kxg4 Ke5 Kxg5
+01MNV,8/1p4k1/1p1p4/2p1p2K/P1P1P3/1P1P4/8/8 b - - 0 38,g7f6 h5h6 f6e6 h6g6 e6e7 g6g7,1941,crushing defensivemove endgame long pawnendgame zugzwang,Kf6 Kh6 Ke6 Kg6 Ke7 Kg7
+055TQ,8/5p2/1rk1p1p1/3pP1Pp/3P3P/1R1K4/8/8 w - - 0 54,b3b6 c6b6 d3c3 b6a5 c3b3 a5b5,1948,crushing defensivemove endgame long zugzwang,Rxb6+ Kxb6 Kc3 Ka5 Kb3 Kb5
+0IU2G,8/8/p1p4p/1p4k1/1P4P1/P1P2K2/8/8 b - - 8 44,g5h4 f3f4 h4h3 g4g5 h6g5 f4g5,1949,crushing endgame long pawnendgame zugzwang,Kh4 Kf4 Kh3 g5 hxg5+ Kxg5
+0YuN3,8/8/1R1rkp2/6p1/6P1/6K1/8/8 w - - 7 59,b6d6 e6d6 g3f3 d6d5 f3e3 d5e5,1950,crushing defensivemove endgame long zugzwang,Rxd6+ Kxd6 Kf3 Kd5 Ke3 Ke5
+0kG2R,8/1p6/pp1k4/3Pp1pp/PP2Pp2/3K1P1P/6P1/8 b - - 0 34,h5h4 d3c4 d6c7 a4a5 b6a5 b4a5,1951,crushing endgame long pawnendgame zugzwang,h4 Kc4 Kc7 a5 bxa5 bxa5
+0QU9i,8/8/5k2/7p/6pP/6P1/8/6K1 w - - 0 52,g1g2 f6e5 g2f1 e5d4 f1e2 d4e4,1952,crushing defensivemove endgame long pawnendgame zugzwang,Kg2 Ke5 Kf1 Kd4 Ke2 Ke4
+0Kko0,8/6p1/5k2/3R2rP/8/5K2/8/8 w - - 4 46,d5g5 f6g5 h5h6 g5h6 f3g4 h6g6,1953,crushing defensivemove endgame long zugzwang,Rxg5 Kxg5 h6 Kxh6 Kg4 Kg6
+0jXGf,8/8/8/2k3p1/4p1Pp/2K1P2P/8/8 w - - 3 43,c3d2 c5b4 d2c2 b4c4,1953,crushing defensivemove endgame pawnendgame short zugzwang,Kd2 Kb4 Kc2 Kc4
+0E0Qe,3r4/3r4/3Pk1p1/3R1p1p/5P1P/4K3/3R2P1/8 b - - 9 41,d7d6 d5d6 d8d6 d2d6 e6d6 e3d4 d6e6 d4c5 e6d7 c5d5,1953,crushing defensivemove endgame rookendgame verylong zugzwang,Rxd6 Rxd6+ Rxd6 Rxd6+ Kxd6 Kd4 Ke6 Kc5 Kd7 Kd5
+0RGtM,8/8/4k3/1p4pp/p3K3/P5PP/1P6/8 b - - 0 37,h5h4 g3g4 e6d6 e4f5 d6d5 f5g5,1955,crushing endgame long pawnendgame quietmove zugzwang,h4 g4 Kd6 Kf5 Kd5 Kxg5
+0RXt7,8/6K1/4kp2/6p1/6P1/5P2/8/8 b - - 10 52,e6e5 g7f7 f6f5 f7g6 f5g4 f3g4,1955,crushing endgame long pawnendgame zugzwang,Ke5 Kf7 f5 Kg6 fxg4 fxg4
+0c76x,8/8/8/3k1p1K/5P2/8/8/8 b - - 0 66,d5d4 h5g6 d4e4 g6g5,1956,crushing endgame master pawnendgame short zugzwang,Kd4 Kg6 Ke4 Kg5
+0Uw7m,8/8/8/5p2/2K5/4pk2/8/6B1 w - - 0 59,c4d3 f5f4 g1h2 e3e2 d3d2 f3f2,1956,advancedpawn bishopendgame crushing defensivemove endgame long master quietmove zugzwang,Kd3 f4 Bh2 e2 Kd2 Kf2
+0OGsI,8/5k2/p5p1/1p4K1/1P5P/P7/8/8 w - - 3 51,g5h6 f7f6 h6h7 g6g5 h4g5 f6g5,1961,crushing endgame long pawnendgame zugzwang,Kh6 Kf6 Kh7 g5 hxg5+ Kxg5
+0Cqac,8/8/1pk3p1/p6p/2PK3P/1P4P1/8/8 w - - 0 56,d4c3 c6c5 c3d3 c5b4 d3c2 a5a4 b3a4 b4c4,1961,crushing deflection endgame pawnendgame verylong zugzwang,Kc3 Kc5 Kd3 Kb4 Kc2 a4 bxa4 Kxc4
+0AUTR,8/7p/3k2p1/pp1P3P/3K1P2/8/P7/8 b - - 0 35,a5a4 h5g6 h7g6 a2a3 b5b4 a3b4,1961,crushing endgame long pawnendgame quietmove zugzwang,a4 hxg6 hxg6 a3 b4 axb4
+01jKd,8/8/2p3p1/p1k4p/P3Pp1P/3K1P2/8/8 b - - 1 41,c5b4 e4e5 b4c5 d3e4,1961,advantage endgame pawnendgame quietmove short zugzwang,Kb4 e5 Kc5 Ke4
+0SVAs,8/8/7p/4p1kP/6P1/5K2/8/8 w - - 2 60,f3g3 e5e4 g3h3 g5f4 g4g5 f4g5,1963,crushing endgame long pawnendgame quietmove zugzwang,Kg3 e4 Kh3 Kf4 g5 Kxg5
+0ZX8j,8/8/1p4p1/pP1k3p/P6P/3K2P1/8/8 w - - 2 41,d3c3 d5c5 c3d3 c5b4 d3d4 b4a4 d4c4 a4a3,1966,crushing endgame pawnendgame verylong zugzwang,Kc3 Kc5 Kd3 Kb4 Kd4 Kxa4 Kc4 Ka3
+0QVEM,8/2k5/1p6/p1p1K3/P1P5/1P6/8/8 b - - 4 44,c7c6 e5e6 c6c7 e6e7,1967,crushing defensivemove endgame pawnendgame short zugzwang,Kc6 Ke6 Kc7 Ke7
+0EcYZ,8/p1p3p1/1p4p1/5kPp/5P1P/2P2K2/PP6/8 b - - 4 42,c7c5 c3c4 a7a6 a2a4 f5e6 f3e4,1970,crushing defensivemove endgame long pawnendgame quietmove zugzwang,c5 c4 a6 a4 Ke6 Ke4
+0IMe2,8/5p2/5k1p/7P/4K3/5P2/8/8 w - - 3 47,f3f4 f6e6 f4f5 e6d6 e4d4 f7f6,1972,crushing defensivemove endgame long master mastervsmaster pawnendgame zugzwang,f4 Ke6 f5+ Kd6 Kd4 f6
+0gxWM,8/8/6p1/4kp1p/7P/4KPP1/8/8 b - - 4 67,e5d5 e3f4 d5e6 f4g5 e6f7 g5h6 f5f4 g3f4 f7f6 h6h7,1976,crushing endgame pawnendgame verylong zugzwang,Kd5 Kf4 Ke6 Kg5 Kf7 Kh6 f4 gxf4 Kf6 Kh7
+0iY9A,8/8/5pp1/5k1p/5P1P/5KP1/8/8 w - - 8 47,f3g2 f5g4 g2f2 g4h3 f4f5 g6f5 f2f3 h3h2,1976,crushing endgame pawnendgame verylong zugzwang,Kg2 Kg4 Kf2 Kh3 f5 gxf5 Kf3 Kh2
+0XkPp,8/3k2pp/p3p3/1p2P1PP/1PpP4/4K3/P7/8 w - - 3 35,e3e4 d7c6 g5g6 h7h6,1979,crushing defensivemove endgame pawnendgame short zugzwang,Ke4 Kc6 g6 h6
+0R9HT,8/p7/6pp/1p1k1p2/1P1P1P1P/3K2P1/P7/8 w - - 0 32,a2a3 h6h5 d3c3 d5e4,1981,crushing endgame pawnendgame quietmove short zugzwang,a3 h5 Kc3 Ke4
+0SPkK,8/8/4k3/1p2p2p/1P2K2P/5P2/8/8 b - - 2 53,e6f6 f3f4 e5f4 e4f4,1981,crushing endgame pawnendgame short zugzwang,Kf6 f4 exf4 Kxf4
+0WwBO,8/8/8/p1p1p1k1/P2pP3/1P1P2K1/8/8 b - - 0 49,g5f6 g3h4 f6g6 h4g4,1982,crushing defensivemove endgame pawnendgame short zugzwang,Kf6 Kh4 Kg6 Kg4
+0oSIz,2B5/4k3/5pK1/p2p4/3PbP2/P7/8/8 w - - 29 53,c8f5 a5a4 g6h6 e4f5,1984,bishopendgame crushing endgame quietmove short zugzwang,Bf5 a4 Kh6 Bxf5
+00gy1,8/1p6/8/3kp2p/4p1p1/4K1P1/PP4PP/8 w - - 0 36,h2h4 b7b5 a2a3 d5c4 e3e4 c4b3,1993,crushing endgame long pawnendgame quietmove zugzwang,h4 b5 a3 Kc4 Kxe4 Kb3
+0Q4LB,8/8/2pk3p/6p1/p2PK1P1/P5P1/8/8 w - - 1 39,e4d3 d6d5 d3c3 c6c5 d4c5 d5c5,1997,crushing endgame long pawnendgame zugzwang,Kd3 Kd5 Kc3 c5 dxc5 Kxc5
+0Udmi,8/p7/1p1k3p/2p3p1/2P2pPP/1P3P2/P7/1K6 w - - 0 43,h4h5 d6e5 b1c2 e5d4 c2d2 a7a6 a2a3 b6b5 c4b5 a6b5,1999,crushing endgame pawnendgame quietmove verylong zugzwang,h5 Ke5 Kc2 Kd4 Kd2 a6 a3 b5 cxb5 axb5
+0RXxL,8/5p2/6p1/pp2k1P1/3pP2p/PPpP1K1P/2P5/8 b - - 0 42,a5a4 b3a4 b5a4 f3g4 e5d6 g4h4,2001,crushing endgame long pawnendgame zugzwang,a4 bxa4 bxa4 Kg4 Kd6 Kxh4
+0N72g,8/8/3p1k2/3P3p/4KPp1/6P1/8/8 w - - 4 55,f4f5 f6g5 f5f6 g5f6 e4f4 f6g6,2004,crushing defensivemove endgame long pawnendgame zugzwang,f5 Kg5 f6 Kxf6 Kf4 Kg6
+0B4Va,8/p1p3p1/1p3k2/4pP1p/1PP1K2P/8/6P1/8 b - - 0 40,c7c6 b4b5 c6c5 g2g3,2004,crushing defensivemove endgame pawnendgame short zugzwang,c6 b5 c5 g3
+0MB2R,8/8/2k5/7p/1KP1p2P/8/8/8 w - - 0 42,b4c3 c6c5 c3b3 c5d4 b3c2 d4c4,2004,crushing endgame long master mastervsmaster pawnendgame zugzwang,Kc3 Kc5 Kb3 Kd4 Kc2 Kxc4
+08AeO,8/8/1p2k1p1/p4p1p/2PK1P1P/1P4P1/8/8 w - - 1 52,c4c5 b6b5 c5c6 e6d6,2005,crushing endgame pawnendgame quietmove short zugzwang,c5 b5 c6 Kd6
+0Te19,8/3k4/1p1Ppp1p/1P2P3/5K1P/8/8/8 w - - 0 46,f4e4 f6e5 e4e5 h6h5 e5e4 d7d6,2006,crushing endgame long pawnendgame quietmove zugzwang,Ke4 fxe5 Kxe5 h5 Ke4 Kxd6
+0EGKh,8/8/3k2p1/5pP1/5P2/r4K2/4R3/8 w - - 12 58,e2e3 a3e3 f3e3 d6c5 e3d3 c5d5,2007,crushing defensivemove endgame long rookendgame zugzwang,Re3 Rxe3+ Kxe3 Kc5 Kd3 Kd5
+0f96H,8/7p/p5k1/1p4P1/1P1p2K1/P2P4/8/8 b - - 0 39,g6g7 g4h5 g7f7 h5h6 f7g8 g5g6 h7g6 h6g6,2007,crushing endgame pawnendgame verylong zugzwang,Kg7 Kh5 Kf7 Kh6 Kg8 g6 hxg6 Kxg6
+0Pm6Y,8/8/6p1/p1p1kp1p/7P/1P2KPP1/P7/8 w - - 0 34,a2a4 f5f4 g3f4 e5f5 e3f2 f5f4,2013,crushing endgame long pawnendgame zugzwang,a4 f4+ gxf4+ Kf5 Kf2 Kxf4
+031jj,8/8/1p3p1k/p1rR1P2/4K3/1P6/P7/8 b - - 1 50,c5d5 e4d5 b6b5 d5e6 h6g5 a2a3 b5b4 a3a4 g5f4 e6f6,2015,crushing endgame quietmove verylong zugzwang,Rxd5 Kxd5 b5 Ke6 Kg5 a3 b4 a4 Kf4 Kxf6
+0HUqW,8/8/7p/6p1/3k2P1/5p1P/3K1P2/8 w - - 2 52,d2e1 d4c3 e1d1 c3d3,2016,crushing defensivemove endgame pawnendgame short zugzwang,Ke1 Kc3 Kd1 Kd3
+01e8j,8/6k1/4r1p1/7p/4RP1P/5KP1/8/8 b - - 0 39,e6e4 f3e4 g7f6 f4f5 g6f5 e4f4,2019,crushing endgame long zugzwang,Rxe4 Kxe4 Kf6 f5 gxf5+ Kf4
+09Q8y,8/p6p/1p2k1p1/8/P1P1K3/6P1/1b5P/6B1 w - - 5 33,g1d4 b2d4 e4d4 e6d6 c4c5 b6c5,2022,bishopendgame crushing endgame long zugzwang,Bd4 Bxd4 Kxd4 Kd6 c5+ bxc5+
+05rdp,8/8/8/2ppk3/7p/2P1K2P/2P5/8 w - - 6 47,c3c4 d5d4 e3f2 e5f4,2028,crushing defensivemove endgame pawnendgame short zugzwang,c4 d4+ Kf2 Kf4
+02Rzn,8/7p/7p/4p2k/4P2P/5KP1/8/8 w - - 1 48,f3g2 h5g4 g2f2 g4h3 f2f3 h6h5 f3f2 h3h2,2028,crushing endgame pawnendgame quietmove verylong zugzwang,Kg2 Kg4 Kf2 Kh3 Kf3 h5 Kf2 Kh2
+0Y7XB,8/8/pp1p4/2P1k3/P1P1P3/3K4/8/8 b - - 0 45,d6c5 d3e3 a6a5 e3f3 e5d4 f3f4 d4c4 e4e5 c4b3 e5e6 c5c4 e6e7 c4c3 e7e8q,2028,advancedpawn crushing endgame pawnendgame promotion quietmove verylong zugzwang,dxc5 Ke3 a5 Kf3 Kd4 Kf4 Kxc4 e5 Kb3 e6 c4 e7 c3 e8=Q
+0QciL,8/8/8/8/k1p1K3/2P5/8/8 b - - 3 49,a4a3 e4d5 a3b3 d5d4,2029,crushing endgame pawnendgame short zugzwang,Ka3 Kd5 Kb3 Kd4
+0LRMq,8/6p1/5pk1/5r1p/5R1P/6P1/5PK1/8 w - - 6 45,f4f3 f5f3 g2f3 g6f5 f3g2 f5e4,2031,crushing defensivemove endgame long master mastervsmaster rookendgame zugzwang,Rf3 Rxf3 Kxf3 Kf5 Kg2 Ke4
+0FkzE,8/8/7p/6nk/4K3/5N2/8/8 w - - 0 68,f3g5 h6g5 e4f3 h5h4 f3g2 h4g4,2032,crushing defensivemove endgame long zugzwang,Nxg5 hxg5 Kf3 Kh4 Kg2 Kg4
+0W8cO,8/5k2/p4r2/1p3Rp1/6P1/P5K1/1P6/8 b - - 1 45,f6f5 g4f5 a6a5 g3g4 f7f6 b2b3 b5b4 a3a4,2032,crushing defensivemove endgame quietmove verylong zugzwang,Rxf5 gxf5 a5 Kg4 Kf6 b3 b4 a4
+03LjM,8/3k4/1pp4p/p5pP/P1PK2P1/1P6/8/8 b - - 1 39,d7d6 c4c5 b6c5 d4c4 d6e7 c4c5,2033,crushing endgame long pawnendgame zugzwang,Kd6 c5+ bxc5+ Kc4 Ke7 Kxc5
+0Ecp7,8/8/5pk1/6p1/4RrP1/5PK1/8/8 b - - 26 64,f6f5 e4f4 g5f4 g3f4 f5g4 f4g4 g6f6 g4f4,2038,crushing defensivemove endgame rookendgame verylong zugzwang,f5 Rxf4 gxf4+ Kxf4 fxg4 Kxg4 Kf6 Kf4
+0VDXl,8/8/3q2Q1/p2k3K/2p5/P1P5/8/8 b - - 10 75,d5c6 g6d6 c6d6 h5g4 d6e5 g4f3,2038,crushing defensivemove endgame long queenendgame zugzwang,Kc6 Qxd6+ Kxd6 Kg4 Ke5 Kf3
+0Dqu4,8/8/1p3k2/1P2pPp1/2B1Pn2/5K2/8/8 b - - 14 49,f6g7 f3g4 g7f6 c4f1 f6f7 g4g5,2039,crushing endgame long quietmove zugzwang,Kg7 Kg4 Kf6 Bf1 Kf7 Kxg5
+09JBz,8/1p5p/p1p3p1/P2kP3/1K1P3P/8/6P1/8 b - - 2 47,h7h5 g2g3 c6c5 d4c5,2044,crushing endgame master pawnendgame quietmove short zugzwang,h5 g3 c5+ dxc5
+0Tc7P,8/5pp1/4p2p/p2kP3/P1pP1PPP/2K5/8/8 b - - 0 37,g7g6 h4h5 g6h5 g4h5 d5e4 c3c4,2046,crushing endgame long pawnendgame zugzwang,g6 h5 gxh5 gxh5 Ke4 Kxc4
+0pCRg,8/8/4p2k/p1p4p/3pPP1K/PP6/2P5/8 b - - 0 40,h6g6 a3a4 g6h6 f4f5,2047,crushing endgame pawnendgame quietmove short zugzwang,Kg6 a4 Kh6 f5
+0TwQp,8/8/8/5p2/3pp1k1/3P4/4PP2/7K w - - 0 62,h1g2 e4d3 e2d3 g4f4,2048,crushing defensivemove endgame master pawnendgame short zugzwang,Kg2 exd3 exd3 Kf4
+0ikIj,8/2k5/p1b1p1p1/P1P1Pp1p/3KpP1P/1B4P1/8/8 b - - 7 53,c6d5 b3d5 e6d5 e5e6,2050,bishopendgame crushing endgame short zugzwang,Bd5 Bxd5 exd5 e6
+0OqOs,8/8/8/pp6/5kp1/PP6/6P1/6K1 w - - 2 51,g1f2 g4g3 f2e2 f4e4 b3b4 a5a4 e2d2 e4d4,2052,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,Kf2 g3+ Ke2 Ke4 b4 a4 Kd2 Kd4
+0HWS5,8/5p2/6k1/3pP3/3P4/8/7K/8 w - - 1 56,h2g3 g6g5 g3f3 g5f5,2052,crushing endgame pawnendgame short zugzwang,Kg3 Kg5 Kf3 Kf5
+0WBtT,8/5p2/5bp1/p2k4/P4P2/1K6/4N1P1/8 w - - 6 48,e2c3 f6c3 b3c3 d5c5,2054,crushing defensivemove endgame master short zugzwang,Nc3+ Bxc3 Kxc3 Kc5
+0hVYf,8/8/8/1p6/4kP2/6K1/8/8 w - - 0 50,g3f2 e4f4 f2e2 f4e4 e2d2 e4d4 d2c2 d4c4 c2b2 c4b4,2056,crushing defensivemove endgame pawnendgame verylong zugzwang,Kf2 Kxf4 Ke2 Ke4 Kd2 Kd4 Kc2 Kc4 Kb2 Kb4
+0nZiH,8/8/4k3/5p1p/5Pp1/5KPP/8/8 w - - 0 61,f3g2 e6d5 h3g4 h5g4 g2f1 d5d4 f1e2 d4e4,2057,crushing endgame pawnendgame verylong zugzwang,Kg2 Kd5 hxg4 hxg4 Kf1 Kd4 Ke2 Ke4
+0MJaA,8/8/2pk4/p1P5/Pp2K3/1P6/2P5/8 b - - 0 62,d6c5 e4e5 c5b6 e5d6 b6b7 d6d7,2058,crushing endgame long master pawnendgame zugzwang,Kxc5 Ke5 Kb6 Kd6 Kb7 Kd7
+0mFXc,8/5p2/5kp1/7p/7P/6P1/4KP2/8 w - - 1 50,e2f3 f6f5 f3g2 f5e4,2067,crushing defensivemove endgame master pawnendgame short zugzwang,Kf3 Kf5 Kg2 Ke4
+0SMxo,8/p7/1p1k4/1PnB2p1/2PK2P1/8/8/8 b - - 1 55,c5e6 d5e6 d6e6 d4e4,2074,crushing defensivemove endgame short zugzwang,Ne6+ Bxe6 Kxe6 Ke4
+0ni6I,2R5/3k4/3p4/2r2p2/5K2/8/8/8 w - - 31 64,c8c5 d6c5 f4f5 d7c6 f5e4 c6b5 e4d3 b5b4 d3c2 b4c4,2075,crushing defensivemove endgame verylong zugzwang,Rxc5 dxc5 Kxf5 Kc6 Ke4 Kb5 Kd3 Kb4 Kc2 Kc4
+0LGb3,8/8/6p1/kp1Pp3/7P/2K2P2/8/8 b - - 0 56,a5b6 c3b4 b6a6 b4c5 b5b4 c5b4 a6b6 b4c4,2079,crushing defensivemove endgame pawnendgame verylong zugzwang,Kb6 Kb4 Ka6 Kc5 b4 Kxb4 Kb6 Kc4
+0bnpb,8/5p2/1p1k2p1/3p4/1p1P1PP1/P2K4/8/8 w - - 0 41,a3b4 d6c6 d3c2 c6b5 c2b3 f7f6,2082,crushing defensivemove endgame long pawnendgame zugzwang,axb4 Kc6 Kc2 Kb5 Kb3 f6
+0VkXT,8/8/p7/1p3k2/6p1/1PP1K3/P7/8 w - - 1 36,c3c4 b5c4 b3c4 f5e5 c4c5 e5d5 c5c6 d5c6,2087,crushing endgame pawnendgame verylong zugzwang,c4 bxc4 bxc4 Ke5 c5 Kd5 c6 Kxc6
+09XV4,8/8/8/5p2/6p1/6P1/4KP2/6k1 w - - 7 56,e2e3 g1f1 f2f3 f1g2 f3g4 f5g4 e3f4 g2h3,2091,crushing endgame pawnendgame verylong zugzwang,Ke3 Kf1 f3 Kg2 fxg4 fxg4 Kf4 Kh3
+0DvFA,8/7p/6p1/5pPP/5P2/4kPK1/8/8 w - - 1 58,h5g6 h7g6 g3g2 e3e2,2092,crushing endgame pawnendgame short zugzwang,hxg6 hxg6 Kg2 Ke2
+0FQd1,8/8/pp1k3p/6p1/PP2K1P1/6P1/8/8 b - - 0 46,a6a5 b4a5 b6a5 e4d4,2093,crushing defensivemove endgame pawnendgame short zugzwang,a5 bxa5 bxa5 Kd4
+037Ap,8/8/2p2k2/p5p1/Pp1P1pP1/1P3K1P/8/8 w - - 0 37,h3h4 g5h4 f3f4 f6g6,2093,crushing defensivemove endgame pawnendgame short zugzwang,h4 gxh4 Kxf4 Kg6
+0PbeP,8/8/p1pBk3/P1P1b3/7p/2PK3P/8/8 b - - 7 50,e5d6 c5d6 e6d6 d3d4 c6c5 d4e4 c5c4 e4d4,2095,crushing endgame verylong zugzwang,Bxd6 cxd6 Kxd6 Kd4 c5+ Ke4 c4 Kd4
+0Owqm,8/8/p5pp/1k2p3/1P2P1PP/1K6/8/8 b - - 8 39,b5b6 b3a4 b6c6 a4a5,2095,crushing endgame master pawnendgame short zugzwang,Kb6 Ka4 Kc6 Ka5
+0IBLR,8/5p2/8/4k1pp/8/4KPPP/8/8 w - - 1 52,g3g4 h5h4 e3e2 e5f4 e2f2 f7f6 f2e2 f4g3,2096,crushing endgame pawnendgame quietmove verylong zugzwang,g4 h4 Ke2 Kf4 Kf2 f6 Ke2 Kg3
+0DlNr,8/8/5p2/2K5/4Pk2/6Np/8/8 w - - 7 59,g3h1 f4f3 c5d4 f3g2 d4e3 g2h1 e3f2 h1h2,2096,crushing defensivemove endgame knightendgame trappedpiece verylong zugzwang,Nh1 Kf3 Kd4 Kg2 Ke3 Kxh1 Kf2 Kh2
+0ekeS,8/2k5/6p1/4p2p/4P2P/2K3P1/8/8 b - - 6 37,c7d7 c3b4 d7c6 b4c4,2097,crushing defensivemove endgame master mastervsmaster pawnendgame short zugzwang,Kd7 Kb4 Kc6 Kc4
+0iiwB,8/8/3kn2p/5Bp1/6P1/8/8/6K1 w - - 0 47,f5e6 d6e6 g1f2 e6d5 f2e3 d5e5,2099,crushing defensivemove endgame long zugzwang,Bxe6 Kxe6 Kf2 Kd5 Ke3 Ke5
+0Zd3D,8/5p2/5kp1/3K3p/5PPP/8/8/8 w - - 0 46,g4h5 g6h5 d5e4 f6e6 f4f5 e6d6 e4f4 f7f6,2101,crushing defensivemove endgame master pawnendgame verylong zugzwang,gxh5 gxh5 Ke4 Ke6 f5+ Kd6 Kf4 f6
+0Qhlz,8/8/5k2/1p2p1p1/1P5p/4KP1P/6P1/8 w - - 2 57,e3e4 f6e6 e4e3 e6f5,2103,crushing defensivemove endgame master pawnendgame short zugzwang,Ke4 Ke6 Ke3 Kf5
+05P2i,8/3k2p1/1p1Np2p/1P2P1PP/8/4nK2/8/8 b - - 4 45,e3f5 d6f5 e6f5 f3f4 d7e6 g5g6 e6e7 f4f5,2104,crushing endgame knightendgame verylong zugzwang,Nf5 Nxf5 exf5 Kf4 Ke6 g6 Ke7 Kxf5
+0F5t2,8/1p6/p7/4kpP1/P2p4/1P1K2P1/8/8 b - - 1 47,b7b5 a4b5 a6b5 b3b4 e5d5 g5g6,2105,crushing endgame long pawnendgame quietmove zugzwang,b5 axb5 axb5 b4 Kd5 g6
+00SiY,8/8/3p2N1/3Pp1n1/4Pp1p/3k1P1P/6K1/8 w - - 8 57,g6h4 d3e2 h4f5 g5f3,2106,crushing endgame knightendgame master short zugzwang,Nxh4 Ke2 Nf5 Nxf3
+0oLqZ,8/8/7p/3k1pp1/8/2P2KPP/8/8 w - - 3 45,g3g4 f5f4 f3e2 d5e4 e2d2 e4f3,2107,crushing endgame long pawnendgame quietmove zugzwang,g4 f4 Ke2 Ke4 Kd2 Kf3
+0OIGu,8/7p/1p2kpp1/1P1p4/3K1PP1/4P3/7P/8 w - - 1 32,f4f5 g6f5 g4f5 e6d6,2115,crushing defensivemove endgame pawnendgame short zugzwang,f5+ gxf5 gxf5+ Kd6
+0kuJE,k7/2p5/P1Kp2p1/5p1p/3BnP1P/8/8/8 b - - 2 36,e4c5 d4c5 d6c5 c6c5 a8a7 c5b5,2122,crushing defensivemove endgame long zugzwang,Nc5 Bxc5 dxc5 Kxc5 Ka7 Kb5
+0BrQd,8/8/3k2pp/1p6/1P2KP1P/8/8/8 b - - 3 30,h6h5 e4d4 d6e6 d4c5 e6f5 c5b5,2123,crushing endgame long pawnendgame zugzwang,h5 Kd4 Ke6 Kc5 Kf5 Kxb5
+0hFZ2,8/8/4kp1p/7P/5P2/5K2/8/8 w - - 2 43,f3e3 e6d5 e3d3 f6f5,2127,crushing defensivemove endgame pawnendgame short zugzwang,Ke3 Kd5 Kd3 f5
+0BeRy,8/8/p1p3k1/3pK1p1/1P6/6PP/8/8 b - - 3 54,g6h5 e5f5 h5h6 g3g4 h6g7 f5g5,2132,crushing endgame long pawnendgame quietmove zugzwang,Kh5 Kf5 Kh6 g4 Kg7 Kxg5
+0FXOH,8/8/1p4kp/pP1p2p1/P2P1p2/5P1P/5P2/5K2 w - - 1 43,f1e2 g6h5 e2f1 h5h4 f1g2 h6h5 g2h2 g5g4 f3g4 h5g4 h3g4 h4g4 h2g2 f4f3,2138,crushing endgame pawnendgame quietmove verylong zugzwang,Ke2 Kh5 Kf1 Kh4 Kg2 h5 Kh2 g4 fxg4 hxg4 hxg4 Kxg4 Kg2 f3+
+098Td,8/8/4k1p1/5p1p/3K1P2/7P/6P1/8 b - - 1 48,e6f6 h3h4 f6e6 d4c5 e6d7 c5d5,2147,crushing defensivemove endgame long pawnendgame quietmove zugzwang,Kf6 h4 Ke6 Kc5 Kd7 Kd5
+0U2Qi,8/8/6p1/p4k1p/P4P2/5KP1/8/8 w - - 5 48,f3g2 f5g4 g2f2 h5h4 g3h4 g4f4 h4h5 g6h5,2148,crushing deflection endgame pawnendgame verylong zugzwang,Kg2 Kg4 Kf2 h4 gxh4 Kxf4 h5 gxh5
+0PYdr,2r5/2P4k/2R2p1P/4p2K/8/8/8/8 b - - 2 62,f6f5 h5g5 e5e4 g5f4,2152,crushing endgame rookendgame short zugzwang,f5 Kg5 e4 Kf4
+0nxjM,8/8/2p5/8/1PpP2k1/8/3K4/8 b - - 1 58,g4f4 d2c3 f4f5 c3c4 f5e6 c4c5 e6d7 d4d5 c6d5 c5d5 d7c7 d5c5 c7b7 c5b5,2153,crushing defensivemove endgame pawnendgame verylong zugzwang,Kf4 Kc3 Kf5 Kxc4 Ke6 Kc5 Kd7 d5 cxd5 Kxd5 Kc7 Kc5 Kb7 Kb5
+0VNbA,8/1p6/p4k2/6pp/4K3/1P3P1P/P7/8 w - - 0 37,a2a4 a6a5 f3f4 g5g4,2154,crushing endgame pawnendgame quietmove short zugzwang,a4 a5 f4 g4
+0clr4,8/8/4p3/4k2p/4p2P/4K3/5P1P/8 w - - 4 49,f2f4 e4f3 e3f3 e5d4 f3e2 d4e4,2155,crushing defensivemove enpassant endgame long pawnendgame zugzwang,f4+ exf3 Kxf3 Kd4 Ke2 Ke4
+0I8in,8/8/p5pp/1p1k4/1P4PP/P2K4/8/8 w - - 0 45,h4h5 g6g5 d3e3 d5e5,2158,crushing defensivemove endgame pawnendgame quietmove short zugzwang,h5 g5 Ke3 Ke5
+0XalR,8/5ppp/8/4K3/5P2/4k1P1/7P/8 w - - 1 42,g3g4 e3f3 g4g5 f3g4,2159,crushing endgame pawnendgame short zugzwang,g4 Kf3 g5 Kg4
+0YIMR,8/8/7p/pp1p2p1/3p1kP1/P4P1P/1PP2K2/8 w - - 0 47,b2b3 d4d3 c2d3 d5d4 f2g2 f4e3,2160,crushing endgame long pawnendgame quietmove zugzwang,b3 d3 cxd3 d4 Kg2 Ke3
+0OIHm,8/8/4p3/ppk1p3/4Pp1p/P2K1P1P/2P3P1/8 w - - 0 31,d3c3 a5a4 c3d3 b5b4 a3b4 c5b4,2161,crushing endgame long pawnendgame quietmove zugzwang,Kc3 a4 Kd3 b4 axb4+ Kxb4
+0Gvvw,8/8/4k3/3nBppp/3K4/5P1P/6P1/8 b - - 7 40,d5f4 e5f4 g5f4 d4c5 h5h4 c5c6,2163,crushing defensivemove endgame long zugzwang,Nf4 Bxf4 gxf4 Kc5 h4 Kc6
+0846j,8/8/8/2p1pkpp/1pP5/1P1P1K1P/6P1/8 b - - 1 48,g5g4 h3g4 h5g4 f3e3 f5g5 e3e4 g5h4 e4e5,2164,crushing endgame pawnendgame verylong zugzwang,g4+ hxg4+ hxg4+ Ke3 Kg5 Ke4 Kh4 Kxe5
+0OCQF,8/k7/8/P7/1PP4p/5p2/7K/8 w - - 3 49,h2g1 h4h3 b4b5 a7b7 a5a6 b7b6 c4c5 b6a7 c5c6 a7b6 c6c7 b6c7 a6a7 c7b7 b5b6 b7a8 g1h2 f3f2,2165,advancedpawn crushing defensivemove endgame pawnendgame verylong zugzwang,Kg1 h3 b5 Kb7 a6+ Kb6 c5+ Ka7 c6 Kb6 c7 Kxc7 a7 Kb7 b6 Ka8 Kh2 f2
+0XEZQ,8/5kbK/8/4p1p1/4P1PP/8/8/8 b - - 0 70,f7f8 h4g5 f8f7 g5g6 f7f6 g4g5 f6g5 h7g7,2171,bishopendgame crushing deflection endgame exposedking verylong zugzwang,Kf8 hxg5 Kf7 g6+ Kf6 g5+ Kxg5 Kxg7
+0bXN5,8/8/8/7p/8/6pk/4K3/6B1 w - - 2 55,e2f1 h5h4 g1d4 h3h2 d4e5 h2h1,2172,bishopendgame crushing defensivemove endgame long quietmove zugzwang,Kf1 h4 Bd4 Kh2 Be5 Kh1
+09oCO,8/8/7p/pp2k1p1/3p2P1/PP1K3P/2P5/8 w - - 0 32,a3a4 b5a4 b3a4 e5d5,2174,crushing defensivemove endgame pawnendgame short zugzwang,a4 bxa4 bxa4 Kd5
+0LZRD,8/8/2b2k1p/1p3p2/pP2P2P/P6K/6P1/1B6 b - - 0 43,c6e4 b1e4 f5e4 g2g4 f6e5 h3g3,2175,bishopendgame crushing defensivemove endgame long quietmove zugzwang,Bxe4 Bxe4 fxe4 g4 Ke5 Kg3
+0eg3f,3k4/4p3/4Pp2/5P2/8/3N2p1/5bK1/8 w - - 8 54,d3f2 g3f2 g2f2 d8c7 f2e3 c7c6 e3d4 c6d6,2176,advancedpawn crushing endgame verylong zugzwang,Nxf2 gxf2 Kxf2 Kc7 Ke3 Kc6 Kd4 Kd6
+0c1l1,8/1p6/p3k2p/P4p2/1PKPp1pP/4P1P1/8/8 b - - 1 51,e6d6 d4d5 h6h5 c4d4 f5f4 e3f4,2177,crushing endgame long pawnendgame quietmove zugzwang,Kd6 d5 h5 Kd4 f4 exf4
+0SZiQ,8/6K1/5p2/2p1k1p1/p1P3P1/P6P/8/8 w - - 4 43,g7f7 f6f5 g4f5 e5f5 f7e7 f5e5,2185,crushing defensivemove endgame long pawnendgame zugzwang,Kf7 f5 gxf5 Kxf5 Ke7 Ke5
+06xjz,8/8/7p/1p3k2/2p4P/P1P1K3/8/8 b - - 1 53,f5e5 h4h5 e5d5 e3f4 d5c5 f4f5,2187,crushing defensivemove endgame long pawnendgame quietmove zugzwang,Ke5 h5 Kd5 Kf4 Kc5 Kf5
+0Sohk,8/p2k4/2p4p/1PPp2pP/P2K1pP1/8/5P2/8 b - - 0 46,d7c7 b5c6 c7c6 a4a5,2192,crushing defensivemove endgame pawnendgame short zugzwang,Kc7 bxc6 Kxc6 a5
+0Rh6M,8/7p/1p4p1/p1b3P1/P1P4P/1P2p2k/3K4/4B3 w - - 0 41,d2e2 h3g4 e1c3 g4h4,2192,bishopendgame crushing endgame short zugzwang,Ke2 Kg4 Bc3 Kxh4
+0WvWk,8/5p2/4k1p1/7p/3pPK1P/6P1/2P5/8 w - - 3 48,e4e5 e6d5 g3g4 h5g4 f4g4 d5e5 g4g5 e5e6,2195,crushing defensivemove endgame pawnendgame verylong zugzwang,e5 Kd5 g4 hxg4 Kxg4 Kxe5 Kg5 Ke6
+0HyDD,8/8/8/1p2k2p/p4p2/P6P/1P2K1P1/8 w - - 0 45,e2d3 h5h4 d3d2 e5d4,2197,crushing defensivemove endgame pawnendgame quietmove short zugzwang,Kd3 h4 Kd2 Kd4
+0ilv4,8/8/3b2p1/2pN1pP1/2P2P2/k1K5/8/8 w - - 0 52,c3d3 a3b3 d5b6 d6f4 b6d7 f4d6,2199,crushing defensivemove endgame long zugzwang,Kd3 Kb3 Nb6 Bxf4 Nd7 Bd6
+07zmb,8/8/ppk2p1p/5Pp1/PP1K2P1/7P/8/8 w - - 0 40,b4b5 a6b5 a4b5 c6d6 d4c4 d6e5,2212,crushing endgame long pawnendgame zugzwang,b5+ axb5 axb5+ Kd6 Kc4 Ke5
+0Sj6T,8/8/1p1p2kp/p1p5/P1P1PP1K/1P6/8/8 b - - 1 50,g6h7 h4h5 h7g7 f4f5 g7f7 h5h6,2215,crushing endgame long pawnendgame quietmove zugzwang,Kh7 Kh5 Kg7 f5 Kf7 Kxh6
+0DBvt,8/b7/P1p5/2Pp2kP/1K3PP1/8/8/8 b - - 0 57,g5f6 h5h6 f6g6 g4g5,2215,bishopendgame crushing defensivemove endgame short zugzwang,Kf6 h6 Kg6 g5
+0AF6I,8/5k2/6pp/4Kp2/7P/5PP1/8/8 b - - 1 42,f7e7 h4h5 e7f7 f3f4,2217,crushing defensivemove endgame pawnendgame short zugzwang,Ke7 h5 Kf7 f4
+0JfoG,8/p4pp1/2p1k2p/2P5/4K1PP/P4P2/8/8 w - - 3 45,f3f4 f7f5 g4f5 e6f6 h4h5 a7a6,2218,crushing defensivemove endgame long pawnendgame zugzwang,f4 f5+ gxf5+ Kf6 h5 a6
+01iEi,8/8/4pk2/p1p4p/Pp1pKp2/1P1P2PP/2P5/8 w - - 0 38,g3f4 h5h4 f4f5 e6e5 e4d5 f6f5 d5c5 f5f4,2219,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,gxf4 h4 f5 e5 Kd5 Kxf5 Kxc5 Kf4
+0Lgcv,8/6p1/3kpp1p/7P/3PKPP1/8/8/8 b - - 0 47,d6e7 f4f5 e6e5 d4e5 f6e5 e4e5 e7f7 f5f6 g7f6 e5f5 f7g7 f5e6,2222,crushing endgame pawnendgame verylong zugzwang,Ke7 f5 e5 dxe5 fxe5 Kxe5 Kf7 f6 gxf6+ Kf5 Kg7 Ke6
+0gdO2,8/8/8/5k1p/2pbpP2/6PP/3BK3/8 w - - 0 38,d2e3 d4e3 e2e3 c4c3 e3e2 h5h4 g3h4 f5f4,2223,bishopendgame crushing deflection endgame verylong zugzwang,Be3 Bxe3 Kxe3 c3 Ke2 h4 gxh4 Kxf4
+02I54,8/8/2p5/3kpP1p/p1p4P/P1P1K3/1P6/8 b - - 1 34,c6c5 e3f3 e5e4 f3f4 e4e3 f4e3 d5e5 f5f6 e5f6 e3f4,2224,crushing defensivemove endgame pawnendgame verylong zugzwang,c5 Kf3 e4+ Kf4 e3 Kxe3 Ke5 f6 Kxf6 Kf4
+0YWXd,6k1/7p/5Kp1/5p2/5PP1/7P/8/8 b - - 0 46,g8f8 g4f5 g6f5 h3h4,2225,crushing defensivemove endgame pawnendgame short zugzwang,Kf8 gxf5 gxf5 h4
+0K5Xk,8/7p/4kP1P/p1p5/1pp2K2/P1P5/1P6/8 w - - 1 35,f4g5 a5a4 f6f7 e6f7 g5f5 b4b3,2225,advantage endgame long pawnendgame quietmove zugzwang,Kg5 a4 f7 Kxf7 Kf5 b3
+0davV,8/5p2/3kp3/p1p3Pp/P1P2K1P/8/8/8 b - - 1 36,d6e7 f4e5 e7d7 e5f6 d7e8 g5g6 f7g6 f6g6,2226,crushing endgame master pawnendgame verylong zugzwang,Ke7 Ke5 Kd7 Kf6 Ke8 g6 fxg6 Kxg6
+03L7e,8/8/3p1p1p/1p2k1p1/1P4PP/2PK2P1/8/8 b - - 1 35,e5d5 h4h5 d5e5 c3c4 b5c4 d3c4 d6d5 c4d3,2226,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,Kd5 h5 Ke5 c4 bxc4+ Kxc4 d5+ Kd3
+0f6J0,8/p7/1p5p/1P1K2p1/1kP3P1/7P/8/8 b - - 2 41,b4a5 c4c5 b6c5 d5c5 a5a4 b5b6 a7b6 c5b6,2228,crushing endgame pawnendgame verylong zugzwang,Ka5 c5 bxc5 Kxc5 Ka4 b6 axb6+ Kxb6
+0RiPf,8/8/7p/p3k1p1/P5P1/4K2P/8/8 w - - 0 39,e3d3 e5d5 d3c3 d5c5 h3h4 g5h4,2228,crushing endgame long pawnendgame zugzwang,Kd3 Kd5 Kc3 Kc5 h4 gxh4
+0kT3E,1r6/8/8/p1k5/P7/8/1RK2P2/8 b - - 0 43,b8b2 c2b2 c5b4 f2f4 b4c5 b2c3 c5d5 c3d3,2229,crushing defensivemove endgame quietmove verylong zugzwang,Rxb2+ Kxb2 Kb4 f4 Kc5 Kc3 Kd5 Kd3
+00MHi,8/8/5pp1/5k1p/5P1P/4R1P1/2r5/5K2 w - - 0 43,e3e2 c2e2 f1e2 f5g4 e2f2 g4h3,2231,crushing endgame long rookendgame zugzwang,Re2 Rxe2 Kxe2 Kg4 Kf2 Kh3
+0OyXy,8/8/2k2ppp/3p4/p1pK1PPP/P1P5/1P6/8 w - - 3 41,g4g5 f6g5 f4g5 h6g5 h4g5 c6d6,2232,crushing defensivemove endgame long pawnendgame zugzwang,g5 fxg5 fxg5 hxg5 hxg5 Kd6
+0ffwC,8/8/5k2/3p4/2pP1K2/8/1P6/8 w - - 1 58,f4e3 f6g5 e3f3 g5f5,2240,crushing defensivemove endgame pawnendgame short zugzwang,Ke3 Kg5 Kf3 Kf5
+00QyM,8/3k4/1pp3p1/4Pp1p/2PK1P1P/pP6/P7/8 b - - 1 35,d7e6 b3b4 e6e7 b4b5 c6b5 c4b5,2243,crushing endgame long pawnendgame quietmove zugzwang,Ke6 b4 Ke7 b5 cxb5 cxb5
+0mRuK,8/1p6/2p1k1pp/p7/3PK1P1/PP5P/8/8 w - - 0 48,b3b4 a5b4 a3b4 g6g5,2244,crushing defensivemove endgame pawnendgame short zugzwang,b4 axb4 axb4 g5
+05gJz,8/6p1/p1p4p/P2p1k2/1PpP4/2P4P/6P1/4K3 w - - 1 34,e1e2 f5e4 e2d2 e4f4,2244,crushing defensivemove endgame pawnendgame short zugzwang,Ke2 Ke4 Kd2 Kf4
+0VgPX,8/5p2/3kp3/6P1/3K1P2/8/8/8 b - - 6 59,d6c6 d4e5 c6d7 e5f6 d7e8 g5g6 e8f8 g6f7 e6e5 f6e5 f8f7 e5f5,2246,advancedpawn crushing defensivemove endgame pawnendgame verylong zugzwang,Kc6 Ke5 Kd7 Kf6 Ke8 g6 Kf8 gxf7 e5 Kxe5 Kxf7 Kf5
+0cufe,8/1p6/p1p3kp/P2pP3/1P1P2K1/2P5/8/8 b - - 3 41,h6h5 g4f4 h5h4 f4g4,2247,crushing defensivemove endgame pawnendgame short zugzwang,h5+ Kf4 h4 Kg4
+0Z28H,8/8/3p4/pp1k4/3p2p1/P1PP2P1/1P2K3/8 b - - 1 34,d5c5 b2b4 c5c6 c3d4 a5b4 a3b4 c6d5 e2e3,2247,crushing defensivemove deflection endgame pawnendgame verylong zugzwang,Kc5 b4+ Kc6 cxd4 axb4 axb4 Kd5 Ke3
+0VUHj,8/1p6/p1p3k1/P2p2pp/1P1P3P/2Pr2P1/6K1/5R2 w - - 2 38,f1f3 d3f3 g2f3 g5h4 g3h4 g6f5,2251,crushing defensivemove endgame long rookendgame zugzwang,Rf3 Rxf3 Kxf3 gxh4 gxh4 Kf5
+0Udr5,8/8/5kpK/pp5p/8/P5PP/1P6/8 w - - 0 48,g3g4 h5g4 h3g4 a5a4 g4g5 f6f5 h6g7 f5g5,2251,crushing endgame pawnendgame quietmove verylong zugzwang,g4 hxg4 hxg4 a4 g5+ Kf5 Kg7 Kxg5
+075t1,8/8/1pk1p1p1/3pP1Pp/PK1P3P/8/8/8 b - - 0 38,c6b7 b4b5 b7c7 a4a5 b6a5 b5a5 c7c6 a5a6,2252,crushing defensivemove endgame pawnendgame verylong zugzwang,Kb7 Kb5 Kc7 a5 bxa5 Kxa5 Kc6 Ka6
+0MV3N,6k1/7p/2p2p1K/p1p5/P1P3P1/3P4/8/8 b - - 0 41,g8f7 h6h7 f7e6 h7g6 e6e7 g6g7,2252,crushing endgame long pawnendgame zugzwang,Kf7 Kxh7 Ke6 Kg6 Ke7 Kg7
+0CUrX,8/8/2kp3p/2p3pP/1p2P1P1/1P2K3/P7/8 w - - 0 41,e3d3 d6d5 e4d5 c6d5 d3e3 d5e5,2255,crushing defensivemove endgame long pawnendgame zugzwang,Kd3 d5 exd5+ Kxd5 Ke3 Ke5
+0MdFb,8/8/8/p3kPpp/P1pp2P1/5K1P/2P5/8 b - - 4 52,h5g4 h3g4 e5d5 f5f6 d5e6 f3e4 d4d3 c2d3 c4d3 e4d3,2255,crushing endgame pawnendgame verylong zugzwang,hxg4+ hxg4 Kd5 f6 Ke6 Ke4 d3 cxd3 cxd3 Kxd3
+0dP30,8/8/1pp2k2/3P1p2/P1P2K2/8/8/8 b - - 0 41,c6d5 c4d5 f6g6 f4e5 f5f4 e5f4 g6f6 f4e4,2256,crushing defensivemove endgame pawnendgame verylong zugzwang,cxd5 cxd5 Kg6 Ke5 f4 Kxf4 Kf6 Ke4
+0M6sc,8/8/5ppp/pp1k4/5PPP/PP1K4/8/8 w - - 0 37,b3b4 a5a4 g4g5 f6g5 h4g5 h6h5,2257,crushing defensivemove endgame long master pawnendgame quietmove zugzwang,b4 a4 g5 fxg5 hxg5 h5
+03SLy,8/8/8/pp1p1k2/2pP2p1/P1P2K2/1P4P1/8 w - - 0 36,f3g3 f5g5 g3f2 g5f4,2259,crushing defensivemove endgame pawnendgame short zugzwang,Kg3 Kg5 Kf2 Kf4
+0LMtI,8/3k1p1p/3p2p1/p1pK4/P1P2PPP/1P6/8/8 b - - 0 43,f7f6 h4h5 g6h5 g4h5 f6f5 h5h6 d7e7 d5c6,2264,crushing endgame pawnendgame verylong zugzwang,f6 h5 gxh5 gxh5 f5 h6 Ke7 Kc6
+0Wwq3,8/2p5/1p1p3p/p2Pk1p1/2P2p2/PP1K1P1P/6P1/8 w - - 1 43,b3b4 a5b4 a3b4 b6b5 d3c3 b5c4 c3c4 h6h5 c4b5 e5d5,2264,crushing endgame pawnendgame quietmove verylong zugzwang,b4 axb4 axb4 b5 Kc3 bxc4 Kxc4 h5 Kb5 Kxd5
+0FlVt,8/5p2/4pP2/k2p2p1/3P2P1/1KP5/8/8 w - - 3 62,c3c4 d5c4 b3c4 a5b6 d4d5 e6e5,2266,crushing defensivemove endgame long pawnendgame zugzwang,c4 dxc4+ Kxc4 Kb6 d5 e5
+0Axfm,8/8/4rk2/6p1/5pP1/5P2/4R1K1/8 w - - 7 52,e2e6 f6e6 g2f2 e6d5 f2e1 d5c4 e1d2 c4d4,2267,crushing defensivemove endgame verylong zugzwang,Rxe6+ Kxe6 Kf2 Kd5 Ke1 Kc4 Kd2 Kd4
+0cNb7,8/5p2/4p1p1/kp2P2p/2pK1P1P/P5P1/2P5/8 w - - 0 34,d4c5 a5a4 c5c6 c4c3,2268,crushing endgame pawnendgame short zugzwang,Kc5 Ka4 Kc6 c3
+0218S,8/8/8/3B4/5ppk/6p1/6K1/8 w - - 2 55,d5e6 f4f3 g2h1 h4h3 e6d5 g3g2 h1g1 h3g3 d5f3 g3f3,2270,advancedpawn bishopendgame crushing endgame exposedking verylong zugzwang,Be6 f3+ Kh1 Kh3 Bd5 g2+ Kg1 Kg3 Bxf3 Kxf3
+0825y,8/5p2/5k2/6pp/4K2P/5PP1/8/8 w - - 0 50,f3f4 g5h4 g3h4 f6e6 f4f5 e6d6 e4d4 f7f6,2271,crushing defensivemove endgame pawnendgame verylong zugzwang,f4 gxh4 gxh4 Ke6 f5+ Kd6 Kd4 f6
+0U0kV,8/8/p3k3/1pppP1p1/P2P2P1/1P2K3/8/8 w - - 0 34,a4a5 c5d4 e3d4 b5b4 d4c5 e6e5,2271,crushing endgame long pawnendgame quietmove zugzwang,a5 cxd4+ Kxd4 b4 Kc5 Kxe5
+0aC2P,8/8/8/5p2/5P2/3k1K1p/7P/8 w - - 0 50,f3g3 d3e3 g3h3 e3f3 h3h4 f3f4 h4h3 f4f3,2272,crushing defensivemove endgame pawnendgame verylong zugzwang,Kg3 Ke3 Kxh3 Kf3 Kh4 Kxf4 Kh3 Kf3
+0dBlE,8/7p/p1p5/4kpp1/1PP5/4KPPP/8/8 w - - 0 39,f3f4 g5f4 g3f4 e5d6 c4c5 d6d5 e3d3 h7h6,2272,crushing defensivemove endgame pawnendgame verylong zugzwang,f4+ gxf4+ gxf4+ Kd6 c5+ Kd5 Kd3 h6
+0Q8gX,8/p6p/1p6/6P1/PP3k1P/4p3/4K3/8 w - - 1 44,a4a5 b6a5 b4a5 a7a6 h4h5 f4g5,2272,crushing endgame long pawnendgame quietmove zugzwang,a5 bxa5 bxa5 a6 h5 Kxg5
+0f89h,3N4/8/3npk2/7p/3KP3/7P/8/8 b - - 6 49,d6f7 d8f7 f6f7 d4e5 h5h4 e5f4 f7f6 e4e5 f6g6 f4g4 g6h6 g4h4 h6g6 h4g4,2274,crushing endgame knightendgame verylong zugzwang,Nf7 Nxf7 Kxf7 Ke5 h4 Kf4 Kf6 e5+ Kg6 Kg4 Kh6 Kxh4 Kg6 Kg4
+0PIeK,8/4k1p1/4p2p/4K2P/6P1/5P2/8/8 b - - 4 56,e7f7 e5d6 g7g6 h5g6 f7g6 d6e6 g6g5 e6e5 h6h5 g4h5,2276,crushing endgame pawnendgame verylong zugzwang,Kf7 Kd6 g6 hxg6+ Kxg6 Kxe6 Kg5 Ke5 h5 gxh5
+05r2A,8/1p6/4kpp1/1pP4p/pP2K3/P4P1P/6P1/8 b - - 1 36,f6f5 e4d4 h5h4 f3f4 e6d7 d4d5,2278,crushing defensivemove endgame long pawnendgame quietmove zugzwang,f5+ Kd4 h4 f4 Kd7 Kd5
+04YJ2,8/8/7k/8/6pp/4K3/5PP1/8 w - - 0 67,e3f4 h6h5 f2f3 g4g3 f4e3 h4h3,2281,crushing endgame long pawnendgame zugzwang,Kf4 Kh5 f3 g3 Ke3 h3
+01vys,8/8/4p1k1/5qp1/8/6QP/5PK1/8 w - - 13 94,g3d6 f5d5 d6d5 e6d5 g2f3 g6f5 f3e3 f5e5 e3d3 d5d4 f2f3 e5d5,2284,crushing defensivemove endgame master mastervsmaster queenendgame quietmove verylong zugzwang,Qd6 Qd5+ Qxd5 exd5 Kf3 Kf5 Ke3 Ke5 Kd3 d4 f3 Kd5
+0go4V,8/p7/2p4p/2k3p1/2P3P1/2K5/P6P/8 b - - 0 35,a7a6 a2a3 a6a5 a3a4 c5d6 c3d4,2285,crushing defensivemove endgame long pawnendgame quietmove zugzwang,a6 a3 a5 a4 Kd6 Kd4
+06Wql,8/8/2p5/4kppK/pP2Pp2/P4P2/5P2/8 w - - 0 38,e4f5 e5f5 h5h6 g5g4 f3g4 f5g4 h6g6 f4f3 g6f6 g4h3 f6e5 h3g2,2286,crushing endgame pawnendgame verylong zugzwang,exf5 Kxf5 Kh6 g4 fxg4+ Kxg4 Kg6 f3 Kf6 Kh3 Ke5 Kg2
+0POgI,8/5p2/6p1/4k2p/7P/6P1/5PK1/8 w - - 0 51,g2f3 e5f5 f3g2 f5e4 f2f4 e4e3,2287,crushing endgame long pawnendgame zugzwang,Kf3 Kf5 Kg2 Ke4 f4 Ke3
+0CfmP,8/5n2/3p4/3PkB2/3pP2p/3K3P/8/8 w - - 8 43,f5e6 f7h6 e6d7 h6g8,2288,crushing defensivemove endgame quietmove short zugzwang,Be6 Nh6 Bd7 Ng8
+0kDCV,8/8/8/ppp1k1pp/8/PPP1K1PP/8/8 w - - 0 40,b3b4 c5b4 c3b4 a5a4 g3g4 h5h4,2290,crushing defensivemove endgame long pawnendgame quietmove zugzwang,b4 cxb4 cxb4 a4 g4 h4
+08p6u,8/8/5k1p/2pBpbp1/2P5/1P3KP1/7P/8 w - - 0 34,d5e4 g5g4 f3e3 f5e4 e3e4 f6e6 e4d3 e6f5,2293,bishopendgame crushing defensivemove endgame verylong zugzwang,Be4 g4+ Ke3 Bxe4 Kxe4 Ke6 Kd3 Kf5
+0W2FO,8/4k3/5p2/3pP2p/5P2/3K4/7P/8 b - - 1 48,h5h4 d3d4 e7e6 h2h3 f6e5 f4e5,2298,crushing endgame long pawnendgame quietmove zugzwang,h4 Kd4 Ke6 h3 fxe5+ fxe5
+0OFCJ,8/5pp1/2k3p1/6P1/3K2P1/2P5/8/8 b - - 2 52,f7f5 g4f5 g6f5 g5g6 c6d6 c3c4 d6e6 c4c5 f5f4 d4e4 f4f3 e4f3,2301,crushing endgame master pawnendgame quietmove verylong zugzwang,f5 gxf5 gxf5 g6 Kd6 c4 Ke6 c5 f4 Ke4 f3 Kxf3
+0bq6I,8/8/6p1/7p/4kNnP/6P1/7K/8 w - - 15 65,h2h3 e4f3 f4d3 f3e2,2303,crushing endgame knightendgame short zugzwang,Kh3 Kf3 Nd3 Ke2
+0nJjq,8/8/5k1p/p2p1pp1/P2P2P1/5K1P/5P2/8 w - - 1 41,g4f5 f6f5 f3e3 g5g4 h3h4 h6h5,2309,crushing defensivemove endgame long pawnendgame zugzwang,gxf5 Kxf5 Ke3 g4 h4 h5
+05lpo,8/p7/1p2k3/1Pp2ppp/2P3P1/4KP1P/P7/8 b - - 0 32,f5g4 f3g4 h5g4 h3g4 e6e5 a2a3,2310,crushing defensivemove endgame long pawnendgame zugzwang,fxg4 fxg4 hxg4 hxg4 Ke5 a3
+0MvkG,8/5pp1/4p2p/2k1P3/4KP2/6P1/7P/8 w - - 6 66,h2h4 h6h5 e4d3 c5d5 d3e3 d5c4 e3d2 c4d4,2311,crushing endgame pawnendgame quietmove verylong zugzwang,h4 h5 Kd3 Kd5 Ke3 Kc4 Kd2 Kd4
+0AXgA,8/2p5/p5kp/1p1p2p1/1P1P2PP/P1P3K1/8/8 w - - 5 52,h4g5 g6g5 g3f3 g5h4 f3f4 c7c6 f4f3 h4h3,2317,crushing endgame pawnendgame quietmove verylong zugzwang,hxg5 Kxg5 Kf3 Kh4 Kf4 c6 Kf3 Kh3
+0BbC2,8/8/1pRr3p/pP2k1p1/2K2p2/P6P/5PP1/8 b - - 3 45,d6c6 b5c6 e5d6 c4b5 d6c7 g2g4,2317,crushing defensivemove endgame long zugzwang,Rxc6+ bxc6 Kd6 Kb5 Kc7 g4
+08VBp,8/3k3p/pp4p1/3K4/P1P4P/8/6P1/8 b - - 0 45,h7h6 g2g4 g6g5 h4g5 h6g5 d5e5,2322,crushing defensivemove endgame long pawnendgame quietmove zugzwang,h6 g4 g5 hxg5 hxg5 Ke5
+0XZKU,8/8/4p3/pp1k4/4p3/PPP1K3/5P2/8 b - - 1 40,e6e5 a3a4 b5a4 b3a4 d5c4 e3e4,2323,crushing endgame long pawnendgame zugzwang,e5 a4 bxa4 bxa4 Kc4 Kxe4
+0YABB,8/8/8/p2k2p1/1PpP1p1p/2Pp1P1P/1P4P1/4K3 b - - 0 42,a5b4 c3b4 d5d4 e1d2 d4e5 b2b3,2327,crushing endgame long pawnendgame zugzwang,axb4 cxb4 Kxd4 Kd2 Ke5 b3
+0gfVQ,8/1p1k1p2/2p5/2PrR3/5P2/5KP1/8/8 w - - 1 41,e5d5 c6d5 f3e3 d7c6 e3d4 f7f5,2327,crushing defensivemove endgame long zugzwang,Rxd5+ cxd5 Ke3 Kc6 Kd4 f5
+0gfBl,8/8/5pkp/4p3/2p1PPP1/2P3K1/8/8 b - - 0 40,h6h5 f4e5 f6e5 g3h4 h5g4 h4g4,2328,crushing endgame long master pawnendgame zugzwang,h5 fxe5 fxe5 Kh4 hxg4 Kxg4
+0AwTd,8/1k4p1/1p2p1Pp/1K2P2P/1pP5/8/8/8 w - - 0 48,b5b4 b7c6 b4c3 c6c5 c3b3 b6b5 c4b5 c5b5,2329,crushing endgame pawnendgame verylong zugzwang,Kxb4 Kc6 Kc3 Kc5 Kb3 b5 cxb5 Kxb5
+0bvh7,8/8/1p2pk2/p1p3pp/P6P/2P1KP2/1P4P1/8 w - - 0 37,e3d3 g5h4 d3e4 f6g5 e4e5 c5c4,2331,advantage defensivemove endgame long pawnendgame zugzwang,Kd3 gxh4 Ke4 Kg5 Ke5 c4
+0ATb0,8/3k4/3P3P/8/3Kb1p1/6P1/5P2/8 b - - 2 68,e4h7 d4e5 h7b1 e5f6 d7d6 f6g7,2332,bishopendgame crushing defensivemove endgame long master zugzwang,Bh7 Ke5 Bb1 Kf6 Kxd6 Kg7
+0LYEC,8/8/1p4p1/p4p1p/Pk1K1P2/5PP1/1P6/8 b - - 2 49,b4a4 d4c4 h5h4 g3h4 b6b5 c4c3 b5b4 c3c4 b4b3 c4c5,2333,crushing defensivemove endgame pawnendgame verylong zugzwang,Kxa4 Kc4 h4 gxh4 b5+ Kc3 b4+ Kc4 b3 Kc5
+0myoo,8/5k2/6rp/R2p4/4p1P1/4P1K1/5P2/8 b - - 1 63,f7e6 a5a6 e6f7 a6g6 f7g6 g3h4 d5d4 e3d4,2336,crushing endgame rookendgame verylong zugzwang,Ke6 Ra6+ Kf7 Rxg6 Kxg6 Kh4 d4 exd4
+0K2Jo,8/6k1/7p/8/5pP1/5K1P/8/8 b - - 3 61,g7g6 f3f4 g6f6 h3h4 f6e6 f4e4,2336,crushing defensivemove endgame long pawnendgame quietmove zugzwang,Kg6 Kxf4 Kf6 h4 Ke6 Ke4
+0Wqk9,8/2k5/8/PPP5/5pp1/7p/7K/8 b - - 1 48,c7b7 b5b6 f4f3 h2g3 f3f2 g3f2 h3h2 f2g2 h2h1q g2h1,2336,crushing endgame pawnendgame verylong zugzwang,Kb7 b6 f3 Kg3 f2 Kxf2 h2 Kg2 h1=Q+ Kxh1
+0iYgY,8/8/4k3/pp3p2/5K1p/PPP4P/8/8 b - - 0 43,e6f6 a3a4 b5a4 b3a4 f6e6 c3c4 e6f6 c4c5,2341,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,Kf6 a4 bxa4 bxa4 Ke6 c4 Kf6 c5
+0ITYo,8/8/2k2p2/ppp2P1p/3pK2P/1P1P2P1/P7/8 w - - 0 40,a2a4 b5a4 b3a4 c6d6 g3g4 h5g4 h4h5 d6e7 e4f4 c5c4,2344,crushing endgame pawnendgame verylong zugzwang,a4 bxa4 bxa4 Kd6 g4 hxg4 h5 Ke7 Kf4 c4
+0EJti,8/7p/pppk1p2/5Pp1/PPP1K1P1/7P/8/8 w - - 0 34,e4d4 c6c5 b4c5 b6c5 d4e4 a6a5 h3h4 g5h4 e4f4 h7h6,2349,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,Kd4 c5+ bxc5+ bxc5+ Ke4 a5 h4 gxh4 Kf4 h6
+0M1Bl,8/8/p4k2/5P2/1pNp4/3Pn3/PP1K4/8 b - - 0 39,e3c4 d3c4 f6f5 d2d3 f5e5 a2a4 b4a3 b2a3,2356,crushing endgame master quietmove verylong zugzwang,Nxc4+ dxc4 Kxf5 Kd3 Ke5 a4 bxa3 bxa3
+0I0wv,8/6k1/1pp1Rr1p/3p1P2/5K1P/2P5/1P6/8 w - - 4 36,h4h5 f6e6 f5e6 g7f6 e6e7 f6e7 f4e5 b6b5,2357,crushing defensivemove endgame rookendgame verylong zugzwang,h5 Rxe6 fxe6 Kf6 e7 Kxe7 Ke5 b5
+0U7n5,8/2p5/pp6/5k2/1P1P4/P7/2K5/8 w - - 1 46,c2c3 b6b5 c3d3 f5f4 a3a4 b5a4,2358,crushing endgame long pawnendgame quietmove zugzwang,Kc3 b5 Kd3 Kf4 a4 bxa4
+0FucC,8/5p2/2p3kp/3p4/3Pr1P1/2P2K2/4R1P1/8 b - - 7 43,f7f5 g4f5 g6f5 e2e4 d5e4 f3e3 h6h5 c3c4,2358,crushing defensivemove endgame rookendgame verylong zugzwang,f5 gxf5+ Kxf5 Rxe4 dxe4+ Ke3 h5 c4
+0Si5V,8/3k2p1/3B1bPp/1p2pK2/1P6/8/5P2/8 w - - 4 44,d6e5 f6e5 f5e5 d7e7 f2f3 e7d7,2364,bishopendgame crushing defensivemove endgame long zugzwang,Bxe5 Bxe5 Kxe5 Ke7 f3 Kd7
+0n8xj,8/8/p7/Pk1p4/1p1K4/1P6/2P5/8 b - - 5 48,b5a5 d4c5 d5d4 c5c4 a5b6 c4b4 d4d3 c2d3,2365,crushing endgame pawnendgame verylong zugzwang,Kxa5 Kc5 d4 Kc4 Kb6 Kxb4 d3 cxd3
+02Ef9,8/8/pp2k2p/4p3/PP2K2P/6P1/8/8 b - - 0 46,a6a5 b4a5 b6a5 g3g4 e6f6 e4d5,2367,crushing endgame long pawnendgame quietmove zugzwang,a5 bxa5 bxa5 g4 Kf6 Kd5
+0WpTr,8/1k6/1pp1p2p/p2pP1p1/PPPP2P1/2K4P/8/8 w - - 1 36,c3b3 d5c4 b3c4 a5b4 c4b4 b7a6 a4a5 b6a5,2368,crushing endgame pawnendgame verylong zugzwang,Kb3 dxc4+ Kxc4 axb4 Kxb4 Ka6 a5 bxa5+
+03r6C,8/p7/8/4k2p/1p4pP/4K1P1/PP6/8 w - - 0 37,a2a4 b4a3 b2a3 a7a6,2374,crushing defensivemove enpassant endgame master pawnendgame short zugzwang,a4 bxa3 bxa3 a6
+05k8r,8/8/p3k3/2p1P1pp/P3K3/6PP/8/8 w - - 0 36,a4a5 h5h4 g3h4 g5h4 e4f4 c5c4 f4e4 c4c3,2377,crushing endgame pawnendgame quietmove verylong zugzwang,a5 h4 gxh4 gxh4 Kf4 c4 Ke4 c3
+0S4GV,8/1p6/p1p5/2P1k1p1/1P1p1pP1/1P3P1P/3K4/8 w - - 0 39,d2d3 e5d5 d3c2 a6a5 b4a5 d5c5 c2d3 c5d5 b3b4 c6c5 b4b5 c5c4,2382,crushing deflection endgame pawnendgame verylong zugzwang,Kd3 Kd5 Kc2 a5 bxa5 Kxc5 Kd3 Kd5 b4 c5 b5 c4+
+0j9BN,8/8/2k4p/6pP/1P6/2K5/8/8 w - - 5 61,c3d3 c6d5 d3c3 d5e4 b4b5 e4d5,2384,crushing defensivemove endgame long pawnendgame zugzwang,Kd3 Kd5 Kc3 Ke4 b5 Kd5
+0gBzt,8/1p6/p3k3/2ppP1p1/3P2P1/4K3/PP6/8 w - - 0 35,b2b3 c5d4 e3d4 a6a5 a2a3 b7b5 b3b4 a5a4 d4e3 e6e5,2388,crushing endgame pawnendgame quietmove verylong zugzwang,b3 cxd4+ Kxd4 a5 a3 b5 b4 a4 Ke3 Kxe5
+0Tywk,8/6p1/p1k2p1p/P1p2P2/2K1P1PP/8/8/8 b - - 0 43,c6d6 h4h5 d6c6 e4e5 f6e5 g4g5,2390,crushing endgame long pawnendgame quietmove zugzwang,Kd6 h5 Kc6 e5 fxe5 g5
+05VnQ,8/8/pp1p1k1p/2pP2p1/2P1K1P1/1P5P/P7/8 w - - 0 45,e4e3 f6e5 a2a3 b6b5 e3d3 b5c4,2390,crushing endgame long pawnendgame zugzwang,Ke3 Ke5 a3 b5 Kd3 bxc4+
+0Ezpy,8/8/2k3p1/5p1p/4PP2/3K2P1/8/8 b - - 0 48,c6d6 e4f5 g6f5 d3d4 h5h4 g3h4,2393,crushing endgame long pawnendgame zugzwang,Kd6 exf5 gxf5 Kd4 h4 gxh4
+09pwU,8/2r5/2P5/8/4pp2/7k/2R4P/4K3 w - - 0 47,e1d1 f4f3 d1d2 f3f2 d2e2 e4e3,2394,advancedpawn crushing endgame long rookendgame zugzwang,Kd1 f3 Kd2 f2 Ke2 e3
+0AG6o,8/8/p5p1/P6p/5PkP/4K1P1/8/8 w - - 2 53,e3d4 g4g3 d4e5 g3g4 e5e6 g4f4,2397,crushing endgame long pawnendgame zugzwang,Kd4 Kxg3 Ke5 Kg4 Ke6 Kxf4
+02UN2,8/8/3k4/8/p3R2r/P2K4/1P6/8 b - - 8 56,h4e4 d3e4 d6c5 e4e5 c5c4 e5d6,2398,crushing defensivemove endgame long zugzwang,Rxe4 Kxe4 Kc5 Ke5 Kc4 Kd6
+0YxKE,8/p2r4/2RPk1p1/P6p/5K1P/8/8/8 b - - 0 47,e6f6 a5a6 f6e6 f4g5,2403,advantage endgame rookendgame short zugzwang,Kf6 a6 Ke6 Kg5
+0VtXT,8/5p2/p5p1/1p2k2p/2p1P3/2P1K2P/PP4P1/8 w - - 0 32,h3h4 f7f6 e3f3 g6g5 h4g5 f6g5,2405,crushing endgame long pawnendgame quietmove zugzwang,h4 f6 Kf3 g5 hxg5 fxg5
+0L5eM,3rk3/R2n3p/1pB1p1p1/2p2p2/2P2K2/1P2P1P1/7P/8 b - - 1 27,h7h6 a7d7 d8d7 f4e5 e8d8 c6d7 d8d7 e5f6 g6g5 f6g6 d7e7 h2h3,2406,crushing defensivemove endgame pin sacrifice verylong zugzwang,h6 Rxd7 Rxd7 Ke5 Kd8 Bxd7 Kxd7 Kf6 g5 Kg6 Ke7 h3
+0kQmM,8/3k1pp1/8/3N1PKp/4P1n1/6P1/8/8 b - - 4 52,f7f6 g5g6 d7d6 g6g7 d6e5 g7g6,2409,crushing defensivemove endgame knightendgame long zugzwang,f6+ Kg6 Kd6 Kxg7 Ke5 Kg6
+02dWV,8/4k3/r5p1/2NPKp2/2P4P/p7/P7/8 b - - 1 47,a6a5 c5e6 f5f4 e6f4,2409,crushing endgame quietmove short zugzwang,Ra5 Ne6 f4 Nxf4
+0oMzb,8/8/4k1p1/p1p3Pp/4K3/PP4P1/8/8 w - - 0 45,a3a4 e6d6 e4d3 d6d5 d3c3 d5e4 c3c4 e4f3 c4c5 f3g3 b3b4 a5b4,2409,crushing endgame master pawnendgame verylong zugzwang,a4 Kd6 Kd3 Kd5 Kc3 Ke4 Kc4 Kf3 Kxc5 Kxg3 b4 axb4
+0Sy50,8/8/1p2k3/pPp4p/P4K1P/6P1/8/8 w - - 2 48,f4e4 e6d6 e4f3 c5c4 f3e4 d6c5,2415,crushing endgame long master pawnendgame quietmove zugzwang,Ke4 Kd6 Kf3 c4 Ke4 Kc5
+0MtOk,8/8/1p6/p1pPk3/P1P3p1/1P6/5K2/8 b - - 1 41,e5f5 f2g3 f5g5 d5d6 g5f6 g3g4 f6e6 g4g5 e6d6 g5f6 d6d7 f6f7,2417,crushing defensivemove endgame pawnendgame verylong zugzwang,Kf5 Kg3 Kg5 d6 Kf6 Kxg4 Ke6 Kg5 Kxd6 Kf6 Kd7 Kf7
+0mxR3,4b3/6k1/5p1p/p2p1B2/1ppP2P1/2P1K3/PP4P1/8 b - - 1 32,e8g6 f5g6 g7g6 e3f4 b4b3 a2a4 g6g7 f4f5 g7f7 g2g3,2417,bishopendgame crushing defensivemove endgame quietmove verylong zugzwang,Bg6 Bxg6 Kxg6 Kf4 b3 a4 Kg7 Kf5 Kf7 g3
+0m3LS,8/8/8/p1k2p1p/4p2P/PPK3P1/8/8 w - - 0 40,b3b4 a5b4 a3b4 c5d5 b4b5 d5c5,2420,crushing endgame long pawnendgame zugzwang,b4+ axb4+ axb4+ Kd5 b5 Kc5
+0Lc4H,8/1pp2pp1/1p6/4Pk1p/2P2P2/P3K2P/1P3P2/8 w - - 0 26,f2f3 h5h4 b2b4 c7c6,2421,crushing defensivemove endgame pawnendgame quietmove short zugzwang,f3 h4 b4 c6
+0lO1f,8/6p1/5p1p/3k4/1Kp2P2/6P1/1P5P/8 b - - 2 37,d5d4 f4f5 h6h5 h2h4 d4d5 b4b5,2423,crushing endgame long pawnendgame quietmove zugzwang,Kd4 f5 h5 h4 Kd5 Kb5
+0T3OF,8/5k2/2p3pp/2P1Kp2/7P/4PP2/8/8 w - - 1 47,e3e4 f5e4 f3e4 f7e7 e5f4 e7e6,2424,crushing defensivemove endgame long pawnendgame zugzwang,e4 fxe4 fxe4 Ke7 Kf4 Ke6
+0hwM9,8/8/k7/1pp1p2p/2PpP1pP/1PbP2P1/3BK3/8 w - - 10 54,e2d1 c3d2 d1d2 b5c4 b3c4 a6a5 d2c2 a5a4 c2b2 a4b4,2429,bishopendgame crushing endgame verylong zugzwang,Kd1 Bxd2 Kxd2 bxc4 bxc4 Ka5 Kc2 Ka4 Kb2 Kb4
+0NEhU,8/8/pp4pp/2k5/P1P2P1P/2K5/8/8 w - - 3 40,c3d3 h6h5 d3c3 a6a5,2433,crushing defensivemove endgame pawnendgame quietmove short zugzwang,Kd3 h5 Kc3 a5
+8000,8/p1p5/2p2kp1/1p3p1p/1P1P1K1P/P4PP1/2P5/8 w - - 0 36,c2c3 g6g5 h4g5 f6g6 f4e5 g6g5 d4d5 c6d5 f3f4 g5g4,2436,crushing endgame pawnendgame verylong zugzwang,c3 g5+ hxg5+ Kg6 Ke5 Kxg5 d5 cxd5 f4+ Kg4
+0WNUX,8/5b2/8/Pk6/1p2Pp2/1B3P2/1K6/8 b - - 5 57,f7b3 b2b3 b5a5 b3c4 a5a4 e4e5 a4a3 e5e6 b4b3 e6e7,2440,advancedpawn crushing endgame master quietmove verylong zugzwang,Bxb3 Kxb3 Kxa5 Kc4 Ka4 e5 Ka3 e6 b3 e7
+0TuD0,8/3k4/2q3p1/1p3p2/1K1Q3P/PP6/8/8 b - - 1 50,d7c7 d4c5 c7d7 c5b5 c6b5 b4b5,2446,crushing endgame long queenendgame zugzwang,Kc7 Qc5 Kd7 Qxb5 Qxb5+ Kxb5
+0Ygwm,8/1K5k/2P2ppp/4p2P/3nP1P1/3P4/8/8 b - - 0 50,d4c6 b7c6 h7g8 c6d5 g8f7 d5d6,2446,crushing endgame hangingpiece long zugzwang,Nxc6 Kxc6 Kg8 Kd5 Kf7 Kd6
+0Xrrr,8/pp1k4/5p2/3K2p1/4P3/5P2/PP6/8 b - - 1 30,b7b6 a2a4 a7a5 b2b3 d7e7 d5c6 e7e6 c6b6,2458,crushing endgame pawnendgame quietmove verylong zugzwang,b6 a4 a5 b3 Ke7 Kc6 Ke6 Kxb6
+0XzrV,8/p1p1k3/P1Pp4/1Pp3p1/2P2pP1/5P2/4K3/8 b - - 0 58,e7e6 e2d2 e6e7 d2d3,2460,crushing defensivemove endgame pawnendgame short zugzwang,Ke6 Kd2 Ke7 Kd3
+0hCm1,8/8/8/p1k2p2/Pp2p2K/1P2P1P1/8/8 b - - 1 51,c5d5 h4h5 d5d6 h5h6,2461,crushing defensivemove endgame pawnendgame short zugzwang,Kd5 Kh5 Kd6 Kh6
+0Ld9H,8/8/6p1/p3p1k1/Pp1pP3/8/1PP2KP1/8 w - - 2 38,f2g3 g5h5 g3f3 h5h4 f3f2 h4g4,2468,crushing defensivemove endgame long pawnendgame zugzwang,Kg3 Kh5 Kf3 Kh4 Kf2 Kg4
+0K1SP,8/6p1/3k4/1p4p1/2p1K1P1/1P3P2/8/8 w - - 0 36,b3c4 b5b4 e4d4 d6c6 c4c5 b4b3,2475,crushing endgame long pawnendgame quietmove zugzwang,bxc4 b4 Kd4 Kc6 c5 b3
+06Pxo,8/8/1p3R2/7p/P7/2P4k/1r6/6K1 w - - 0 38,f6f2 b2b1 f2f1 b1f1 g1f1 h3g3 c3c4 h5h4,2477,crushing defensivemove endgame exposedking rookendgame verylong zugzwang,Rf2 Rb1+ Rf1 Rxf1+ Kxf1 Kg3 c4 h4
+0fXYj,8/7p/5k2/5p2/1pP1p3/4K3/P5PP/8 w - - 2 29,h2h3 f6e5 g2g3 h7h6 g3g4 f5f4 e3d2 e5d4,2484,crushing endgame exposedking pawnendgame quietmove verylong zugzwang,h3 Ke5 g3 h6 g4 f4+ Kd2 Kd4
+0Ka2V,8/1p6/2p3kp/p7/P1P2KP1/1P6/8/8 w - - 0 40,f4f3 c6c5 f3f4 g6f6,2485,crushing defensivemove endgame pawnendgame quietmove short zugzwang,Kf3 c5 Kf4 Kf6
+0Km25,8/7p/4ppp1/pp1k4/5PP1/PP1PK2P/8/8 w - - 0 36,h3h4 h7h5 g4g5 f6g5 f4g5 e6e5,2488,crushing defensivemove endgame long pawnendgame zugzwang,h4 h5 g5 fxg5 fxg5 e5
+0WAKV,8/8/2p5/pp1p1k1p/3P1P2/P1P1K3/7P/8 b - - 0 34,h5h4 e3f3 h4h3 f3g3 f5e4 g3g4 c6c5 d4c5 d5d4 c3d4,2491,crushing endgame pawnendgame verylong zugzwang,h4 Kf3 h3 Kg3 Ke4 Kg4 c5 dxc5 d4 cxd4
+8464,8/p6p/1pp5/2P1k3/1P2p1P1/4K3/P6P/8 b - - 0 33,b6b5 h2h4 e5d5 h4h5 d5e5 h5h6,2492,crushing endgame long pawnendgame quietmove zugzwang,b5 h4 Kd5 h5 Ke5 h6
+0T2bA,8/8/1p6/p6p/PkP4P/1P1K4/8/8 w - - 5 47,d3e4 b4b3 e4d5 b3b4 c4c5 b6c5,2496,crushing endgame long pawnendgame zugzwang,Ke4 Kxb3 Kd5 Kb4 c5 bxc5
+06lzB,8/6p1/p4p1p/1p2k2P/1P2P1P1/P3K3/8/8 b - - 3 39,e5d6 e3d4 d6e6 d4c5 e6e5 c5b6 e5e4 b6a6 e4f4 a6b5 f4g4 b5c4 f6f5 c4d3 f5f4 d3e2,2497,crushing defensivemove endgame pawnendgame verylong zugzwang,Kd6 Kd4 Ke6 Kc5 Ke5 Kb6 Kxe4 Kxa6 Kf4 Kxb5 Kxg4 Kc4 f5 Kd3 f4 Ke2
+0Svox,8/8/8/7p/5Ppk/7P/7K/8 b - - 0 42,g4g3 h2g1 g3g2 g1h2 g2g1q h2g1 h4g3 f4f5 g3f4 f5f6,2498,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,g3+ Kg1 g2 Kh2 g1=Q+ Kxg1 Kg3 f5 Kf4 f6
+0pVQs,8/pk3p2/1p2p1p1/1Pp1Pp1p/2P2P1P/1KP2P2/P7/8 b - - 2 34,a7a6 b5a6 b7a7 b3a3 a7a6 a3a4,2504,crushing defensivemove endgame long pawnendgame zugzwang,a6 bxa6+ Ka7 Ka3 Kxa6 Ka4
+0P90E,8/6p1/p7/P4k1p/4R2P/4p1K1/1P4P1/4r3 w - - 3 41,g3f3 e1f1 f3e2 f5e4 e2f1 e4d3 f1e1 e3e2 g2g3 g7g6 b2b3 d3c3 e1e2 c3b3,2508,advancedpawn crushing deflection endgame quietmove rookendgame verylong zugzwang,Kf3 Rf1+ Ke2 Kxe4 Kxf1 Kd3 Ke1 e2 g3 g6 b3 Kc3 Kxe2 Kxb3
+0UBYz,8/8/p5pp/3k4/1p1p1PPP/1P1K4/P7/8 b - - 0 37,a6a5 h4h5 g6h5 g4h5 d5c5 d3e4 a5a4 f4f5,2521,crushing defensivemove endgame pawnendgame verylong zugzwang,a5 h5 gxh5 gxh5 Kc5 Ke4 a4 f5
+0ejfD,8/p7/1p5p/1P2kp2/P5P1/5K1P/8/8 b - - 0 44,f5g4 f3g4 e5f6 g4f4,2524,advantage defensivemove endgame pawnendgame short zugzwang,fxg4+ Kxg4 Kf6 Kf4
+05xI2,8/8/1p1p1kp1/2pPp3/2P3KP/2P5/5P2/8 b - - 0 34,f6g7 g4g5 g7f7 g5h6 f7f6 f2f3 f6f5 h6g7 f5f4 g7g6 f4f3 h4h5,2524,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,Kg7 Kg5 Kf7 Kh6 Kf6 f3 Kf5 Kg7 Kf4 Kxg6 Kxf3 h5
+0RyTY,8/8/4p2p/4k1p1/6P1/4KP1P/8/8 w - - 1 51,e3d3 e5f4 d3e2 f4g3 e2e3 e6e5 e3e2 g3g2,2529,crushing endgame pawnendgame quietmove verylong zugzwang,Kd3 Kf4 Ke2 Kg3 Ke3 e5 Ke2 Kg2
+0dsZB,8/8/pp5p/1P4pP/P2kP1P1/5K2/8/8 b - - 0 43,a6b5 a4b5 d4c4 e4e5 c4d5 e5e6 d5d6 f3e3 d6e6 e3e4,2531,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,axb5 axb5 Kc4 e5 Kd5 e6 Kd6 Ke3 Kxe6 Ke4
+0Pp2I,8/p7/Pp6/1P2p1kp/1P2Pp2/5P2/6P1/7K w - - 5 39,h1h2 g5h4 h2h1 h4g3 h1g1 h5h4 g1h1 g3f2,2537,crushing endgame pawnendgame quietmove verylong zugzwang,Kh2 Kh4 Kh1 Kg3 Kg1 h4 Kh1 Kf2
+0Mm3u,8/8/p2p4/1ppP1pkp/2P5/PP5P/4K1P1/8 w - - 1 38,e2f3 b5c4 b3c4 f5f4 f3e4 h5h4,2543,crushing defensivemove endgame long pawnendgame quietmove zugzwang,Kf3 bxc4 bxc4 f4 Ke4 h4
+0kDCz,4kb2/8/3p3p/p1pPp2P/P1P1P1K1/6N1/8/8 b - - 3 45,e8f7 g3e2 f8e7 e2c3 e7g5 c3b5,2547,crushing endgame long quietmove zugzwang,Kf7 Ne2 Be7 Nc3 Bg5 Nb5
+0mdM2,8/6pp/1k6/2pp1p2/P4P2/1KP4P/6P1/8 w - - 0 40,g2g4 f5g4 h3g4 b6a5 f4f5 h7h6 c3c4 d5d4,2549,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,g4 fxg4 hxg4 Ka5 f5 h6 c4 d4
+04moI,8/4k1p1/p1p2p1p/1p1p1PP1/1P1P1K1P/2P5/P7/8 b - - 0 34,e7f7 f4g4 h6g5 h4g5 g7g6 f5g6 f7g6 g5f6 g6f6 g4f4,2552,crushing defensivemove endgame pawnendgame verylong zugzwang,Kf7 Kg4 hxg5 hxg5 g6 fxg6+ Kxg6 gxf6 Kxf6 Kf4
+0Z4MG,6k1/6p1/p6p/1q6/1P2QK2/7P/6P1/8 b - - 6 55,g8f7 e4f5 b5f5 f4f5 g7g6 f5e5 f7e7 h3h4,2554,crushing defensivemove endgame queenendgame verylong zugzwang,Kf7 Qf5+ Qxf5+ Kxf5 g6+ Ke5 Ke7 h4
+0LAge,8/8/5pp1/4p2p/1k4PP/4PP2/5K2/8 w - - 0 53,g4h5 g6h5 e3e4 b4b3 f2e1 b3c3 e1e2 c3c2,2559,crushing defensivemove endgame master pawnendgame verylong zugzwang,gxh5 gxh5 e4 Kb3 Ke1 Kc3 Ke2 Kc2
+0dqG9,8/7p/5p2/5k2/5P2/4K2P/5P2/8 w - - 0 46,f2f3 h7h6 e3d4 h6h5 d4e3 h5h4 e3e2 f5f4,2563,crushing endgame pawnendgame quietmove verylong zugzwang,f3 h6 Kd4 h5 Ke3 h4 Ke2 Kxf4
+0CXAn,8/6p1/8/1p1pkP1p/6P1/5K1P/2P5/8 w - - 0 42,f3e3 h5g4 h3g4 b5b4 e3d3 e5f4 d3d4 f4g4 f5f6 g7f6,2564,crushing endgame pawnendgame quietmove verylong zugzwang,Ke3 hxg4 hxg4 b4 Kd3 Kf4 Kd4 Kxg4 f6 gxf6
+07wUf,3k4/5p2/p3p1p1/1p1p3p/1P1P1P1P/P3P1P1/3K4/8 w - - 0 52,d2d3 d8e7 e3e4 d5e4 d3e4 e7d6 d4d5 e6d5,2564,crushing endgame pawnendgame verylong zugzwang,Kd3 Ke7 e4 dxe4+ Kxe4 Kd6 d5 exd5+
+0Bzu2,8/5p2/5kp1/7p/1p2K2P/1P3P2/5P2/8 b - - 1 37,f6e6 f3f4 e6f6 f2f3 f6e6 f4f5 g6f5 e4d4,2568,crushing defensivemove endgame exposedking master pawnendgame quietmove verylong zugzwang,Ke6 f4 Kf6 f3 Ke6 f5+ gxf5+ Kd4
+02zlM,8/6p1/4pp2/1p2P2k/p3KP2/P1P3P1/8/8 w - - 2 44,e4f3 f6e5 f4e5 g7g5 f3e2 h5g4 e2f2 g4f5,2582,crushing endgame master pawnendgame quietmove verylong zugzwang,Kf3 fxe5 fxe5 g5 Ke2 Kg4 Kf2 Kf5
+0jncK,8/3p1p2/4kPp1/6Pp/3K1P1P/8/8/8 b - - 2 49,d7d6 d4c4 d6d5 c4c5 d5d4 c5d4,2583,crushing defensivemove endgame long pawnendgame zugzwang,d6 Kc4 d5+ Kc5 d4 Kxd4
+0G16z,6k1/p5p1/1p5p/2P2R2/P1r3PP/1K6/8/8 b - - 2 35,c4c5 f5c5 b6c5 b3c4 g8f7 c4c5 f7f6 c5d6 a7a5 d6d5 g7g5 h4h5,2587,crushing defensivemove endgame rookendgame verylong zugzwang,Rxc5 Rxc5 bxc5 Kc4 Kf7 Kxc5 Kf6 Kd6 a5 Kd5 g5 h5
+01e9g,8/7p/1p4p1/p1kp1pP1/P4P1P/1PPK4/8/8 b - - 0 32,c5c6 d3d4 c6d6 c3c4 d5c4 b3c4 d6c6 d4e5 c6c5 e5f6 c5c4 f6g7,2591,crushing endgame pawnendgame verylong zugzwang,Kc6 Kd4 Kd6 c4 dxc4 bxc4 Kc6 Ke5 Kc5 Kf6 Kxc4 Kg7
+0ay9Q,8/8/2k1p1p1/Kp5p/5P2/P5P1/7P/8 b - - 5 47,c6c5 h2h4 c5c6 a5a6,2594,crushing endgame master pawnendgame quietmove short zugzwang,Kc5 h4 Kc6 Ka6
+0BI1Y,8/pp6/4k3/2p3p1/2P1K3/1P3P2/P7/8 w - - 0 29,a2a4 b7b6 f3f4 g5g4 f4f5 e6f6 e4f4 g4g3 f4g3 f6f5,2595,crushing defensivemove deflection endgame pawnendgame quietmove verylong zugzwang,a4 b6 f4 g4 f5+ Kf6 Kf4 g3 Kxg3 Kxf5
+0AELa,8/6pp/5p2/2k2P1P/6P1/4K3/8/8 w - - 1 44,e3f4 c5d5 f4e3 d5e5 h5h6 g7h6,2597,crushing endgame long pawnendgame zugzwang,Kf4 Kd5 Ke3 Ke5 h6 gxh6
+02ZOs,2R5/8/8/1p6/nk6/1p6/1K6/8 w - - 8 55,b2b1 b4a3 c8c6 b3b2 c6a6 a3b3 a6a4 b3a4 b1b2 a4b4,2598,advancedpawn crushing defensivemove endgame verylong zugzwang,Kb1 Ka3 Rc6 b2 Ra6 Kb3 Rxa4 Kxa4 Kxb2 Kb4
+0c273,8/8/p1k5/4p1p1/PP1p2P1/3P4/2K5/8 b - - 2 50,c6d5 c2b3 e5e4 d3e4 d5e4 b3c2 e4e3 c2d1,2600,crushing defensivemove endgame pawnendgame verylong zugzwang,Kd5 Kb3 e4 dxe4+ Kxe4 Kc2 Ke3 Kd1
+0o2EF,8/8/8/p2r2pk/1p1PR3/1P1K4/P7/8 w - - 4 52,e4e5 d5e5 d4e5 h5h6 d3e4 h6g6,2609,crushing defensivemove endgame long rookendgame zugzwang,Re5 Rxe5 dxe5 Kh6 Ke4 Kg6
+01rio,8/p7/8/2pp4/4kPp1/1K4P1/P1P5/8 b - - 3 35,a7a5 a2a3 e4f5 b3a4,2612,crushing endgame pawnendgame quietmove short zugzwang,a5 a3 Kf5 Ka4
+0ZdUR,8/8/p3k2p/2ppP1p1/Pp1P4/4K1PP/2P5/8 w - - 1 35,h3h4 c5d4 e3d4 g5g4 a4a5 h6h5 d4c5 e6e5,2614,crushing endgame master pawnendgame quietmove verylong zugzwang,h4 cxd4+ Kxd4 g4 a5 h5 Kc5 Kxe5
+0Q1e5,8/8/1p2k3/p3P3/P1PP2pp/8/7K/8 w - - 2 47,h2g2 g4g3 g2f3 e6f5 e5e6 f5e6,2616,crushing endgame long pawnendgame zugzwang,Kg2 g3 Kf3 Kf5 e6 Kxe6
+0fmzz,8/8/5q1k/6pp/4QP2/6PP/6K1/8 b - - 0 46,g5f4 e4f4 h6g6 f4f6 g6f6 g2f2 h5h4 g3g4,2621,crushing defensivemove endgame queenendgame verylong zugzwang,gxf4 Qxf4+ Kg6 Qxf6+ Kxf6 Kf2 h4 g4
+0CGo0,8/8/p5p1/1p3pp1/8/kP5P/P4PP1/1K6 w - - 0 40,f2f3 f5f4 b1a1 a3b4 a1b2 b4c5,2634,crushing defensivemove endgame long pawnendgame quietmove zugzwang,f3 f4 Ka1 Kb4 Kb2 Kc5
+0g33b,8/7p/8/8/6K1/2k5/5P2/8 b - - 3 73,c3d3 f2f4 d3e4 f4f5 e4d5 g4h5 d5d6 h5h6 d6e5 h6g5 h7h6 g5g6 h6h5 f5f6,2639,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,Kd3 f4 Ke4 f5 Kd5 Kh5 Kd6 Kh6 Ke5 Kg5 h6+ Kg6 h5 f6
+02Ve6,8/2p3p1/3k1p2/p1p2P2/P3KPP1/1P6/8/8 b - - 0 31,c7c6 e4d3 d6d5 g4g5 c5c4 b3c4 d5c5 d3c3,2641,crushing defensivemove endgame pawnendgame verylong zugzwang,c6 Kd3 Kd5 g5 c4+ bxc4+ Kc5 Kc3
+03qeA,6k1/6p1/7p/1p2P3/2p5/7P/1P1rRKP1/8 b - - 2 37,d2e2 f2e2 g8f7 e2e3 f7e7 e3e4 e7e6 e4d4,2650,crushing endgame verylong zugzwang,Rxe2+ Kxe2 Kf7 Ke3 Ke7 Ke4 Ke6 Kd4
+0dKqd,8/1p6/1p5p/2p5/1P3kP1/P1P1p2P/4K3/8 w - - 0 29,a3a4 b6b5 a4b5 c5b4 c3b4 b7b6 h3h4 f4g4,2652,crushing endgame pawnendgame quietmove verylong zugzwang,a4 b5 axb5 cxb4 cxb4 b6 h4 Kxg4
+05pjK,6R1/8/p2r4/1p3p1k/8/1P4K1/P4P2/8 b - - 1 41,d6g6 g8g6 h5g6 b3b4 g6g5 g3f3,2654,crushing defensivemove endgame long quietmove rookendgame zugzwang,Rg6+ Rxg6 Kxg6 b4 Kg5 Kf3
+0fG46,8/6pp/5k2/p3pP2/Pp2K2P/1P3P2/8/8 b - - 0 37,h7h6 h4h5 f6g5 e4e5 g5h5 f5f6 h5g6 f6g7 g6g7 e5e6,2659,advancedpawn crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,h6 h5 Kg5 Kxe5 Kxh5 f6 Kg6 fxg7 Kxg7 Ke6
+0oXye,8/2pk4/pp1p1p2/3P1Pp1/PPPK2P1/8/8/8 b - - 1 39,c7c6 d5c6 d7c6 d4e4 a6a5 b4a5 b6a5 e4d4,2666,crushing defensivemove endgame pawnendgame verylong zugzwang,c6 dxc6+ Kxc6 Ke4 a5 bxa5 bxa5 Kd4
+0jD7y,8/7p/6p1/pppk2P1/5P1P/1P2K3/P7/8 b - - 0 32,c5c4 b3c4 b5c4 a2a4 c4c3 e3d3 c3c2 d3c2,2669,crushing endgame pawnendgame quietmove verylong zugzwang,c4 bxc4+ bxc4 a4 c3 Kd3 c2 Kxc2
+0mhJT,8/pr2k1p1/5p2/3R2p1/P2K2P1/5P1P/8/8 w - - 3 43,d5b5 b7b5 a4b5 e7e6 d4c4 e6d6,2671,crushing defensivemove endgame long rookendgame zugzwang,Rb5 Rxb5 axb5 Ke6 Kc4 Kd6
+06IzH,8/7p/4k1p1/8/3KPp2/8/6PP/8 b - - 0 36,h7h5 e4e5 h5h4 h2h3 e6d7 d4e4,2676,crushing endgame long pawnendgame quietmove zugzwang,h5 e5 h4 h3 Kd7 Ke4
+0YZTV,8/2p5/1p1p4/p2P4/P1P1k3/1PK5/8/8 w - - 4 50,b3b4 a5b4 c3b4 e4d4 b4b5 d4d3,2679,crushing endgame long pawnendgame zugzwang,b4 axb4+ Kxb4 Kd4 Kb5 Kd3
+0odFO,8/8/3k1ppp/pp1p4/3K1P2/PPP3PP/8/8 b - - 0 38,h6h5 a3a4 b5a4 b3a4 g6g5 f4f5 d6c6 c3c4 d5c4 d4c4 g5g4 h3h4,2679,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,h5 a4 bxa4 bxa4 g5 f5 Kc6 c4 dxc4 Kxc4 g4 h4
+0ojTr,8/pp6/4k2p/1PP3p1/3K2P1/7P/8/8 b - - 0 46,a7a5 d4c4 a5a4 c4b4 e6d5 b4a4 d5c5 a4a5 c5c4 a5b6 c4b4 b6b7 b4b5 b7c7,2684,crushing defensivemove endgame pawnendgame verylong zugzwang,a5 Kc4 a4 Kb4 Kd5 Kxa4 Kxc5 Ka5 Kc4 Kb6 Kb4 Kxb7 Kxb5 Kc7
+00Oyf,8/1p6/7p/3k1pp1/1P5P/3K1P2/6P1/8 w - - 0 39,h4g5 h6g5 d3c3 d5e5 c3c4 e5f4 c4c5 f4g3,2701,crushing endgame pawnendgame verylong zugzwang,hxg5 hxg5 Kc3 Ke5 Kc4 Kf4 Kc5 Kg3
+0p2Ru,1n3k2/5P1p/1N3K2/p6P/8/8/8/8 b - - 0 45,h7h6 b6a4 b8d7 f6e6 d7e5 e6e5,2713,crushing defensivemove endgame knightendgame long quietmove zugzwang,h6 Na4 Nd7+ Ke6 Ne5 Kxe5
+0QUfV,8/5pp1/6kp/8/4P3/6PP/7K/8 w - - 1 46,g3g4 g6f6 h2g3 f6e5 g3f3 g7g6 f3e3 g6g5 e3f3 e5d4,2716,crushing endgame pawnendgame quietmove verylong zugzwang,g4 Kf6 Kg3 Ke5 Kf3 g6 Ke3 g5 Kf3 Kd4
+0RfE2,8/p7/4p3/6k1/2K3P1/8/P7/8 w - - 0 38,c4d4 g5f4 a2a3 a7a6 g4g5 f4f5 g5g6 f5g6 d4e5 g6f7,2720,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,Kd4 Kf4 a3 a6 g5 Kf5 g6 Kxg6 Ke5 Kf7
+0K428,8/4k3/4p1p1/4K2p/8/6PP/5P2/8 b - - 5 45,e7f7 g3g4 h5g4 h3g4 g6g5 e5d6,2724,crushing endgame long pawnendgame zugzwang,Kf7 g4 hxg4 hxg4 g5 Kd6
+05uNL,8/6p1/2k4p/2P1pp1P/7r/3PK3/1PR5/8 w - - 2 46,c2c4 h4c4 d3c4 c6c5 e3d3 c5b4 b2b3 f5f4 d3e4 b4c5,2725,crushing endgame quietmove rookendgame verylong zugzwang,Rc4 Rxc4 dxc4 Kxc5 Kd3 Kb4 b3 f4 Ke4 Kc5
+0M514,8/1p6/8/p2kpp1p/7P/PP1K1PP1/8/8 w - - 4 37,d3e3 b7b5 e3e2 e5e4 e2e3 d5e5 f3e4 f5e4,2729,crushing endgame pawnendgame quietmove verylong zugzwang,Ke3 b5 Ke2 e4 Ke3 Ke5 fxe4 fxe4
+0JbV8,8/p7/3p1kp1/Pp6/1P1pP1KP/3P4/8/8 b - - 1 39,f6e6 g4g5 e6f7 g5h6 f7f6 a5a6 f6f7 h6h7,2730,crushing endgame master pawnendgame verylong zugzwang,Ke6 Kg5 Kf7 Kh6 Kf6 a6 Kf7 Kh7
+0Em5r,8/5p2/8/p1pK1k1p/6pP/1P4P1/P7/8 b - - 0 39,f7f6 a2a3 f5g6 d5c5 f6f5 c5d4 f5f4 g3f4 g4g3 d4e3 g6f5 e3f3,2731,crushing endgame master pawnendgame quietmove verylong zugzwang,f6 a3 Kg6 Kxc5 f5 Kd4 f4 gxf4 g3 Ke3 Kf5 Kf3
+069AF,8/5pp1/4p2p/2k1P3/4KPPP/8/8/8 b - - 0 48,c5c4 h4h5 c4b5 e4d4 b5c6 d4c4 c6d7 c4c5,2733,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,Kc4 h5 Kb5 Kd4 Kc6 Kc4 Kd7 Kc5
+01RvJ,8/8/2pp2kb/p3p3/P1P3NK/2P2P2/8/8 w - - 0 51,g4h6 g6h6 f3f4 h6g6 c4c5 d6d5 h4g4 d5d4 c3d4 e5d4,2735,crushing endgame quietmove verylong zugzwang,Nxh6 Kxh6 f4 Kg6 c5 d5 Kg4 d4 cxd4 exd4
+0js93,8/5k2/3p1P1p/2pN1K2/2P4P/8/3b4/8 b - - 6 53,d2c1 d5c3 c1b2 c3e4 b2e5 h4h5 e5h2 e4f2,2745,crushing defensivemove endgame quietmove verylong zugzwang,Bc1 Nc3 Bb2 Ne4 Be5 h5 Bh2 Nf2
+01bWU,8/4kp2/7p/p2Pp1pP/2p3P1/5K2/PP3P2/8 b - - 2 45,e7d6 f3e4 a5a4 a2a3 f7f6 e4f5 d6d5 f5g6 d5d4 g6h6,2751,advantage endgame pawnendgame quietmove verylong zugzwang,Kd6 Ke4 a4 a3 f6 Kf5 Kxd5 Kg6 Kd4 Kxh6
+0nBFh,8/5pp1/3k3p/1p1p4/1P1K1PP1/7P/4P3/8 b - - 0 43,f7f6 h3h4 d6c6 e2e4 d5e4 d4e4 c6d6 e4f5,2752,advantage endgame pawnendgame quietmove verylong zugzwang,f6 h4 Kc6 e4 dxe4 Kxe4 Kd6 Kf5
+0aCWJ,8/6n1/3k1p2/5p1p/3K1N1P/6P1/5P2/8 b - - 8 56,g7e6 f4e6 d6e6 d4e3 e6e5 e3f3 f5f4 g3g4 h5g4 f3g4,2761,crushing endgame knightendgame master verylong zugzwang,Ne6+ Nxe6 Kxe6 Ke3 Ke5 Kf3 f4 g4 hxg4+ Kxg4
+0CZag,8/7p/p2p4/1pp1k3/6PP/PP2K3/2P5/8 b - - 0 35,h7h6 c2c4 b5b4 a3a4 a6a5 h4h5 e5f6 e3f4,2767,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,h6 c4 b4 a4 a5 h5 Kf6 Kf4
+0MN9L,8/8/3r3p/R2p1pk1/3K4/6P1/5P2/8 w - - 0 47,a5d5 d6d5 d4d5 g5g4 d5e5 h6h5 e5f6 f5f4 f6g6 f4f3 g6h6 h5h4 g3h4 g4h4,2791,crushing endgame master quietmove rookendgame verylong zugzwang,Rxd5 Rxd5+ Kxd5 Kg4 Ke5 h5 Kf6 f4 Kg6 f3 Kh6 h4 gxh4 Kxh4
+04ixu,8/8/5kp1/3K1p1p/4p2P/4P1P1/5P2/8 b - - 0 38,g6g5 h4g5 f6g5 d5e5 g5g4 e5e6,2793,crushing endgame long pawnendgame zugzwang,g5 hxg5+ Kxg5 Ke5 Kg4 Ke6
+0f0Xv,8/2p3p1/1b3p2/pPk1p2p/P1N1P3/2PK3P/6P1/8 w - - 2 30,c4b6 c5b6 d3c4 c7c6 b5c6 b6c6 g2g3 g7g6 g3g4 h5h4 c4d3 c6c5 d3c2 c5c4 c2d2 c4b3,2799,crushing endgame quietmove verylong zugzwang,Nxb6 Kxb6 Kc4 c6 bxc6 Kxc6 g3 g6 g4 h4 Kd3 Kc5 Kc2 Kc4 Kd2 Kb3
+0HJ7a,8/6p1/2p1k1p1/8/3P1P1p/4K2P/6P1/8 w - - 2 45,e3e4 e6f6 e4e3 g6g5 e3f3 g5f4 f3f4 f6e6,2816,crushing defensivemove endgame pawnendgame verylong zugzwang,Ke4 Kf6 Ke3 g5 Kf3 gxf4 Kxf4 Ke6
+0mRIL,8/p4pp1/8/4k2p/7P/P3KPP1/8/8 w - - 1 37,e3d3 f7f5 d3e3 a7a6,2820,crushing defensivemove endgame pawnendgame quietmove short zugzwang,Kd3 f5 Ke3 a6
+0CrzU,8/5kp1/p4p1p/1p6/1P5P/P3P1P1/6K1/8 w - - 0 43,e3e4 f7g6 g2h3 f6f5 e4f5 g6f5 h3g2 f5g4 g2f2 g4h3 f2f3 g7g5 h4h5 h3h2 g3g4 h2h3 f3e4 h3g4,2828,crushing endgame pawnendgame verylong zugzwang,e4 Kg6 Kh3 f5 exf5+ Kxf5 Kg2 Kg4 Kf2 Kh3 Kf3 g5 h5 Kh2 g4 Kh3 Ke4 Kxg4
+0LinX,8/8/3k1p1p/3P2p1/p2K2P1/2P5/6P1/8 w - - 0 42,d4c4 d6e5 d5d6 e5d6 c4b4 d6d5 c3c4 d5d4,2834,advantage endgame pawnendgame verylong zugzwang,Kc4 Ke5 d6 Kxd6 Kb4 Kd5 c4+ Kd4
+01qsT,4K3/5p1p/5kp1/8/7P/6P1/5P2/8 b - - 2 55,h7h6 f2f3 f6g7 e8e7,2842,crushing endgame master mastervsmaster pawnendgame quietmove short zugzwang,h6 f3 Kg7 Ke7
+0FVxn,8/8/3k4/5ppp/1PK5/5P2/7P/8 w - - 0 47,b4b5 h5h4 c4d3 h4h3 d3e3 d6c5 e3f2 c5b5 f2g3 b5c4 g3h3 c4d3 h3g3 d3e2,2874,crushing endgame pawnendgame quietmove verylong zugzwang,b5 h4 Kd3 h3 Ke3 Kc5 Kf2 Kxb5 Kg3 Kc4 Kxh3 Kd3 Kg3 Ke2
+0JxNx,8/6p1/2p1p2p/p1P1k3/P3P3/4K3/6PP/8 w - - 3 35,e3d3 h6h5 d3e3 h5h4 e3f3 e5d4 f3f4 g7g6,2902,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,Kd3 h5 Ke3 h4 Kf3 Kd4 Kf4 g6
+0Dkuv,8/8/8/ppk1p3/3p4/PPPP4/3K4/8 w - - 0 42,c3d4 c5d4 d2c2 d4e3 c2c3 e3f3 c3d2 f3f2 b3b4 a5a4,2906,crushing defensivemove endgame pawnendgame verylong zugzwang,cxd4+ Kxd4 Kc2 Ke3 Kc3 Kf3 Kd2 Kf2 b4 a4
+01mBE,8/8/p3p3/3p2p1/1P1Ppk2/2P4P/5P2/5K2 w - - 3 42,f1g2 e6e5 d4e5 f4e5 g2f1 e5f5 f1e1 g5g4 h3h4 f5g6,2914,crushing defensivemove endgame pawnendgame verylong zugzwang,Kg2 e5 dxe5 Kxe5 Kf1 Kf5 Ke1 g4 h4 Kg6
+0Lcxd,8/6pp/5p2/4p3/p1k3P1/B6P/4KP2/8 w - - 8 45,e2d2 c4b3 a3c1 a4a3 c1a3 b3a3 d2c3 g7g5 c3d3 a3b3 d3e4 b3c2 e4f5 h7h6,2928,bishopendgame crushing defensivemove endgame quietmove verylong zugzwang,Kd2 Kb3 Bc1 a3 Bxa3 Kxa3 Kc3 g5 Kd3 Kb3 Ke4 Kc2 Kf5 h6
+0o9FJ,8/5pp1/2k4p/p1P5/3K4/P5P1/7P/8 w - - 1 46,a3a4 h6h5 h2h3 g7g6 d4c4 h5h4 g3h4 f7f6 c4d4 f6f5 d4c4 f5f4 c4d4 f4f3 d4e3 c6c5,2933,crushing endgame master pawnendgame quietmove verylong zugzwang,a4 h5 h3 g6 Kc4 h4 gxh4 f6 Kd4 f5 Kc4 f4 Kd4 f3 Ke3 Kxc5
+0Ufqy,8/6pp/3k4/5p2/3K4/8/2P3PP/8 b - - 2 39,g7g6 h2h4 h7h6 c2c3 d6e6 c3c4 g6g5 h4g5 h6g5 c4c5,2935,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,g6 h4 h6 c3 Ke6 c4 g5 hxg5 hxg5 c5
+0BP5b,8/8/6pB/5kbp/8/5K1P/8/8 w - - 6 40,h6g5 f5g5 f3g3 g5f6 g3f2 g6g5 f2e2 f6e6,2945,crushing defensivemove endgame quietmove verylong zugzwang,Bxg5 Kxg5 Kg3 Kf6 Kf2 g5 Ke2 Ke6
+0li0c,8/8/p3p3/5kpp/P7/4KPP1/7P/8 b - - 0 38,e6e5 h2h3 f5e6 a4a5 e6f5 e3d3 h5h4 g3h4 g5h4 d3e3,2985,crushing defensivemove endgame pawnendgame quietmove verylong zugzwang,e5 h3 Ke6 a5 Kf5 Kd3 h4 gxh4 gxh4 Ke3

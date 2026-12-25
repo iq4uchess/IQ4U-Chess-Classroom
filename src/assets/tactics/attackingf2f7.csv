@@ -1,0 +1,476 @@
+PuzzleId,FEN,Moves,Rating,Themes,SAN
+0WpWF,r2qkbnr/1p1bpppp/p2p4/8/2B1P3/5Q2/PPP2PPP/RNB1K2R b KQkq - 0 9,a8b8 f3f7,400,attackingf2f7 mate matein1 onemove opening,Rb8 Qxf7#
+07bUX,r2qkb1r/p2bpp1p/2pp2p1/8/3NP3/2N1PQ2/PPP3PP/R4RK1 b kq - 0 11,f8g7 f3f7,416,attackingf2f7 mate matein1 middlegame onemove,Bg7 Qxf7#
+0DdWe,r1bqk2r/5p2/p1p1p3/3pP3/3b3p/4BQ2/PPP3PP/RN3R1K b kq - 5 17,d4b2 f3f7,417,attackingf2f7 mate matein1 middlegame onemove,Bxb2 Qxf7#
+073Eh,rnbqkbnr/3ppppp/pp6/2p5/2B1P3/2N2Q2/PPPP1PPP/R1B1K1NR b KQkq - 1 4,c8b7 c4f7,446,attackingf2f7 mate matein1 onemove opening,Bb7 Bxf7#
+0KAce,r2qk2r/pp3ppp/1b2p2B/3pP3/3P2P1/5Q2/PPP4P/RN3R1K b kq - 0 14,g7h6 f3f7,461,attackingf2f7 mate matein1 middlegame onemove,gxh6 Qxf7#
+02Wf7,r2qkb2/pp1bpp1p/3p4/3Qp3/2B5/2N5/PPP2PrP/2KR3R b q - 1 12,g2g8 d5f7,464,attackingf2f7 mate matein1 middlegame onemove,Rg8 Qxf7#
+0Xb5F,r3k2r/ppp2p2/1b1p1q2/3Pp3/6bp/2PP1B2/PP3PPB/R2QK2R w KQkq - 0 17,f3g4 f6f2,486,attackingf2f7 mate matein1 middlegame onemove,Bxg4 Qxf2#
+0BVOy,r1bqk2r/pp1pbp1p/2p2p2/4P1B1/2B5/2P2Q2/P4PPP/R3K2R b KQkq - 0 12,f6g5 f3f7,488,attackingf2f7 mate matein1 middlegame onemove,fxg5 Qxf7#
+0pW2d,rnbqkbnr/ppp2ppp/3p4/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR b KQkq - 1 3,c8d7 f3f7,489,attackingf2f7 mate matein1 onemove opening,Bd7 Qxf7#
+0aDmr,3qk2r/p2bnpp1/1p2p2p/4P1N1/3PB3/2r5/P4QPP/1R3RK1 b k - 1 18,h6g5 f2f7,491,attackingf2f7 mate matein1 middlegame onemove,hxg5 Qxf7#
+045Y6,rn3rk1/ppp3p1/4pq1p/8/Q2nB1b1/P1N2NP1/1P3PP1/2R1K2R w K - 0 18,f3d4 f6f2,495,attackingf2f7 mate matein1 middlegame onemove,Nxd4 Qxf2#
+08XtR,r1bqk1nr/ppp2p1p/2n4b/3p4/2B1PQ2/8/PPPP2PP/RNB1NRK1 b kq - 0 8,d5c4 f4f7,506,attackingf2f7 mate matein1 onemove opening,dxc4 Qxf7#
+0nanA,r1bqkbnr/1p1p1pp1/p1n1p2p/2p3NQ/2B1P3/3P4/PPP2PPP/RNB1K2R b KQkq - 1 6,g8f6 h5f7,509,attackingf2f7 mate matein1 onemove opening,Nf6 Qxf7#
+0PaCS,rnb1k1nr/pppp1ppp/5q2/2b1p2P/8/8/PPPPPPP1/RNBQKBNR w KQkq - 1 4,h5h6 f6f2,516,attackingf2f7 mate matein1 onemove opening,h6 Qxf2#
+0YdhW,r2qk2r/ppp2ppp/2np4/3Qp1Nn/2P1P2P/2N5/PPP2PP1/R3K2R b KQkq - 0 10,h5f4 d5f7,523,attackingf2f7 mate matein1 middlegame onemove,Nf4 Qxf7#
+0SvtB,r2qk2r/npp2pp1/p2p3p/3Q3n/2B1P3/2N2P2/PPP2P1P/R4RK1 b kq - 2 14,h5f4 d5f7,530,attackingf2f7 mate matein1 middlegame onemove,Nf4 Qxf7#
+0XYfc,r1bqkbnr/pppp1ppp/8/8/2BpP3/5Q2/PPPP1PPP/RNB1K2R b KQkq - 1 5,c7c5 f3f7,532,attackingf2f7 mate matein1 onemove opening,c5 Qxf7#
+0NXRB,r1bqk1nr/pp1pbpp1/2n1p2p/2p1N2Q/P1B1P3/8/1PPP1PPP/RNB1K2R b KQkq - 2 6,g8f6 h5f7,537,attackingf2f7 mate matein1 onemove opening,Nf6 Qxf7#
+0GBQ8,r2qk2r/2pnppb1/pNbp2pp/8/2B1P3/5Q2/PPP2PPP/R1B1K2R b KQkq - 0 12,c7b6 f3f7,540,attackingf2f7 mate matein1 onemove opening,cxb6 Qxf7#
+0Wo3P,rnb2rk1/pppp2pp/4pq2/4N3/2PPp3/7P/PP2PPP1/R2QKB1R w KQ - 2 10,e2e3 f6f2,546,attackingf2f7 mate matein1 middlegame onemove,e3 Qxf2#
+0OHKc,r3k1nr/ppp2ppp/1bnpbq2/3Pp1N1/2B1P3/2P5/PP3PPP/RNBQK2R w KQkq - 1 8,g5e6 f6f2,546,attackingf2f7 mate matein1 onemove opening,Nxe6 Qxf2#
+05JYh,2rqk2r/3n1ppp/p1pbp1b1/3pN3/N1PP2P1/5Q1P/PP1B1P2/2R1R1K1 b k - 0 17,g6e4 f3f7,547,attackingf2f7 mate matein1 middlegame onemove,Be4 Qxf7#
+0LRAQ,r2qkb1r/p1pppBpp/1pn3b1/6N1/8/5Q2/PPPP1PPP/R1B1K2R b KQkq - 0 8,g6f7 f3f7,552,attackingf2f7 mate matein1 onemove opening,Bxf7 Qxf7#
+0J4Z9,rn1qkb1r/pp2pppp/1n1pP3/1b5Q/3P4/8/PP3PPP/RNB1K1NR b KQkq - 1 9,b5c6 h5f7,555,attackingf2f7 master mate matein1 onemove opening,Bc6 Qxf7#
+0Znpr,r2qkb1r/2pnpppp/pp3n2/1B2Nb2/3P4/1QN1P3/PP3PPP/R1B1K2R b KQkq - 1 9,a6b5 b3f7,557,attackingf2f7 mate matein1 onemove opening,axb5 Qxf7#
+0Ebkv,r1b1k2r/pp3ppp/3p4/q3p1bQ/1nB5/P2P4/1PP2PPP/RN3RK1 b kq - 1 12,g5d8 h5f7,566,attackingf2f7 mate matein1 onemove opening,Bd8 Qxf7#
+07XJW,rnb2rk1/ppp3pp/3p4/2bPpq2/2P1N1p1/4P1PP/PP1B1P2/R2QK1NR w KQ - 5 12,e4c5 f5f2,571,attackingf2f7 mate matein1 onemove opening,Nxc5 Qxf2#
+0knNn,r2qk2r/5ppp/p3p1P1/2bpN3/6P1/P1n2Q2/1PP2P2/R1B2RK1 b kq - 0 18,h7g6 f3f7,574,attackingf2f7 mate matein1 middlegame onemove,hxg6 Qxf7#
+09zQ1,rnb1k1nr/pp3pp1/2pp3p/2b1p1BQ/2B1P3/2NP1N2/PPP2qPP/R2K3R b kq - 1 8,f2g2 h5f7,577,attackingf2f7 mate matein1 middlegame onemove,Qxg2 Qxf7#
+06YFE,r1b1kbnr/pppp1pp1/2n3qp/4P1B1/2Qp2PN/1B6/P2N1P1P/1R2K2R b Kkq - 2 13,g6h7 c4f7,581,attackingf2f7 mate matein1 middlegame onemove,Qh7 Qxf7#
+0IvBj,r2qk2r/ppp2p1p/5p2/1b2N3/8/1P2PQ1P/P2P2P1/RN3RK1 b kq - 0 15,f6e5 f3f7,591,attackingf2f7 mate matein1 middlegame onemove,fxe5 Qxf7#
+0VLOD,r1bqk2r/2p2pbp/p2p1np1/1p4P1/3pP3/P4Q1P/BPPP1P2/RNB1K2R b KQkq - 0 11,f6d7 f3f7,596,attackingf2f7 mate matein1 middlegame onemove,Nd7 Qxf7#
+0kzeo,r2qk2r/pppb1ppp/5n2/b3p3/2B1P3/BQP5/P4PPP/RN3RK1 b kq - 3 11,a5b6 c4f7,600,attackingf2f7 mate matein1 onemove opening,Bb6 Bxf7#
+0b9cZ,r1b1k2r/pppp1ppp/2n5/2q1P3/1bP2Bn1/P4N2/1P1NPPPP/R2QKB1R w KQkq - 1 8,a3b4 c5f2,608,attackingf2f7 mate matein1 onemove opening,axb4 Qxf2#
+0YLfW,r2qk2r/1p3pp1/p3pb2/1b2N3/3P1Q1p/8/PP3PPP/RN1R2K1 b kq - 0 17,f6g5 f4f7,626,attackingf2f7 mate matein1 middlegame onemove,Bg5 Qxf7#
+0AyLC,rnb1k2r/pppp1p1p/5qp1/8/1P1Pn3/8/P2BPPPP/RN1QKB1R w KQkq - 1 9,e2e3 f6f2,630,attackingf2f7 mate matein1 onemove opening,e3 Qxf2#
+0Ycna,rnbqk2r/pp2bppp/2p2n2/3pN1B1/2PP4/1B3Q2/PP3PPP/RN2K2R b KQkq - 0 9,f6e4 f3f7,633,attackingf2f7 mate matein1 onemove opening,Ne4 Qxf7#
+07Tx6,rn1qkb1r/pp3p1b/2p1pnpp/4N3/2BPN3/5Q2/PPP2PPP/R1B1K2R b KQkq - 1 11,f6e4 f3f7,638,attackingf2f7 mate matein1 onemove opening,Nxe4 Qxf7#
+0gGvM,r1bqk2r/pppp1ppp/2n5/2bQP3/2B1n3/2N2N2/PP3PPP/R1B1K2R b KQkq - 2 8,e4c3 d5f7,639,attackingf2f7 mate matein1 onemove opening,Nxc3 Qxf7#
+0ACj9,2r2rk1/1p2n1p1/5q2/p6Q/2p1p2P/2PbP1B1/P2N1PP1/3RK2R w K - 1 28,g3e5 f6f2,641,attackingf2f7 mate matein1 middlegame onemove,Be5 Qxf2#
+00LUZ,rnb1k1nr/1ppp1ppp/8/p1bPp3/4P2q/2PB4/PP3PPP/RNBQK1NR w KQkq - 3 6,g1f3 h4f2,646,attackingf2f7 mate matein1 onemove opening,Nf3 Qxf2#
+0Tlsi,3qk1nr/1R1b1pp1/4p2p/1B1pP1PQ/3P4/r7/3n1PP1/4K2R b Kk - 1 18,d7b5 h5f7,647,attackingf2f7 mate matein1 middlegame onemove,Bxb5 Qxf7#
+0BSBk,r2qkbnr/pppb1ppp/8/4p2Q/2B1Pp2/3P4/PPP3PP/RNB2RK1 b kq - 3 8,f8d6 h5f7,656,attackingf2f7 mate matein1 onemove opening,Bd6 Qxf7#
+0T1J8,rn1qkb1r/1p3pp1/p3p2p/3pP3/3P4/2N2Q1P/PPP3P1/R1B2RK1 b kq - 0 12,b8c6 f3f7,657,attackingf2f7 mate matein1 middlegame onemove,Nc6 Qxf7#
+0YEb0,r1b1k2r/pp3pbp/1q1p2p1/4p3/2BNP1n1/2P5/PP3PPP/R1BQK2R w KQkq - 0 12,d4b5 b6f2,658,attackingf2f7 mate matein1 middlegame onemove,Nb5 Qxf2#
+0WiR4,rnb1k2r/pp1p1ppp/1q2pn2/2b5/5B2/5N1P/PPP1PPP1/RN1QKB1R w KQkq - 0 6,b1d2 c5f2,666,attackingf2f7 mate matein1 onemove opening,Nbd2 Bxf2#
+0eRoo,r1bqkb1r/ppppnpp1/2n4p/4P3/2Bp4/1QP2N2/PP3PPP/RNB2RK1 b kq - 2 8,c6a5 c4f7,668,attackingf2f7 mate matein1 onemove opening,Na5 Bxf7#
+0oKMj,r1bqkbnr/3p1pp1/p1n1p2p/1pp3NQ/4P3/1B1P4/PPP2PPP/RNB1K2R b KQkq - 1 7,g8f6 h5f7,669,attackingf2f7 mate matein1 middlegame onemove,Nf6 Qxf7#
+0K368,r1bqk2r/pp3p2/2n5/3p2p1/3PB3/BQP1n1P1/P3N2P/R4RK1 b kq - 1 16,d5e4 b3f7,672,attackingf2f7 mate matein1 middlegame onemove,dxe4 Qxf7#
+0TSqh,rn1qkb1r/pppbpppp/5n2/4N3/2Q5/8/PP1PPPPP/RNB1KB1R b KQkq - 2 5,b8c6 c4f7,676,attackingf2f7 mate matein1 onemove opening,Nc6 Qxf7#
+0P3if,r2qkb1r/ppp2p1p/2np3p/3Q4/2B1P1b1/2N2N2/PP3PPP/R4RK1 b kq - 1 9,g4f3 d5f7,680,attackingf2f7 mate matein1 middlegame onemove,Bxf3 Qxf7#
+0fWCk,r1bqk2r/pppp1ppp/8/4p3/2B1P1n1/5Q2/PPPP1bPP/RNB1R2K b kq - 1 9,f2e1 f3f7,683,attackingf2f7 mate matein1 onemove opening,Bxe1 Qxf7#
+0acZr,r2qkbnr/p1pbpp1p/1p1P2p1/8/2B1P3/1Q3P1P/PP3P2/RNB1K2R b KQkq - 0 10,c7d6 c4f7,690,attackingf2f7 mate matein1 onemove opening,cxd6 Bxf7#
+0b6qx,r2qkbnr/pppb1ppp/2B5/8/8/4PQ2/PPPP2PP/RNB2RK1 b kq - 0 8,d7c6 f3f7,692,attackingf2f7 mate matein1 onemove opening,Bxc6 Qxf7#
+0WAMi,r1b1k2r/1pp2ppp/p1p2n2/2b1N3/3qP3/2NP4/PPP2PPP/R1BQK2R w KQkq - 1 8,e5f3 d4f2,697,attackingf2f7 mate matein1 onemove opening,Nf3 Qxf2#
+0SOpC,r1bqk1r1/ppp2pp1/2nbp2p/4N1Bn/3P4/2NB1Q2/PPP2PPP/R4RK1 b q - 12 13,h6g5 f3f7,711,attackingf2f7 mate matein1 middlegame onemove,hxg5 Qxf7#
+0BFMM,1r1qkb1r/ppp1pppp/5n2/4P3/2B3b1/1Q2P3/PP3PPP/RNB1K2R b KQk - 0 8,f6d7 c4f7,715,attackingf2f7 mate matein1 onemove opening,Nd7 Bxf7#
+0cSmr,rnbqkbnr/ppp2pp1/3p3p/4p2Q/2B1P3/2N5/PPPP1PPP/R1B1K1NR b KQkq - 1 4,g8f6 h5f7,718,attackingf2f7 mate matein1 onemove opening,Nf6 Qxf7#
+0XVL2,r2qkb1r/pp1b1ppp/4p3/2p1P3/2B5/2P2Q2/P1PP2PP/R1B2RK1 b kq - 2 11,d7c6 f3f7,734,attackingf2f7 mate matein1 middlegame onemove,Bc6 Qxf7#
+08svO,r1bqkbnr/1p1p1pp1/p6p/2pQ4/2B1P3/8/PPP2PPP/RNB2RK1 b kq - 1 8,g8f6 d5f7,734,attackingf2f7 mate matein1 onemove opening,Nf6 Qxf7#
+0jjXk,r1bqk2r/pp2ppbp/5np1/2p1N3/2Q5/2N5/PPPP1PPP/R1B2RK1 b kq - 0 10,f6h5 c4f7,735,attackingf2f7 mate matein1 onemove opening,Nh5 Qxf7#
+0gSkH,r1b2rk1/pp1pb1p1/2n1pq1p/2p5/2P5/P1N1P3/1P3PPP/R2QKBNR w KQ - 1 10,f1d3 f6f2,735,attackingf2f7 mate matein1 onemove opening,Bd3 Qxf2#
+0LuDE,rnb1k2r/pp3ppp/1q2pn2/2bp4/8/1PP2N2/PB2PPPP/RN1QKB1R w KQkq - 5 8,b1d2 c5f2,744,attackingf2f7 mate matein1 onemove opening,Nbd2 Bxf2#
+0lJ8A,r2qk2r/pp3ppp/1n2p3/2b1P3/3N4/5Q2/PPP3PP/R1B2R1K b kq - 2 13,c5d4 f3f7,746,attackingf2f7 mate matein1 middlegame onemove,Bxd4 Qxf7#
+0ino8,rn2k1nr/1pp2p2/1b1p1q1p/pP1Pp3/2P1P1p1/P1N2B2/5PPP/R1BQK2R w KQkq - 0 12,f3g4 f6f2,746,attackingf2f7 mate matein1 middlegame onemove,Bxg4 Qxf2#
+0briT,r2qk2r/pp3ppp/2nbpn2/3pN3/3PN3/P4Q1P/1P2BPP1/R1B1K2R b KQkq - 0 11,f6e4 f3f7,751,attackingf2f7 mate matein1 onemove opening,Nxe4 Qxf7#
+06n5T,r1b1r1k1/ppp2pp1/3p1q1p/2b1p1n1/4P1P1/2PP1N1P/PP1N1P2/R1BQK2R w KQ - 7 14,f3g5 f6f2,754,attackingf2f7 mate matein1 onemove opening,Nxg5 Qxf2#
+0KGwM,rnb1k1n1/pppp1pp1/8/2b1p3/2P4q/3P4/PP2PP1P/RNBQKB1R w KQq - 1 7,e2e4 h4f2,764,attackingf2f7 mate matein1 onemove opening,e4 Qxf2#
+0gcpH,rnb1k2r/pp3ppp/1qpp1n2/2b1p1B1/4P3/2PP1N2/PP1N1PPP/R2QKB1R w KQkq - 1 7,g5f6 c5f2 e1e2 b6e3,770,attackingf2f7 mate matein2 opening short,Bxf6 Bxf2+ Ke2 Qe3#
+0aMis,r1b1k3/ppp2qpp/2n5/2bPp3/8/8/PPPP1PPP/RNBQK2R w KQq - 0 10,d5c6 f7f2,770,attackingf2f7 mate matein1 middlegame onemove,dxc6 Qxf2#
+0M8lm,r2qk2r/pp2bpp1/4pn1p/1B6/3p4/2P2QNP/PP4P1/R4RK1 b kq - 1 15,f6d7 f3f7,772,attackingf2f7 mate matein1 middlegame onemove,Nd7 Qxf7#
+0KHmN,rnb1k2r/pp3pbp/1qp3p1/4p3/4P1n1/2NB1N2/PPPB1PPP/R2QK2R w KQkq - 2 10,h2h3 b6f2,779,attackingf2f7 mate matein1 onemove opening,h3 Qxf2#
+0ggDk,rn1qkb1r/pppb1ppp/8/4N3/8/1Qn1P3/PP1P1PPP/R1B1KB1R b KQkq - 0 8,b8c6 b3f7,782,attackingf2f7 mate matein1 onemove opening,Nc6 Qxf7#
+05uBb,r2qkb1r/pp3ppp/2n1p3/3pn1N1/3N1Q2/8/PPP2PPP/R1B2RK1 b kq - 1 12,e5g6 f4f7,785,attackingf2f7 mate matein1 onemove opening,Ng6 Qxf7#
+0R2A5,r1b1kb1r/ppp1pppp/2n5/2q3P1/6n1/5N2/PP1PPPBP/RNBQK2R w KQkq - 4 7,h2h3 c5f2,787,attackingf2f7 mate matein1 onemove opening,h3 Qxf2#
+0I8Af,rnb1k1nr/pppp1ppp/4pq2/2b5/P7/N3P3/1PPP1PPP/R1BQKBNR w KQkq - 3 4,e3e4 f6f2,788,attackingf2f7 mate matein1 onemove opening,e4 Qxf2#
+04pCb,r2qkb1r/pppnpppp/2n5/1B6/3P4/2N2Q1P/PPP3P1/R1B2RK1 b kq - 4 9,c6d4 f3f7,788,attackingf2f7 mate matein1 onemove opening,Nxd4 Qxf7#
+0C1uH,r1b1k2r/ppp2pp1/1bp2q1p/8/4P3/2PP4/PP2BPPP/RN1QK2R w KQkq - 0 10,b1d2 f6f2,791,attackingf2f7 mate matein1 middlegame onemove,Nd2 Qxf2#
+06lDi,3rk1nr/p1p2ppp/1p6/8/2Q1P3/4PRP1/PqP3BP/RN5K b k - 0 17,b2a1 c4f7,802,attackingf2f7 mate matein1 middlegame onemove,Qxa1 Qxf7#
+0ftmy,r2qk2r/ppp2pp1/3p3p/6Pn/2B1P3/2NP2B1/PPP4K/R4Q2 b kq - 0 15,h5g3 f1f7,811,attackingf2f7 mate matein1 middlegame onemove,Nxg3 Qxf7#
+0k3CP,r1bqk2r/1p1nbpp1/p3p2p/3pP3/2pP4/2P1PQ2/PP1N2PP/RBB2RK1 b kq - 2 12,b7b5 f3f7,813,attackingf2f7 mate matein1 onemove opening,b5 Qxf7#
+0PH3D,r2qkb1r/pppnpppp/8/1B1P4/3n4/2N5/PP3QPP/R1B2RK1 b kq - 5 12,d4b5 f2f7,814,attackingf2f7 mate matein1 onemove opening,Nxb5 Qxf7#
+0EzHM,r2qkb1r/pp1b1p1p/4p1p1/2ppP3/3P4/PP2PQ2/1BP3PP/RN3RK1 b kq - 1 13,f8g7 f3f7,814,attackingf2f7 mate matein1 middlegame onemove,Bg7 Qxf7#
+01J8c,r1bqk2r/pp2bpp1/2p1pn1p/4N3/3PNQ2/2P3P1/PP3PBP/R3K2R b KQkq - 4 13,f6e4 f4f7,819,attackingf2f7 mate matein1 middlegame onemove,Nxe4 Qxf7#
+0CH5T,rn1qkb1r/1p3ppp/p2p4/3Qp3/2B1P3/1N6/PPP2PPP/R3K2R b KQkq - 0 11,b8c6 d5f7,821,attackingf2f7 mate matein1 middlegame onemove,Nc6 Qxf7#
+04NfX,rn2k1nr/p1pp1p2/4p3/1p5p/4P1Pq/5Q2/PPPP2KP/RNB2R2 b kq - 1 11,h5g4 f3f7 e8d8 f7f8,821,attackingf2f7 mate matein2 middlegame short,hxg4 Qxf7+ Kd8 Qf8#
+06FBX,rnb1k2r/pp3ppp/4p3/3p4/4nq1P/PN2BNb1/1PP1PPP1/R2QKB1R w KQkq - 3 11,e3f4 g3f2,822,attackingf2f7 mate matein1 onemove opening,Bxf4 Bxf2#
+0e5Zd,r2qk1n1/1p1b1p2/p2p1bp1/3Qp3/P1B1P3/4BN2/1PP2PP1/R3K3 b Qq - 0 15,d7c6 d5f7,826,attackingf2f7 mate matein1 middlegame onemove,Bc6 Qxf7#
+0Vy92,r1bqk2r/p1p1bppp/1pP1p3/1P1nN1B1/2pP4/2N1PQ2/P4PPP/R3K2R b KQkq - 2 13,e7g5 f3f7,832,attackingf2f7 mate matein1 middlegame onemove,Bxg5 Qxf7#
+00B2k,r4rk1/pbp3pp/1p1pp3/6B1/2PPp2q/3nP2P/PP3P2/R2QKBR1 w Q - 8 16,f1d3 h4f2,833,attackingf2f7 mate matein1 middlegame onemove,Bxd3 Qxf2#
+05NlO,N1bk3r/pp1p1ppp/2n5/2b1P3/4P3/1RP2N2/q4PPP/3QKB1R w K - 1 15,f1c4 a2f2,837,attackingf2f7 mate matein1 middlegame onemove,Bc4 Qxf2#
+0DQ9x,r1b3nr/ppp1kBpp/2np1q2/2b1p1N1/4P3/3P4/PPP2PPP/RNBQK2R w KQ - 1 7,b1c3 f6f2,837,attackingf2f7 mate matein1 onemove opening,Nc3 Qxf2#
+06Hob,r1bqk2r/ppp2ppp/8/2bnp1N1/8/1PN2Q2/1PPP1PPP/R1B1K2R b KQkq - 1 9,d5c3 f3f7,837,attackingf2f7 mate matein1 onemove opening,Nxc3 Qxf7#
+0YzpR,r2qkbnr/pppb1p1p/3p2p1/6N1/2QPP3/8/PP3PPP/RNB1K2R b KQkq - 1 9,f8g7 c4f7,845,attackingf2f7 mate matein1 onemove opening,Bg7 Qxf7#
+0kBeI,r1bqk1nr/1p1pppbp/p1n3p1/8/1PB1P3/2P2Q2/3P1PPP/RNB1K1NR b KQkq - 1 7,b7b5 f3f7,848,attackingf2f7 mate matein1 onemove opening,b5 Qxf7#
+0RSVk,1r1qk1r1/ppp2p2/2nN3p/2P1p3/4P2b/1Q1PP3/PP1N2P1/R4RK1 b - - 0 18,c7d6 b3f7,851,attackingf2f7 mate matein1 middlegame onemove,cxd6 Qxf7#
+0iN4Z,rn1k2nr/ppNb1ppp/5q2/2b1p3/8/2N5/PPP2PPP/R1BQKB1R w KQ - 1 9,c7a8 f6f2,854,attackingf2f7 mate matein1 onemove opening,Nxa8 Qxf2#
+0nda1,r1bqkb1r/pp1npppp/2p2n2/4N3/2BPpB2/8/PPP2PPP/RN1QK2R b KQkq - 3 6,d7b6 c4f7,860,attackingf2f7 mate matein1 onemove opening,Nb6 Bxf7#
+0bzAT,r2qkb1r/pp3pp1/3p1n2/4P1Np/4P1bP/1QP5/PP4P1/RNB1K2R b KQkq - 0 13,d6e5 b3f7,863,attackingf2f7 mate matein1 middlegame onemove,dxe5 Qxf7#
+0AOTV,rn1qkbnr/p2ppppp/1p6/3Q4/2B5/5N2/PPP2PPP/R1B1K2R b KQkq - 0 8,b8c6 d5f7,865,attackingf2f7 mate matein1 onemove opening,Nc6 Qxf7#
+0OwNq,r1bqkb1r/pppp1ppp/2n5/3QP3/2B1n3/2p2N2/PP3PPP/RNB1K2R b KQkq - 1 7,c3b2 d5f7,866,attackingf2f7 mate matein1 onemove opening,cxb2 Qxf7#
+07aEc,r1b1k2r/4Nppp/pq6/1p2p3/1Pp1P1n1/PBN5/2PB1PPP/1R1QK2R w Kkq - 1 15,e7d5 b6f2,866,attackingf2f7 mate matein1 middlegame onemove,Ned5 Qxf2#
+0bwGd,r3k1nr/1pp2ppp/pbp3b1/4N3/1P1qP1P1/P1NP3P/2P2P2/R1BQK2R w KQkq - 1 12,e5g6 d4f2,871,attackingf2f7 mate matein1 middlegame onemove,Nxg6 Qxf2#
+0G9AQ,r1b1kb1r/pp2pppp/2n5/2qp4/4nB2/2P2N2/PP1NPPPP/R2QKB1R w KQkq - 0 8,d2b3 c5f2,872,attackingf2f7 master mate matein1 onemove opening,Nb3 Qxf2#
+0VtEW,r2qk2r/pp3ppp/2b1p3/2pnP3/3p4/1P1PPQ2/PBP3PP/RN3RK1 b kq - 2 12,d5e3 f3f7,875,attackingf2f7 mate matein1 middlegame onemove,Nxe3 Qxf7#
+0Ku0W,r1b1k1r1/ppp2p1p/1b1p2qp/4p3/2B1P2N/1QPP3P/PP3PP1/R4RK1 b q - 2 13,g6g5 c4f7 e8d8 f7g8,876,advantage attackingf2f7 fork middlegame short,Qg5 Bxf7+ Kd8 Bxg8
+0lg4L,rnb1kbnr/pppp1ppp/4p3/4P1N1/8/5Q2/PP2KPPP/RN5q b kq - 1 8,h1h2 f3f7 e8d8 f7f8,883,attackingf2f7 deflection mate matein2 middlegame short,Qxh2 Qxf7+ Kd8 Qxf8#
+0Qgms,r2qk2r/1pp2pb1/p1np3p/8/2BPPQbp/1P3N2/PBP3P1/2KR3R b kq - 0 15,g4f3 f4f7,885,attackingf2f7 mate matein1 middlegame onemove,Bxf3 Qxf7#
+0SDvs,r2qk2r/ppp2pp1/1b1p3p/4N2Q/2B1P3/2N4P/PPn1KP2/R6R b kq - 1 15,d6e5 h5f7,887,attackingf2f7 mate matein1 middlegame onemove,dxe5 Qxf7#
+05aTL,rn1qkbnr/3ppppp/2p5/p7/1PB5/1Q3P2/PB1P1PPP/RN2K2R b KQkq - 1 7,a5b4 c4f7,887,attackingf2f7 mate matein1 onemove opening,axb4 Bxf7#
+0JygZ,r1b2rk1/1p1p2pp/1qn1p3/p4p2/2PPn3/1PB2NP1/P4PBP/2RQK2R w K - 0 13,d4d5 b6f2,895,attackingf2f7 mate matein1 middlegame onemove,d5 Qxf2#
+06Swt,2rqk2r/Q4ppp/2pb4/2P1pb2/8/1B1n1P2/PP4PP/R1B2KNR b k - 1 16,d6c5 a7f7,897,attackingf2f7 mate matein1 onemove opening,Bxc5 Qxf7#
+062Xc,2rqk1nr/Q2b1ppp/4p3/1B1pN3/3P4/2P1P3/P2K1PPP/n1B4R b k - 0 15,d7b5 a7f7,900,attackingf2f7 mate matein1 middlegame onemove,Bxb5 Qxf7#
+0Wjsq,rn1qkb1r/ppp1pppp/5n2/4Nb2/2B1p3/2N5/PPPP1PPP/R1BQK2R b KQkq - 5 5,b8c6 c4f7,900,attackingf2f7 mate matein1 onemove opening,Nc6 Bxf7#
+0erxu,rnbqkbnr/5ppp/p2pP3/1pp4Q/2B1P3/8/PPPP2PP/RNB1K1NR b KQkq - 0 6,b5c4 h5f7,905,attackingf2f7 mate matein1 onemove opening,bxc4 Qxf7#
+0C0te,1r1qkbnr/p1pppp1p/np4p1/4Nb2/2PP4/PN1B1Q2/1P3PPP/R1B1K2R b KQk - 5 11,f5d3 f3f7,908,attackingf2f7 mate matein1 onemove opening,Bxd3 Qxf7#
+0ZaxV,r1bqkb1r/p4ppp/4p3/3pP3/3p4/2N2Q2/PPP3PP/R1B2RK1 b kq - 1 12,d4c3 f3f7,908,attackingf2f7 mate matein1 middlegame onemove,dxc3 Qxf7#
+0R7qV,r3kb1r/p1p2pp1/b1p5/5q2/3Pp1n1/2N1P1Pp/PP1NQP1P/R1B1K2R w KQkq - 2 14,e2a6 f5f2 e1d1 g4e3,911,attackingf2f7 master mate matein2 opening short,Qxa6 Qxf2+ Kd1 Nxe3#
+0NoVn,rn1qkbnr/p1pb1ppp/1p6/3QN3/8/8/PP1PPPBP/RNB1K2R b KQkq - 0 8,c7c6 d5f7,912,attackingf2f7 mate matein1 onemove opening,c6 Qxf7#
+076nr,rnb1k1nr/ppp2ppp/3p4/2b1p3/2P3Pq/7P/PP1PPPB1/RNBQK1NR w KQkq - 1 5,g1f3 h4f2,920,attackingf2f7 mate matein1 onemove opening,Nf3 Qxf2#
+0Bw68,r1bqk1nr/pp2bnQp/2pp4/8/4P3/1B6/PPP2PPP/RNB1K2R b KQkq - 0 9,e7f6 g7f7,920,attackingf2f7 mate matein1 onemove opening,Bf6 Qxf7#
+0iqqd,r2qkb1r/ppp2ppp/2np1n2/4p3/2B1P1b1/1QPP1N2/PP3PPP/RNB1K2R b KQkq - 2 6,g4f3 c4f7 e8d7 b3e6,922,attackingf2f7 mate matein2 opening short,Bxf3 Bxf7+ Kd7 Qe6#
+0pB7n,rn2k2r/ppp2ppp/4bn2/2b5/2Pq4/1PN5/P2P1PPP/R1BQKBNR w KQkq - 3 7,g1f3 d4f2,924,attackingf2f7 mate matein1 onemove opening,Nf3 Qxf2#
+0jNgN,r1b1k2r/ppp2pp1/1b1p1q1p/3Pn3/2B1P3/5N1P/PPP2PP1/RN1QK2R w KQkq - 1 12,f3e5 f6f2,930,attackingf2f7 mate matein1 onemove opening,Nxe5 Qxf2#
+0QfPm,rnbqk2r/ppp2ppp/1b1p4/3QP3/2B1n3/5N2/PPP2PPP/RNB2RK1 b kq - 1 7,e4f2 d5f7,931,attackingf2f7 mate matein1 onemove opening,Nxf2 Qxf7#
+0mIji,rn3r1k/1p3p2/p4qpP/2b1p1n1/P1N4P/3P1N2/1PP2P2/R2QK2R w KQ - 0 18,f3g5 f6f2,934,attackingf2f7 mate matein1 middlegame onemove,Nxg5 Qxf2#
+05m63,r2qkbnr/pp1bpppp/2np4/8/2B1P3/1Q6/PPP2PPP/RNB1K1NR b KQkq - 6 7,c6d4 c4f7,935,attackingf2f7 mate matein1 onemove opening,Nd4 Bxf7#
+0M3FK,r1b2rk1/p1B3pp/1pn1pq2/3pn3/8/2PBPN2/PP3PPP/R2QK2R w KQ - 2 13,f3e5 f6f2,936,attackingf2f7 mate matein1 onemove opening,Nxe5 Qxf2#
+0amYt,r2qkb1r/1p1n1ppp/p1b2n2/1Np5/2B5/1QN1P3/PP3PPP/R1B2RK1 b kq - 4 11,a6b5 c4f7 e8e7 b3e6,937,attackingf2f7 mate matein2 opening short,axb5 Bxf7+ Ke7 Qe6#
+0iWzy,r1b2rk1/pppp1qp1/2n4p/4P3/8/3BB3/PPP2PPR/RN1QK3 w Q - 0 11,e3h6 f7f2,937,attackingf2f7 mate matein1 onemove opening,Bxh6 Qxf2#
+0VYf6,rnbqk2r/pp2ppbp/6p1/3pN3/2BP4/5Q2/PPP2PPP/R1B1K2R b KQkq - 1 9,d5c4 f3f7,939,attackingf2f7 mate matein1 onemove opening,dxc4 Qxf7#
+0EGMz,r4rk1/pp1n2p1/3Q3p/2p1p2b/4P2q/1P5N/PBP2n2/R3KB1R w KQ - 0 19,h3f2 h4f2,939,attackingf2f7 mate matein1 middlegame onemove,Nxf2 Qxf2#
+0C4T0,r1b1kb2/pppp2p1/2n3Np/2q1p3/2B1n3/8/PPPP1PPP/RNBQK2R w KQq - 2 8,d2d3 c5f2,939,attackingf2f7 mate matein1 onemove opening,d3 Qxf2#
+0JyrL,8/1p3rk1/p5p1/3Q3p/2P1p3/1P2PqP1/P2R1P1P/4K3 w - - 0 31,d2d1 f3f2,940,attackingf2f7 endgame mate matein1 onemove,Rd1 Qxf2#
+06d8S,r1bqk2r/ppppnppp/8/4b2Q/2BNP3/8/PPP2PPP/RN2K2R b KQkq - 3 8,e5d4 h5f7,942,attackingf2f7 mate matein1 onemove opening,Bxd4 Qxf7#
+0Ndub,rn2k2r/ppp2ppp/5n2/2b2q2/8/P1N5/1PPN1PPP/R1BQKB1R w KQkq - 0 12,f1d3 f5f2,943,attackingf2f7 mate matein1 onemove opening,Bd3 Qxf2#
+051Wd,r2qk2r/pp3p1p/2n1p1pB/3pN3/3Pn3/4PQ2/P4PPP/R4RK1 b kq - 3 15,e4d2 f3f7,944,attackingf2f7 mate matein1 middlegame onemove,Nd2 Qxf7#
+0Jfvm,r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5Q2/PPPPNPPP/RNB1K2R b KQkq - 5 4,f6e4 f3f7,947,attackingf2f7 mate matein1 onemove opening,Nxe4 Qxf7#
+0fWso,r1bqk2r/p1R2ppp/4p3/1P6/1b1PnQ2/5N2/1P1N1PPP/4KB1R b Kkq - 3 12,e4d2 f4f7,952,attackingf2f7 mate matein1 middlegame onemove,Nxd2 Qxf7#
+0jAe4,r2qkb1r/ppp2ppp/2n4B/8/2BP4/1QN2b2/PP3PPP/R3K2R b KQkq - 0 9,g7h6 c4f7 e8d7 b3e6,955,attackingf2f7 mate matein2 middlegame short,gxh6 Bxf7+ Kd7 Qe6#
+0p2jq,rnb3k1/pppp2pp/8/2q5/1bP2rn1/4PN2/P2N1PPP/1R1QKB1R w K - 0 12,e3f4 c5f2,955,attackingf2f7 mate matein1 onemove opening,exf4 Qxf2#
+0lvmt,r1b1k2r/pp1p1ppp/1q2pn2/1Nb1n3/5B2/2N5/PPP2PPP/R2QKB1R w KQkq - 6 9,f4e5 c5f2 e1d2 b6e3,957,attackingf2f7 mate matein2 opening short,Bxe5 Bxf2+ Kd2 Qe3#
+00z6Y,r3k2r/1pp5/p1b1pq1b/3p2Np/3P1BnP/8/PPP2PP1/RN1QK2R w KQkq - 0 14,f4e5 f6f2,957,attackingf2f7 mate matein1 middlegame onemove,Be5 Qxf2#
+0cHvv,r1b1k1nr/pppp2pp/5q2/2b1n3/8/2N2N2/PPPBPPPP/R2QKB1R w KQkq - 2 7,f3e5 f6f2,957,attackingf2f7 mate matein1 onemove opening,Nxe5 Qxf2#
+0MP8k,rn1qk1nr/pp3pp1/3bp1p1/3pN3/3P4/2N2Q2/PPP2PPP/R1B1K2R b KQkq - 3 9,b8c6 f3f7,961,attackingf2f7 mate matein1 onemove opening,Nc6 Qxf7#
+09DgS,r3kb1r/pp1n1ppp/2p2q2/8/2BpP3/5R1P/PPP3P1/RN1Q2K1 b kq - 0 11,f6g6 c4f7 g6f7 f3f7,962,advantage attackingf2f7 fork middlegame short,Qg6 Bxf7+ Qxf7 Rxf7
+0i7z4,rn2k2r/pbpp1ppp/1p2pq2/8/3Pn3/PP2PN2/1BPbBPPP/1R1QK2R w Kkq - 0 10,f3d2 f6f2,963,attackingf2f7 mate matein1 onemove opening,Nxd2 Qxf2#
+048dz,r1b1kb1r/p1qnpppp/2p5/4p1N1/1p1P1Q2/1BN5/PPP2PPP/R3K2R b KQkq - 0 11,e5f4 b3f7 e8d8 g5e6,965,attackingf2f7 mate matein2 middlegame short,exf4 Bxf7+ Kd8 Ne6#
+0Sibm,r2qkb1r/pp2pppp/2n2n2/4N3/2BP2b1/8/PP3PPP/RNBQK2R b KQkq - 0 8,g4d1 c4f7,966,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0Wf33,r1b1k1nr/ppp1nNpp/5q2/2b1p3/2B5/3P4/PPP2PPP/RNBQK2R w KQkq - 1 9,f7h8 f6f2,966,attackingf2f7 mate matein1 onemove opening,Nxh8 Qxf2#
+0WIC9,r2qkb1r/ppp2pp1/2np1n1p/4p3/2BPP1b1/1QP2N2/PP3PPP/RNB2RK1 b kq - 4 7,g4f3 c4f7 e8d7 b3e6,966,attackingf2f7 master mate matein2 opening short,Bxf3 Bxf7+ Kd7 Qe6#
+0HPrn,r2qk2r/pp1n1pp1/3bp3/8/3PP3/2P1BQ1b/PP1N2NP/R4RK1 b kq - 2 16,h3g2 f3f7,971,attackingf2f7 mate matein1 middlegame onemove,Bxg2 Qxf7#
+0b3JR,r1b1kb1r/pppp1ppp/2N5/4P3/2B4q/8/PPP2nPP/RNBQ1RK1 b kq - 2 8,f2d1 c4f7,974,attackingf2f7 mate matein1 onemove opening,Nxd1 Bxf7#
+0HYZG,rn1qkb1r/ppp2ppp/5n2/4Nb2/8/1QPp4/PP3PPP/R1B1KBNR b KQkq - 2 7,b7b6 b3f7,975,attackingf2f7 mate matein1 onemove opening,b6 Qxf7#
+0DI2l,r2qk1nr/ppp2pb1/3p3p/6pQ/2BnPN2/8/PPP3PP/R1B2RK1 b kq - 0 11,g8f6 h5f7,975,attackingf2f7 mate matein1 onemove opening,Nf6 Qxf7#
+0Hyzs,r2qkbnr/ppp2ppp/2np4/8/2BPP3/5Q2/PP3PPP/RNB1K2R b KQkq - 0 7,c6d4 f3f7,978,attackingf2f7 mate matein1 onemove opening,Nxd4 Qxf7#
+0KiWD,r2qkbnr/ppp2ppp/2np4/4p3/2B1PPb1/1QP2N2/PP4PP/RNB1K2R b KQkq - 4 7,g4f3 c4f7 e8d7 b3e6,980,attackingf2f7 master mate matein2 middlegame short,Bxf3 Bxf7+ Kd7 Qe6#
+0khDH,r1bqkb1r/pp1p1pp1/2n1Pn1p/2p3N1/2B5/8/PPPPQ1PP/RNB1K2R b KQkq - 0 8,h6g5 e6f7,985,advancedpawn attackingf2f7 doublecheck mate matein1 onemove opening,hxg5 exf7#
+0PAkl,r2qk2r/pbpp1pQ1/2n4p/4pP1B/1p2P2b/2PP4/PP1N2P1/R1B2RK1 b kq - 0 15,h4f6 g7f7,986,attackingf2f7 mate matein1 middlegame onemove,Bf6 Qxf7#
+0PwfD,r2qkb1r/3bppp1/p1np1N1p/6N1/1p6/1B6/PPP2PPP/R2QK2R b KQkq - 1 13,g7f6 b3f7,988,attackingf2f7 mate matein1 onemove opening,gxf6 Bxf7#
+0oFge,r1b1k2r/ppp2ppp/2n2q2/2bp4/2P1p3/1PN3P1/P2PPPBP/R2QK1NR w KQkq - 2 8,c3d5 f6f2,988,attackingf2f7 mate matein1 onemove opening,Nxd5 Qxf2#
+0oQdF,r2qk2r/pQ3ppp/1n2p3/2p1P3/2Pn4/2N5/PP1P2PP/R1B2RK1 b kq - 0 14,b6c4 b7f7,990,attackingf2f7 mate matein1 middlegame onemove,Nxc4 Qxf7#
+02TTi,r1b1k2r/ppp2pp1/2p2n2/2b1N2p/3qP3/2N4P/PPPP1PP1/R1BQK2R w KQkq - 1 8,e5f3 d4f2,990,attackingf2f7 mate matein1 onemove opening,Nf3 Qxf2#
+0nqfN,r3kbnr/pp3ppp/8/3BN1B1/4P3/3P4/PP2KPbP/n5NR b kq - 0 13,g2h1 d5f7,992,attackingf2f7 mate matein1 middlegame onemove,Bxh1 Bxf7#
+0cxtq,rn2kb1r/1b3ppp/p1p1pn2/qp2N1B1/2pPN3/4PQ2/PP3PPP/R2K1B1R b kq - 3 10,f6e4 f3f7,994,attackingf2f7 master mate matein1 middlegame onemove,Nxe4 Qxf7#
+0ceNh,2r2rk1/p2b1pbp/nq4p1/3PB3/2p1n3/Pp3N2/1P2BPPP/RN1QK2R w KQ - 0 18,e5g7 b6f2,997,attackingf2f7 mate matein1 middlegame onemove,Bxg7 Qxf2#
+0OOS6,r1b1k2r/pppp1ppp/5q2/n1b1p3/2B1P3/2NP4/PPP2PPP/R2QK1NR w KQkq - 0 7,c3d5 f6f2,1001,attackingf2f7 mate matein1 onemove opening,Nd5 Qxf2#
+0ZhdN,r3kb1r/1b1n1p1p/pqpp2pP/1p2p3/3PPBn1/P1NB1N2/1PP2PP1/R2QK2R w KQkq - 0 14,d4e5 b6f2,1001,attackingf2f7 master mate matein1 middlegame onemove,dxe5 Qxf2#
+0g511,r1b1k1nr/pppp1ppp/6q1/4b1B1/2B1P3/2P2Q2/PP3PPP/RN2K2R b KQkq - 5 10,g6g5 f3f7 e8d8 f7f8,1002,attackingf2f7 mate matein2 opening short,Qxg5 Qxf7+ Kd8 Qf8#
+0IpoC,r1b1k2r/ppp2pp1/2p2q1p/2b5/4P3/3P4/PPP2PPP/RN1QKB1R w KQkq - 0 8,c2c3 f6f2,1006,attackingf2f7 mate matein1 middlegame onemove,c3 Qxf2#
+0DkHq,rn1qkbnr/pp3ppp/3p4/2pQ4/2B1P3/2N2P1P/PPP2P2/R1B1K2R b KQkq - 1 9,b8c6 d5f7,1011,attackingf2f7 mate matein1 onemove opening,Nc6 Qxf7#
+06I3W,r1bqk2r/pppp1pp1/2n4p/3QP3/2B1P2b/6B1/PPP2PPP/RN2K2R b KQkq - 1 9,h4g3 d5f7,1015,attackingf2f7 mate matein1 onemove opening,Bxg3 Qxf7#
+0YtCn,r1bqkbnr/1p1p1ppp/p1n5/2pQ4/2B1P3/5N2/PPP2PPP/RNB1K2R b KQkq - 0 6,g8f6 d5f7,1015,attackingf2f7 mate matein1 onemove opening,Nf6 Qxf7#
+0a6hH,r1b1k2r/pppp1ppp/2n3q1/8/2B1PR1b/3P4/PPP3PP/RN1Q2K1 b kq - 0 10,h4g5 c4f7 e8d8 f7g6,1016,advantage attackingf2f7 fork opening short,Bg5 Bxf7+ Kd8 Bxg6
+0109N,r2qkbnr/1p2pppp/p1n5/4N3/2BP2b1/8/PP3PPP/RNBQ1RK1 b kq - 3 8,g4d1 c4f7,1024,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0TMXR,rn1qk2r/pp3ppp/5b2/3Qp3/2B1P1b1/2N2N2/PP3PPP/R3K2R b KQkq - 0 10,g4f3 d5f7,1025,attackingf2f7 mate matein1 middlegame onemove,Bxf3 Qxf7#
+04XLL,r1b1kb1r/ppp2Npp/2np1q2/4p3/2B1P1n1/2N3P1/PPPP1P1P/R1BQK2R w KQkq - 1 8,f7h8 f6f2,1026,attackingf2f7 mate matein1 onemove opening,Nxh8 Qxf2#
+03YfR,rn1qkbnr/pp2pppp/2p5/4N3/2BP2b1/8/PPP3PP/RNBQK2R b KQkq - 2 6,g4d1 c4f7,1031,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+014gw,r2qkb1r/1p2pppp/p2p1n2/2p1N2b/P1B1P3/3P3P/1PPN1PP1/R1BQ1RK1 b kq - 0 9,h5d1 c4f7,1036,attackingf2f7 mate matein1 middlegame onemove,Bxd1 Bxf7#
+0SS4V,r1b1k1nr/pppp1pp1/5q1p/3Q4/2B1PP2/8/PBP3PP/RN2K2R b KQkq - 0 9,f6b2 d5f7 e8d8 f7f8,1037,attackingf2f7 mate matein2 middlegame short,Qxb2 Qxf7+ Kd8 Qf8#
+0e0Yj,r2qk2r/ppp1bpp1/2np1n1p/4p3/2B1P2B/2PP1Q1P/PP3PP1/RN2K2R b KQkq - 1 9,f6d7 f3f7,1037,attackingf2f7 mate matein1 onemove opening,Nd7 Qxf7#
+08uvj,rn1qk1nr/pp3ppp/2p1p3/8/1b1P4/2NBBQ2/PPP3PP/R4RK1 b kq - 3 9,b4c3 f3f7,1040,attackingf2f7 mate matein1 middlegame onemove,Bxc3 Qxf7#
+0V0oE,r2qkbnr/ppp2pp1/2np3p/4p3/2B1P3/3P1Q1P/PPP2PP1/RNB2RK1 b kq - 0 7,c6d4 f3f7,1040,attackingf2f7 mate matein1 onemove opening,Nd4 Qxf7#
+0TeJt,r2qkbnr/pppnppp1/3p3p/4N2b/2BPP3/7P/PPP2PP1/RNBQK2R b KQkq - 1 6,h5d1 c4f7,1042,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0SOE8,r1b1k1nr/1ppp1ppp/2n5/7Q/2B1P3/1pP1P3/P2NK1PP/q6R b kq - 1 13,a1h1 h5f7 e8d8 f7f8,1043,attackingf2f7 mate matein2 middlegame short,Qxh1 Qxf7+ Kd8 Qf8#
+02EvG,r1b1k1nr/pppp1Npp/4nq2/2b5/2B1P3/8/PPP2PPP/RNBQK2R w KQkq - 1 7,f7h8 f6f2,1044,attackingf2f7 mate matein1 onemove opening,Nxh8 Qxf2#
+0WkBn,r3k1nr/1p3p2/p1q3p1/4p1Bp/P1b1P3/3B1Q2/2P3PP/R4R1K b kq - 3 17,c4d3 f3f7,1045,attackingf2f7 mate matein1 middlegame onemove,Bxd3 Qxf7#
+0HqYd,r1b1kbnr/1ppp1ppp/p7/4q3/1nBNP3/2N2Q2/P1PB1PPP/1R2K2R b Kkq - 1 11,e5d4 f3f7 e8d8 f7f8,1049,attackingf2f7 deflection mate matein2 middlegame short,Qxd4 Qxf7+ Kd8 Qxf8#
+0JaS7,3r2k1/p4ppp/2p2q2/2b5/4r3/2P5/PP2QPPP/R3K2R w KQ - 0 18,e2e4 f6f2,1052,attackingf2f7 endgame mate matein1 onemove,Qxe4 Qxf2#
+0O8hQ,r2qkb1r/ppp2ppp/2np1n2/4p3/2B1P1b1/PQ6/1PPPNPPP/RNB1K2R b KQkq - 2 6,g4e2 c4f7 e8d7 b3e6,1055,attackingf2f7 mate matein2 opening short,Bxe2 Bxf7+ Kd7 Qe6#
+0jDHa,rnbqkb1r/ppp1pppp/5n2/4N3/2B5/8/PPPP1PPP/RNBQK2R b KQkq - 5 5,c8f5 c4f7,1055,attackingf2f7 mate matein1 onemove opening,Bf5 Bxf7#
+0kRYE,r2qk3/pp1nbpp1/2p3r1/3pPQ1p/3P3P/6P1/PPP1N3/RN3RK1 b q - 0 13,e7h4 f5f7,1056,attackingf2f7 mate matein1 middlegame onemove,Bxh4 Qxf7#
+0GdOr,rnb1k1r1/pp3p1p/3bp3/1Ppp4/2P1n2q/P3P3/1B1P1PPP/RN1QKBNR w KQq - 3 9,g1f3 h4f2,1059,attackingf2f7 mate matein1 middlegame onemove,Nf3 Qxf2#
+0oUST,r1b2r1k/pppp2pp/5q2/4p3/2BnP3/P4N2/1PP2PPP/R2QK2R w KQ - 1 12,f3d4 f6f2,1060,attackingf2f7 mate matein1 middlegame onemove,Nxd4 Qxf2#
+0952b,r2qkb1r/p1pbnppp/3Q4/6N1/2B5/2P5/PP1P1PPP/RNB1K2R b KQkq - 0 12,c7d6 c4f7,1062,attackingf2f7 mate matein1 onemove opening,cxd6 Bxf7#
+08ffX,rnb1kbnr/pp1pqp2/2p4p/6NQ/2B1Pp2/2N5/PPPP2PP/R1B1K2R b KQkq - 0 7,e7g5 h5f7 e8d8 f7f8,1064,advantage attackingf2f7 deflection opening short,Qxg5 Qxf7+ Kd8 Qxf8+
+0MGeQ,r2qkbnr/ppp2ppp/2np4/8/2B1Ppb1/1QP2N2/PP1P2PP/RNB1K2R b KQkq - 4 6,g4f3 c4f7 e8d7 b3e6,1066,attackingf2f7 mate matein2 opening short,Bxf3 Bxf7+ Kd7 Qe6#
+0jTk6,rnb1k1nr/pp1p1ppp/4p3/2b5/3NP2q/2N5/PPP2PPP/R1BQKB1R w KQkq - 3 6,d4b5 h4f2,1067,attackingf2f7 mate matein1 onemove opening,Ndb5 Qxf2#
+0mg8z,r2qkb1r/4pppp/p2p1n2/1pp1N3/4P1b1/1BPP4/PP3PPP/RNBQ1RK1 b kq - 0 9,g4d1 b3f7,1068,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0NlvT,2bk3r/qpNp1ppp/2nB4/4p3/1p2n3/8/PPP2PPP/R2QKB1R w KQ - 0 14,f1c4 a7f2,1069,attackingf2f7 mate matein1 middlegame onemove,Bc4 Qxf2#
+09KA8,rn1qkb1r/ppp1pppp/5n2/4N3/2B1P1b1/8/PP1P1PPP/RNBQK2R b KQkq - 4 6,g4d1 c4f7,1073,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+02VFf,r1b1kb1r/pppnqppp/2n5/4P1B1/2Bp4/1Q3N2/PP3PPP/RN3RK1 b kq - 2 9,e7b4 c4f7,1074,attackingf2f7 mate matein1 onemove opening,Qb4 Bxf7#
+0gZ37,r3k2r/ppp2ppp/5qb1/3p4/3nn1P1/P4N1P/1PPB1PB1/R2QK2R w KQkq - 0 14,f3d4 f6f2,1075,attackingf2f7 mate matein1 middlegame onemove,Nxd4 Qxf2#
+0MzMK,rn1qkbnr/pp2pppp/2p5/4N3/2B1P1b1/6N1/PP1P1PPP/R1BQK2R b KQkq - 5 8,g4d1 c4f7,1081,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+03yzm,r1b1k2r/1pp2pp1/p4n1p/4p2P/P1Pp2nR/1P2PqP1/3PNP2/RN1QKB2 w Qkq - 4 16,e2g1 f3f2,1081,attackingf2f7 mate matein1 middlegame onemove,Ng1 Qxf2#
+0jGob,rnb1k2r/ppppnppp/1q6/2b1p1B1/4P3/2NP1N2/PPP2PPP/R2QKB1R w KQkq - 7 6,g5e7 c5f2 e1d2 b6e3,1084,attackingf2f7 mate matein2 opening short,Bxe7 Bxf2+ Kd2 Qe3#
+0HjZR,rnbk3r/ppNp1pp1/7p/2b5/2B1P3/5N2/Pq3PPP/R2QK2R w KQ - 1 11,c7a8 b2f2,1091,attackingf2f7 mate matein1 onemove opening,Nxa8 Qxf2#
+0d9p0,rn1qkb1r/pp2pppp/2p2n2/4N3/2B3b1/2NP4/PPP2PPP/R1BQK2R b KQkq - 2 7,g4d1 c4f7,1092,attackingf2f7 master mate matein1 onemove opening,Bxd1 Bxf7#
+0hn0Z,r2qkb1r/pp2pppp/2n2n2/4N3/3P2b1/1B6/PP3PPP/RNBQK2R b KQkq - 4 8,g4d1 b3f7,1093,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+031G5,r1bqk1r1/ppp2p2/1bnp1n1p/4p1pQ/2B1P2N/2PPB2P/PP3PP1/RN3RK1 b q - 1 10,b6e3 h5f7,1094,attackingf2f7 mate matein1 onemove opening,Bxe3 Qxf7#
+0kvft,2b1k2r/1ppp1ppp/2n5/1B2p3/3qn3/1R6/2PN1PPP/3QK1NR w Kk - 0 15,b5c6 d4f2,1094,attackingf2f7 mate matein1 middlegame onemove,Bxc6 Qxf2#
+0A8Zz,r2qk2r/pbp1bpQp/1p3n2/4Np2/8/4B3/PPPN2PP/R4RK1 b kq - 0 14,h8g8 g7f7,1095,attackingf2f7 mate matein1 middlegame onemove,Rg8 Qxf7#
+0KQ5g,r2qkbnr/ppp1pppp/8/4Nb2/2BP4/2N1p2P/PPQ2PP1/R1B1K2R b KQkq - 0 8,f5c2 c4f7,1095,attackingf2f7 mate matein1 onemove opening,Bxc2 Bxf7#
+0bY5U,1nbqk1nr/r3ppbp/p2p2p1/1pPB4/4PP2/5N2/PPP3PP/RNBQ1RK1 b k - 0 8,d6c5 d5f7 e8f7 d1d8,1097,attackingf2f7 crushing deflection discoveredattack opening short,dxc5 Bxf7+ Kxf7 Qxd8
+0VZGz,rnbqk2r/pppp1ppp/8/2b1P3/2P3n1/5N2/PP2PPPP/RNBQKB1R w KQkq - 3 5,c1d2 c5f2,1099,attackingf2f7 mate matein1 onemove opening,Bd2 Bxf2#
+0br3R,r4r1k/pp5P/3pn1R1/4p3/1P2B2q/2p1P3/P1P2PP1/R2QK3 w Q - 1 21,g6e6 h4f2,1100,attackingf2f7 mate matein1 middlegame onemove,Rxe6 Qxf2#
+07yJ4,r1b2rk1/5ppp/1pN2q2/3p4/1P2n3/4P3/2PB1PPP/1R1QKB1R w K - 1 19,b4b5 f6f2,1101,attackingf2f7 mate matein1 onemove opening,b5 Qxf2#
+0apeM,r1b2k1r/pppp1p1p/2n5/2q2N2/4n3/2N5/PPP2PPP/R2QKB1R w KQ - 0 11,d1g4 c5f2 e1d1 f2d2,1101,attackingf2f7 mate matein2 opening short,Qg4 Qxf2+ Kd1 Qd2#
+003YF,r4rk1/1pp2ppp/p2p4/2bPp3/2P1Pn1q/P1N2B2/1P3P2/R1BQK1R1 w Q - 1 15,c1f4 h4f2,1103,attackingf2f7 mate matein1 middlegame onemove,Bxf4 Qxf2#
+0oW8n,r2qk2r/4nppp/p3p3/np2N3/2pP4/2N1PQ2/1P3PPP/R4RK1 b kq - 0 14,a5b3 f3f7,1104,attackingf2f7 mate matein1 middlegame onemove,Nb3 Qxf7#
+0R8rs,r1bqk2r/pp3p1p/4pnp1/2p1b3/2B1N3/5Q2/PPPP2PP/R1B2RK1 b kq - 3 11,f6e4 f3f7,1108,attackingf2f7 mate matein1 onemove opening,Nxe4 Qxf7#
+0JP1U,r1b1k1nr/pppp1ppp/2n2q2/2b5/3NP3/2N5/PPP2PPP/R1BQKB1R w KQkq - 3 6,d4c6 f6f2,1110,attackingf2f7 mate matein1 onemove opening,Nxc6 Qxf2#
+0pVS7,r2qkb1r/pp2pppp/2np4/2p1N1Pb/2B1P2P/2PP4/PP1N1P2/R1BQK2R b KQkq - 0 11,h5d1 c4f7,1110,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0CMpW,rn1qk1nr/pppb1pb1/7p/3PB3/2B5/2P2Q2/PP4PP/RN3RK1 b kq - 0 12,g7e5 f3f7,1112,attackingf2f7 mate matein1 onemove opening,Bxe5 Qxf7#
+0JMHi,r2qkb1r/ppp1pppp/5n2/4N3/1PB3b1/4P3/P2P1PPP/RNBQ1RK1 b kq - 0 7,g4d1 c4f7,1118,attackingf2f7 master mate matein1 onemove opening,Bxd1 Bxf7#
+0cmCX,rnb1k1nr/pp3pbp/6p1/2pB2q1/8/5Q2/PPPP1PPP/RNB2RK1 b kq - 0 8,g8e7 f3f7 e8d8 f7g7,1119,advantage attackingf2f7 fork opening short,Ne7 Qxf7+ Kd8 Qxg7
+09skX,r2qkb1r/ppp2ppp/2n2n2/8/2BP2b1/1QN2N2/PP3PPP/R1B1K2R b KQkq - 6 9,g4f3 c4f7 e8d7 b3e6,1126,attackingf2f7 master mate matein2 opening short,Bxf3 Bxf7+ Kd7 Qe6#
+0KTJy,r2qkbnr/ppp1pppp/8/4N2b/2Bn4/2N4P/PPP2PP1/R1BQK2R b KQkq - 1 8,h5d1 c4f7,1126,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0L3C4,r2qkb1r/ppp1pppp/2n5/4N2b/2BP4/2n4P/PPP2PP1/R1BQK2R b KQkq - 1 8,h5d1 c4f7,1133,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0QAMZ,r1bq1rk1/ppp2ppp/2np4/2b1p1B1/2P1n3/P2P1N2/1P2PPPP/R2QKB1R w KQ - 0 8,g5d8 c5f2,1134,attackingf2f7 mate matein1 onemove opening,Bxd8 Bxf2#
+07jeO,r1b1k2r/ppppnpp1/2n4p/1B2p1q1/3NP3/3PPQ2/PPP3PP/RN3RK1 b kq - 4 9,e5d4 f3f7 e8d8 f7f8 h8f8 f1f8,1134,attackingf2f7 backrankmate long mate matein3 opening sacrifice,exd4 Qxf7+ Kd8 Qf8+ Rxf8 Rxf8#
+0izJl,r2qkb1r/pp2pppp/3p1n2/2p1N3/4P1b1/1BP5/PP1PQPPP/RNB1K2R b KQkq - 0 7,g4e2 b3f7,1137,attackingf2f7 master mate matein1 onemove opening,Bxe2 Bxf7#
+0TYsH,r1b1kr2/pppp1Bpp/8/4N3/4n2q/5Q2/PP1P2PP/nNB2K1R b q - 2 12,f8f7 f3f7 e8d8 f7f8,1140,attackingf2f7 mate matein2 middlegame short,Rxf7 Qxf7+ Kd8 Qf8#
+0abTm,rn2k2r/ppp2ppp/8/2b1Nb2/2P5/3P3P/PP2BPq1/R1BQK2R w KQkq - 0 11,e2f3 g2f2,1142,attackingf2f7 mate matein1 middlegame onemove,Bf3 Qxf2#
+0hMDU,r1b1k1nr/ppp2ppp/2np2q1/4P1N1/2B5/2P4P/PP3bPK/RNBQR3 b kq - 1 11,f2e1 c4f7 g6f7 g5f7,1143,attackingf2f7 crushing fork master opening short,Bxe1 Bxf7+ Qxf7 Nxf7
+0pXoE,rn1qkbnr/pp2pppp/8/2p1N3/2BPP1b1/8/PP3PPP/RNBQK2R b KQkq - 1 6,g4d1 c4f7,1145,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+007tv,r3k1nr/1pp2ppp/1pnp2q1/4p1B1/2B1P3/3P1Q1P/PPP2PP1/R4RK1 b kq - 0 11,g6g5 f3f7 e8d8 f7f8 d8d7 f8a8,1146,advantage attackingf2f7 long middlegame skewer,Qxg5 Qxf7+ Kd8 Qf8+ Kd7 Qxa8
+0FJhP,rn1qkb1r/ppp1pppp/5n2/4N3/2BP2b1/2N5/PPP3PP/R1BQK2R b KQkq - 2 7,g4d1 c4f7,1147,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0BUm2,r1bk1b1r/ppN2ppp/8/3pP3/2p1n3/2P1PN2/Pq3PPP/2RQKB1R w K - 1 12,c7a8 b2f2,1151,attackingf2f7 mate matein1 onemove opening,Nxa8 Qxf2#
+0PHcV,r1bk2nr/pppp1Bpp/1b3q2/nP2N3/4P3/8/P1PP1PPP/RNBQK2R w KQ - 1 8,f7g8 f6f2,1151,attackingf2f7 master mate matein1 onemove opening,Bxg8 Qxf2#
+0oTUZ,r2qk1nr/5ppp/p1n1p3/1p1pP1N1/4bQ2/2B3P1/PP3PBP/R4RK1 b kq - 3 14,e4g2 f4f7,1152,attackingf2f7 mate matein1 middlegame onemove,Bxg2 Qxf7#
+0oxMl,rn1qkb1r/pp2pppp/2p2n2/4N3/2B3b1/2N5/PPPB1PPP/R2QK2R b KQkq - 7 10,g4d1 c4f7,1153,attackingf2f7 mate matein1 middlegame onemove,Bxd1 Bxf7#
+044zv,rnb1r1k1/pp2npp1/7p/q1b3Q1/2B5/2N5/PPP1NPPP/R1B1K2R w KQ - 0 12,g5h5 c5f2 e1f2 a5h5,1157,attackingf2f7 crushing discoveredattack opening short,Qh5 Bxf2+ Kxf2 Qxh5
+0CM0s,rn1qkr2/pp1bn1pp/8/4N3/2B5/1Q2P3/PP3PPP/R4RK1 b q - 0 14,b8c6 c4f7 f8f7 b3f7,1157,attackingf2f7 mate matein2 middlegame short,Nbc6 Bf7+ Rxf7 Qxf7#
+0NSo3,r2qkb1r/pppnpppp/8/4Nb2/2QPp3/6P1/PP1N1PBP/n1B2RK1 b kq - 3 10,d7b6 c4f7,1158,attackingf2f7 mate matein1 middlegame onemove,Nb6 Qxf7#
+01YNx,rn1qkbnr/ppp1ppp1/3p3p/4N3/2B1P1b1/8/PPPP1PPP/RNBQK2R b KQkq - 1 4,g4d1 c4f7,1167,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+06Dpr,6r1/4kp1p/p1qp1p2/4p3/2PbP3/3P1QP1/Pr1B3P/5R1K b - - 3 23,b2d2 f3f6 e7e8 f6f7 e8d8 f7g8 d8c7 f1f7,1169,attackingf2f7 crushing endgame fork verylong,Rxd2 Qxf6+ Ke8 Qxf7+ Kd8 Qxg8+ Kc7 Rf7+
+0LmRY,r3kbnr/pp2pppp/2n1P3/3Q2B1/8/P1p4P/1q3PP1/1N3RK1 b kq - 0 14,a8d8 e6f7,1177,advancedpawn attackingf2f7 mate matein1 middlegame onemove,Rd8 exf7#
+0DF6L,4r1k1/p4pp1/8/2pN4/2P1p1Pp/4P2P/PBQP1PBq/4K1b1 w - - 3 28,g2e4 h2f2 e1d1 f2f1,1179,attackingf2f7 mate matein2 middlegame short,Bxe4 Qxf2+ Kd1 Qf1#
+0hhbx,rnb1kb1r/pp1p1pp1/2p4p/4P3/2B1q3/2Q1PN2/PP4PP/R4RK1 b kq - 0 12,f8c5 c4f7 e8d8 c3c5,1179,attackingf2f7 crushing discoveredattack middlegame short,Bc5 Bxf7+ Kd8 Qxc5
+0XrtQ,r3k2r/ppq1bppp/2p1pn2/6B1/2P1N3/8/PP3QPP/3R1RK1 b kq - 3 15,f6e4 f2f7,1180,attackingf2f7 mate matein1 middlegame onemove,Nxe4 Qxf7#
+0D8vH,rn1qkb1r/pp2pp1p/3p2p1/2n1N3/2B3b1/2P5/PP3PPP/RNBQK2R b KQkq - 1 8,g4d1 c4f7,1181,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0GJj5,2r2rk1/p4ppp/1p2pq2/nP6/4n3/P2BP3/2QB1PPP/2R1K2R w K - 5 19,c2c8 f6f2 e1d1 f2d2,1185,attackingf2f7 mate matein2 middlegame short,Qxc8 Qxf2+ Kd1 Qxd2#
+0eP1X,r1bqkbnr/1pp2ppp/p1n5/4p3/2BP4/P1N1PQ2/1P3PPP/R1B1K1NR b KQkq - 1 7,e5d4 f3f7,1186,attackingf2f7 mate matein1 onemove opening,exd4 Qxf7#
+0279c,r3k2r/pp1bbpR1/1q2p2p/3p4/4n2Q/2NB1P1P/PPPB1P2/R3K3 w Qkq - 1 17,h4h5 b6f2 e1d1 f2d2,1187,attackingf2f7 master mate matein2 middlegame short,Qh5 Qxf2+ Kd1 Qxd2#
+0dTHC,r2qk1nr/ppp2ppp/2np4/2bQ4/3N2b1/4P3/PPP1B1PP/RNB2RK1 b kq - 4 8,g4e2 d5f7,1188,attackingf2f7 mate matein1 onemove opening,Bxe2 Qxf7#
+0JxUj,r2qkbnr/ppp1pppp/8/4Nb2/2BP4/4P3/PPQ2PPP/RNB1K2R b KQkq - 0 7,f5c2 c4f7,1189,attackingf2f7 mate matein1 onemove opening,Bxc2 Bxf7#
+0UgeP,r1b2k1r/ppp2p2/1bp2q1p/6p1/1P2P1n1/P2P2B1/2P1BPPP/RN1QK2R w KQ - 3 12,b1d2 b6f2 g3f2 f6f2,1189,attackingf2f7 mate matein2 middlegame short,Nd2 Bxf2+ Bxf2 Qxf2#
+0IggL,rn1qkb1r/ppp2ppp/8/3bp3/2B5/1Q2P3/PP1P1PPP/R1B1K1NR b KQkq - 1 7,d5g2 c4f7 e8d7 b3e6,1192,attackingf2f7 mate matein2 opening short,Bxg2 Bxf7+ Kd7 Qe6#
+0oWeY,r1n1k2r/p4p1p/2pqb1p1/2p3P1/3pPN1P/3P2N1/PPPQ4/R3K2R w KQkq - 1 16,f4e6 d6g3 d2f2 g3f2 e1f2 f7e6,1193,attackingf2f7 crushing exposedking hangingpiece long middlegame,Nxe6 Qxg3+ Qf2 Qxf2+ Kxf2 fxe6
+0BejX,r1bk1b1r/ppN2ppp/2n1p3/3p4/3PnB2/2PB1N2/Pq3PPP/R2QK2R w KQ - 4 11,c7a8 b2f2,1199,attackingf2f7 mate matein1 onemove opening,Nxa8 Qxf2#
+0msMX,r1b1k2r/1p2nppp/pq6/2N1n3/2B5/8/PPQ3PP/R1B2R1K b kq - 0 17,b6c5 c4f7 e5f7 c2c5,1203,attackingf2f7 crushing discoveredattack opening short,Qxc5 Bxf7+ Nxf7 Qxc5
+09LJk,rn1qk2r/pppb1ppp/7n/4N3/2BpP3/BQ6/P2N1PPP/b3K2R b Kkq - 1 11,b8c6 c4f7 h6f7 b3f7,1209,attackingf2f7 mate matein2 middlegame short,Nc6 Bxf7+ Nxf7 Qxf7#
+0BD15,r2qkb1r/p2b1pp1/8/2pQP3/5Rn1/1P2P1P1/PBn1N1B1/RN4K1 b kq - 0 16,g4e3 d5f7,1213,attackingf2f7 mate matein1 middlegame onemove,Ngxe3 Qxf7#
+0ATlX,rn1qkb1r/pp2pppp/2p2n2/4N3/2B3b1/2N1P3/PP1P1PPP/R1BQK2R b KQkq - 4 6,g4d1 c4f7,1216,attackingf2f7 master mate matein1 onemove opening,Bxd1 Bxf7#
+0I2Oa,rn1qkb1r/ppp2ppp/3P1n2/4N3/2B1p1b1/8/PPPP1PPP/RNBQK2R b KQkq - 1 6,g4d1 c4f7,1220,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0ZUJP,r3kb1r/p4p2/1pn1P3/2ppP3/3P4/2q5/P1P1Q1B1/R1B2RK1 b kq - 0 17,c3a1 e6f7 e8d8 c1g5,1222,advancedpawn attackingf2f7 crushing master middlegame short,Qxa1 exf7+ Kd8 Bg5+
+0ObGg,rn1qk1nr/ppp2p2/4B2p/4b1pQ/3PPp2/8/PPP3PP/RNB1K2R b KQkq - 0 9,d8d4 h5f7 e8d8 f7f8,1224,attackingf2f7 mate matein2 middlegame short,Qxd4 Qxf7+ Kd8 Qf8#
+0o4sy,r1b2rk1/6b1/pq1p2p1/3Pp1N1/1p2P1n1/5B2/PP1QNP2/2R1K2R w K - 4 22,f3g4 b6f2 e1d1 c8g4,1225,advantage attackingf2f7 intermezzo master middlegame short,Bxg4 Qxf2+ Kd1 Bxg4
+0TKr7,rnb1k2r/pppp1N1p/1b3q1p/8/2B1P3/8/PPP2PPP/RN1QK2R w KQkq - 1 8,f7h8 f6f2,1234,attackingf2f7 mate matein1 onemove opening,Nxh8 Qxf2#
+0UuTj,2kr3r/pppn1ppp/8/3PP3/1q1bQ1b1/6P1/PP1N1PBP/R1B1K2R w KQ - 5 18,e4g4 d4f2 e1f2 b4g4,1238,attackingf2f7 crushing discoveredattack middlegame short,Qxg4 Bxf2+ Kxf2 Qxg4
+0oLjm,1n1qk2r/5pQ1/r2bpn1p/p2pN3/Pp1Pb3/1P2B3/1P3PPP/R3K1NR b KQk - 0 18,h8g8 g7f7,1240,attackingf2f7 mate matein1 middlegame onemove,Rg8 Qxf7#
+0Ltas,r3kr2/pp2p3/2p5/2P4p/1P2B1p1/P4nP1/5PK1/3R4 b q - 7 28,a8d8 e4g6 f8f7 g6f7 e8f7 d1d8,1240,advantage attackingf2f7 endgame long,Rd8 Bg6+ Rf7 Bxf7+ Kxf7 Rxd8
+0BfYd,r2qkbnr/ppp2p1p/3p4/4N1pb/2BnPp2/2NP3P/PPP3P1/R1BQ1RK1 b kq - 4 9,h5d1 c4f7 e8e7 c3d5,1245,attackingf2f7 mate matein2 middlegame short,Bxd1 Bxf7+ Ke7 Nd5#
+0o290,r1bqk2r/ppp2ppp/2p5/4P1n1/3b4/8/PPP2PPP/RNBQKB1R w KQkq - 0 9,c1g5 d4f2 e1f2 d8d1,1247,attackingf2f7 crushing deflection discoveredattack opening short,Bxg5 Bxf2+ Kxf2 Qxd1
+0Fsue,rnbqk2r/pp1p1ppp/8/2bNp1B1/4n3/5N2/PPP1PPPP/R2QKB1R w KQkq - 3 7,g5d8 c5f2,1248,attackingf2f7 mate matein1 onemove opening,Bxd8 Bxf2#
+0MAms,r1bqkb1r/pp1ppppp/5n2/4N3/2B5/2p5/PP3PPP/RNBQK2R b KQkq - 1 7,c3b2 c4f7,1248,attackingf2f7 mate matein1 onemove opening,cxb2 Bxf7#
+0BHG5,r2qk2r/pp1bbppp/4P3/1Bpp1Q2/6n1/8/PPP2PPP/RNB1K2R b KQkq - 0 11,d7b5 f5f7,1250,attackingf2f7 mate matein1 onemove opening,Bxb5 Qxf7#
+0PDsD,rn2k2r/ppp2ppp/4b3/2b5/2Pqn3/1PN5/P2PQPPP/R1B1KBNR w KQkq - 5 8,e2e4 d4f2 e1d1 f2f1,1252,advantage attackingf2f7 deflection opening short,Qxe4 Qxf2+ Kd1 Qxf1+
+00HJd,r1bqkb1r/pp2pppp/2p2n2/2PnN3/2BP1B2/8/PP3PPP/RN1QR1K1 b kq - 2 12,d5f4 c4f7,1264,attackingf2f7 mate matein1 onemove opening,Nxf4 Bxf7#
+0gZNg,r2qk2r/ppp1bpQp/8/8/2Bn4/5n2/PPP2PPP/2KR3R b kq - 0 13,e7f6 g7f7,1268,attackingf2f7 mate matein1 middlegame onemove,Bf6 Qxf7#
+0aq19,rn1qkb1r/pp2pppp/2p2n2/4N1B1/2BPp1b1/8/PPP2PPP/RN1QK2R b KQkq - 5 6,g4d1 c4f7,1270,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0b0YH,r2qkbnr/n3p2p/3pP3/2p3Q1/pp5N/8/PPP2PPP/R3K2R b KQkq - 0 15,g8h6 g5h5 h6f7 h5f7,1270,attackingf2f7 mate matein2 middlegame short,Nh6 Qh5+ Nf7 Qxf7#
+0Gssr,r2qkbnr/1pp2ppp/p2p4/4N3/P1BnP1b1/2N5/1PPP1PPP/R1BQ1RK1 b kq - 0 7,g4d1 c4f7 e8e7 c3d5,1271,attackingf2f7 mate matein2 opening short,Bxd1 Bxf7+ Ke7 Nd5#
+06s2W,r2qkb1r/2p1nppp/p2p4/1p2N3/4P1b1/1B6/PPPP2PP/RNBQ1RK1 b kq - 0 9,g4d1 b3f7,1273,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0YE4n,r3k2r/2Q1bppp/p1N1pn2/2qpN3/5Bb1/2p5/PP3PPP/R4RK1 b kq - 3 17,e7d6 c7f7,1276,attackingf2f7 mate matein1 middlegame onemove,Bd6 Qxf7#
+07QqM,rnb1kb1r/ppp1qppp/8/3nN3/2BQ4/8/PPP2PPP/RNB1K2R b KQkq - 2 7,d5b6 c4f7 e7f7 e5f7,1277,attackingf2f7 crushing opening short,Nb6 Bxf7+ Qxf7 Nxf7
+0oVUe,r1b1kn1r/1p2bQ2/1pp4p/4N1pq/4P3/1B6/PPP2PPP/R2R2K1 b kq - 0 18,h5f7 b3f7,1281,attackingf2f7 mate matein1 middlegame onemove,Qxf7 Bxf7#
+0QwMG,rnb1k2r/pp3ppp/2p5/2qPp3/4n3/1BB5/PP3PPP/R2QK1NR w KQkq - 0 11,c3e5 c5f2,1284,attackingf2f7 mate matein1 onemove opening,Bxe5 Qxf2#
+07DdE,r1bqk2r/1p1p1ppp/2n5/2b1p1B1/p1P1n3/2N5/PP2PPPP/R2QKB1R w KQkq - 0 10,g5d8 c5f2,1285,attackingf2f7 mate matein1 onemove opening,Bxd8 Bxf2#
+0m8KZ,4k2r/3p1p2/1qp1p3/2b5/1rb1P3/2N1BQP1/2P2R1P/3R2K1 b k - 4 23,c5e3 f3f7 e8d8 f7d7,1292,attackingf2f7 mate matein2 middlegame short,Bxe3 Qxf7+ Kd8 Qxd7#
+0ewRv,r1b1k2r/ppqn1pp1/4p3/2ppP2p/3P2nB/3BPQ2/PPP3PP/RN3RK1 b kq - 1 12,c5c4 f3f7,1310,attackingf2f7 mate matein1 onemove opening,c4 Qxf7#
+0R0wR,4k3/p1R1np2/3np2p/Pq1pN2Q/2RP4/4P2P/6rr/5K2 b - - 7 35,d6c4 h5f7 e8d8 f7e7,1311,attackingf2f7 mate matein2 middlegame short,Nxc4 Qxf7+ Kd8 Qxe7#
+0LbMP,r2qk1nr/1pp2pp1/p1n5/4p2B/P2pP2b/BP4N1/2PP1PP1/R2QK2R b KQkq - 0 12,h4g3 h5f7 e8f7 h1h8,1313,advantage attackingf2f7 discoveredattack middlegame short,Bxg3 Bxf7+ Kxf7 Rxh8
+07KkQ,r1bqk2r/pppp1ppp/2n5/2b1p1B1/4n3/P2P2P1/1PP2P1P/RN1QKBNR w KQkq - 0 6,g5d8 c5f2 e1e2 c6d4,1318,attackingf2f7 mate matein2 opening short,Bxd8 Bxf2+ Ke2 Nd4#
+0Z8HG,r2qkbnr/ppp2ppp/3p4/4N2b/2BnP3/1PN4P/P1PP1PP1/R1BQK2R b KQkq - 0 7,h5d1 c4f7 e8e7 c3d5,1326,attackingf2f7 mate matein2 opening short,Bxd1 Bxf7+ Ke7 Nd5#
+0Xyzt,rnbqkbnr/1p3ppp/p7/2pBP3/8/5N2/PP3PPP/RNBQK2R b KQkq - 0 8,g8e7 d5f7 e8f7 d1d8,1331,attackingf2f7 crushing deflection discoveredattack opening short,Ne7 Bxf7+ Kxf7 Qxd8
+0U6C7,r2qkbnr/2p2ppp/p2p4/1p2N2b/3nP3/1BN4P/PPPP1PP1/R1BQ1RK1 b kq - 0 9,h5d1 b3f7 e8e7 c3d5,1338,attackingf2f7 mate matein2 middlegame short,Bxd1 Bxf7+ Ke7 Nd5#
+0XEaQ,r1bqkb1r/1p2pppp/p4n2/4N3/P1BBP3/1nN5/1P3PPP/R2QK2R b KQkq - 0 10,b3a1 c4f7,1354,attackingf2f7 mate matein1 middlegame onemove,Nxa1 Bxf7#
+06ivO,rnbqk1nr/ppp2pp1/3p3p/4N3/2B1P3/2P5/P4PPP/R1BQK2R b KQkq - 0 8,d6e5 c4f7 e8f7 d1d8,1363,advantage attackingf2f7 deflection opening short,dxe5 Bxf7+ Kxf7 Qxd8
+0UsCN,r2qkb1r/pQ3ppp/2p1pn2/3pN3/3P1B2/4P3/PP1NKPPP/n6R b kq - 1 11,a8b8 b7f7,1364,attackingf2f7 mate matein1 middlegame onemove,Rb8 Qxf7#
+0DiKy,rn3rk1/pp3q1p/8/3Np1b1/2p1b1p1/N1P3P1/PPQ2PP1/R3K2R w KQ - 0 21,c2e4 f7f2 e1d1 f2d2,1368,attackingf2f7 mate matein2 middlegame short,Qxe4 Qxf2+ Kd1 Qd2#
+0T15m,r1bqkb1r/ppp2ppp/1nnpp3/4P3/3P4/1B3Q2/PPP1N1PP/RNB2RK1 b kq - 3 9,d6e5 f3f7,1369,attackingf2f7 mate matein1 onemove opening,dxe5 Qxf7#
+0eVdV,r4rk1/ppp2qb1/4b2p/3Bp3/2P5/2N1P3/PP3PP1/R2QK2R w KQ - 4 17,d5b7 f7f2,1370,attackingf2f7 mate matein1 middlegame onemove,Bxb7 Qxf2#
+0QWgS,rn1qkn1r/pp3pp1/2p5/4N2p/2B1P1b1/BP1P3P/P1PN2P1/b2Q1R1K b kq - 0 13,g4d1 c4f7,1372,attackingf2f7 mate matein1 middlegame onemove,Bxd1 Bxf7#
+07jpa,r2qkbnr/pppn1ppp/3p4/4N2b/2B1P3/2N4P/PPPP1PP1/R1BQK2R b KQkq - 0 6,h5d1 c4f7 e8e7 c3d5,1373,attackingf2f7 mate matein2 opening short,Bxd1 Bxf7+ Ke7 Nd5#
+0jwoD,r1bqkb1r/pp2ppp1/2n2n1p/4N3/2B5/2N5/PP2QPPP/R1B1K2R b KQkq - 0 9,c8f5 c4f7,1382,attackingf2f7 mate matein1 onemove opening,Bf5 Bxf7#
+0Q44K,r2qkb1r/ppp1pppp/5n2/4N3/2BP2b1/4P3/PP3PPP/R1BQK2R b KQkq - 2 8,g4d1 c4f7,1383,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+0hnKE,rnb1k2r/pp1p1ppp/4p3/q1b5/4n3/P4N2/2PBPPPP/R2QKB1R w KQkq - 0 9,d2a5 c5f2,1390,attackingf2f7 mate matein1 onemove opening,Bxa5 Bxf2#
+04AXr,rn1qkbnr/ppp2ppp/8/8/2Bp2b1/1Q2PN2/PP3PPP/RNB1K2R b KQkq - 2 6,g4f3 c4f7 e8d7 b3e6,1392,attackingf2f7 mate matein2 opening short,Bxf3 Bxf7+ Kd7 Qe6#
+0PkJQ,r1b1k1nr/1pp2ppp/pbnp4/3P4/B6q/1P6/PBP2PPP/RN1QK1NR w KQkq - 2 9,d5c6 h4f2,1395,attackingf2f7 mate matein1 onemove opening,dxc6 Qxf2#
+09h6L,r2qkb1r/ppp2p2/2np3p/4N1p1/2B1P1b1/2N5/PPPP1P2/R1BQ1RK1 b kq - 0 9,g4d1 c4f7 e8e7 c3d5,1402,attackingf2f7 mate matein2 middlegame short,Bxd1 Bxf7+ Ke7 Nd5#
+0HeED,rnbqk1nr/ppp1ppbp/6p1/8/2Bp4/2N2N2/PPP2PPP/R1BQK2R b KQkq - 1 6,d4c3 c4f7 e8f7 d1d8,1404,attackingf2f7 crushing deflection opening short,dxc3 Bxf7+ Kxf7 Qxd8
+0FHkq,rn2k1nr/pp4pp/1q2pp2/8/3b2b1/2N2NP1/PPPB1P1P/R2QKB1R w KQkq - 0 10,f1e2 d4f2 e1f1 g4h3,1404,attackingf2f7 mate matein2 opening short,Be2 Bxf2+ Kf1 Bh3#
+01UQI,r3kb1r/1p2pppp/pqnp4/3P4/B3n1b1/5N2/PP1B1PPP/RN1QK2R w KQkq - 0 11,d5c6 b6f2,1407,attackingf2f7 mate matein1 onemove opening,dxc6 Qxf2#
+07xIb,rnbqkr2/ppppbp2/4p1Bp/4N2Q/3P4/4n3/PPP3PP/RN2K2R b KQq - 3 11,d7d6 g6f7 f8f7 h5f7,1407,attackingf2f7 mate matein2 opening short,d6 Bxf7+ Rxf7 Qxf7#
+0UDZ0,r2qk2r/1pp2ppp/p1P5/8/1bQ5/5b2/PPP1N1PP/R4RK1 b kq - 0 15,f3e2 c4f7,1412,attackingf2f7 mate matein1 middlegame onemove,Bxe2 Qxf7#
+0ZaOf,2bqk2r/1ppp1pp1/2P2n1p/4N3/2B1P3/2PP4/5KPP/1rBQ3R b k - 0 12,d7c6 c4f7 e8e7 c1a3,1422,attackingf2f7 crushing middlegame short,dxc6 Bxf7+ Ke7 Ba3+
+0iYyQ,r2qkbnr/ppp2ppp/3p4/4N2b/2BnP3/P1N4P/1PPP1PP1/R1BQK2R b KQkq - 0 7,h5d1 c4f7 e8e7 c3d5,1425,attackingf2f7 mate matein2 opening short,Bxd1 Bxf7+ Ke7 Nd5#
+0pT9G,rn1qkbnr/1b2pppp/p7/1P6/2Bp4/2N1PN2/1P3PPP/R1BQK2R b KQkq - 0 8,d4c3 c4f7 e8f7 d1d8,1430,attackingf2f7 crushing deflection opening short,dxc3 Bxf7+ Kxf7 Qxd8
+0iUJR,r1b1k2r/ppppnp1p/2n5/4b3/2B1Np1q/2P2QP1/PP5P/R1B2R1K b kq - 0 13,f4g3 f3f7 e8d8 f7f8 h8f8 f1f8,1434,attackingf2f7 backrankmate long mate matein3 middlegame sacrifice,fxg3 Qxf7+ Kd8 Qf8+ Rxf8 Rxf8#
+0M90o,r2qkb1r/ppp2ppp/3p1n2/4N1B1/4P1b1/1BN5/PPP2PPP/R2QK2R b KQkq - 0 9,g4d1 b3f7 e8e7 c3d5,1438,attackingf2f7 mate matein2 middlegame pin short,Bxd1 Bxf7+ Ke7 Nd5#
+0fNjF,r2qk2r/pp1nbpp1/2p1pnp1/6B1/2BPN3/5Q2/PPP3PP/R4RK1 b kq - 3 12,f6e4 f3f7,1440,attackingf2f7 mate matein1 middlegame onemove,Nxe4 Qxf7#
+0LyNJ,rn2k1nr/p4ppp/1p3q2/2bP4/8/3p2P1/PPQ2PBP/R1B1K1NR w KQkq - 0 12,c2d3 f6f2 e1d1 f2g2,1443,attackingf2f7 crushing fork middlegame short,Qxd3 Qxf2+ Kd1 Qxg2
+0Zfwq,r2qkb1r/ppp1ppp1/5n1p/4N3/6b1/1B6/PPPP1PPP/RNBQ1RK1 b kq - 0 9,g4d1 b3f7,1445,attackingf2f7 mate matein1 onemove opening,Bxd1 Bxf7#
+04Xrh,r2qk1nr/p4p1b/2n1P1pp/1p1p4/2pP1NQ1/P1P3P1/1P1B1P1P/R3R2K b kq - 0 17,g8f6 e6f7 e8f7 g4e6 f7g7 e6c6,1448,advancedpawn attackingf2f7 attraction crushing doublecheck fork long middlegame,Nf6 exf7+ Kxf7 Qe6+ Kg7 Qxc6
+0aqg8,rn1qkb1r/ppp1pppp/5n2/5b2/2Bp4/2N2N2/PPP2PPP/R1BQK2R b KQkq - 1 6,d4c3 c4f7 e8f7 d1d8,1456,advantage attackingf2f7 deflection opening short,dxc3 Bxf7+ Kxf7 Qxd8
+0d8ef,rnb1k1nr/pp1ppp2/2p5/6q1/3P3p/2P3B1/PP2PPP1/RN1QKB1R w KQkq - 0 9,b1d2 h4g3 h1h8 g3f2 e1f2 g5f6 f2g1 f6h8,1458,advancedpawn attackingf2f7 attraction crushing fork opening sacrifice verylong,Nd2 hxg3 Rxh8 gxf2+ Kxf2 Qf6+ Kg1 Qxh8
+0UMYM,r1b1k1nr/pppp1p1p/2nb4/3N4/2B1Pp1q/5QP1/PPPP3P/R1B2R1K b kq - 0 10,f4g3 f3f7 e8d8 f7f8 d6f8 f1f8,1464,attackingf2f7 long master mate matein3 middlegame sacrifice,fxg3 Qxf7+ Kd8 Qf8+ Bxf8 Rxf8#
+0F3hc,rn1qk2r/ppp1nppp/3P4/2b5/8/7P/PPP1PP1P/RNBQKB1R w KQkq - 1 6,d6e7 c5f2 e1f2 d8d1,1464,attackingf2f7 crushing deflection opening short,dxe7 Bxf2+ Kxf2 Qxd1
+0MQyZ,r1bqk2r/p4pQp/2p5/3p4/8/2P1P3/P6P/bN3RK1 b kq - 1 18,a1c3 g7f7,1470,attackingf2f7 mate matein1 middlegame onemove,Bxc3 Qxf7#
+0fyfk,r2qk1nr/pp1b1pbp/4p1p1/1Bp5/P3N3/5Q2/1PPP2PP/R1B2RK1 b kq - 0 11,d7b5 f3f7,1476,attackingf2f7 mate matein1 middlegame onemove,Bxb5 Qxf7#
+0CmCn,r4rk1/ppp2ppp/2np1q2/2b1p3/2B1P1b1/2NP2Q1/PPP2PPP/R3K1NR w KQ - 0 9,g3g4 f6f2 e1d1 f2f1 d1d2 f1a1,1478,attackingf2f7 crushing long middlegame skewer,Qxg4 Qxf2+ Kd1 Qf1+ Kd2 Qxa1
+0jmgR,r2qkb1r/2pb1ppp/p1np1n2/1p2p1N1/4P3/PB5P/1PPP1PP1/RNBQK2R b KQkq - 3 8,h7h6 g5f7 d8e7 f7h8,1479,attackingf2f7 crushing fork opening short,h6 Nxf7 Qe7 Nxh8
+0F0Tt,rnbqkr2/ppp1n1pp/3p4/4N3/1bB5/1QN5/PB3PPP/R4K1R b q - 1 11,b4c3 c4f7 f8f7 b3f7,1485,attackingf2f7 mate matein2 middlegame short,Bxc3 Bf7+ Rxf7 Qxf7#
+0EZ8E,r2qkbnr/ppp2pp1/2np3p/4N3/2B1PPb1/2N5/PP4PP/R1BQK2R b KQkq - 1 8,g4d1 c4f7 e8e7 c3d5,1498,attackingf2f7 mate matein2 opening short,Bxd1 Bxf7+ Ke7 Nd5#
+0lTez,8/r2Pk2p/2K5/1p3P2/1p6/1B6/P6P/8 b - - 5 43,a7d7 f5f6 e7e8 f6f7 d7f7 b3f7,1500,advancedpawn attackingf2f7 crushing endgame exposedking long,Rxd7 f6+ Ke8 f7+ Rxf7 Bxf7+
+0pAyb,r1b1k2r/pppp1ppp/1bn5/4p3/4P1nq/2NP1N1P/PPPB1PP1/R2QKB1R w KQkq - 1 8,f3h4 b6f2 e1e2 c6d4,1507,attackingf2f7 fork mate matein2 opening short,Nxh4 Bxf2+ Ke2 Nd4#
+0fCht,rnb1kb1r/pp2pppp/8/2qp2B1/4n2P/5N2/PPPNPPP1/R2QKB1R w KQkq - 0 7,d2b3 c5f2,1507,attackingf2f7 master mate matein1 onemove opening,Nb3 Qxf2#
+066RW,rnb1k2r/pp1pbpQp/2p4n/8/1qB1P3/2N5/PB3PPP/1R2K1NR b Kkq - 0 10,h8g8 c4f7 h6f7 g7g8,1526,attackingf2f7 crushing deflection fork opening short,Rg8 Bxf7+ Nxf7 Qxg8+
+0Uhed,r1b1k1nr/pp3pp1/2n1p2p/2qpP1NQ/8/3B4/P2N1PPP/R4RK1 b kq - 1 13,c5e7 g5f7 e7f7 d3g6 f7g6 h5g6,1538,advantage attackingf2f7 long middlegame pin sacrifice,Qe7 Nxf7 Qxf7 Bg6 Qxg6 Qxg6+
+0iCoW,r1b2q1r/ppp1k1pp/2p5/2b1p1N1/4P1n1/3P4/PPP2PPP/RNBQK2R w KQ - 1 9,g5f3 g4f2 d1e2 f2h1,1547,advantage attackingf2f7 fork opening short,Nf3 Nxf2 Qe2 Nxh1
+0HdWN,rn1qkb1r/p2bpppp/1p3n2/1B2N3/3Pp3/1QN5/PP3PPP/R1B1K2R b KQkq - 3 9,d7b5 b3f7,1548,attackingf2f7 mate matein1 onemove opening,Bxb5 Qxf7#
+0ANUU,rnbqk2r/ppp1nppp/3P4/2b5/8/5N2/PPP1PPPP/RNBQKB1R w KQkq - 1 5,d6c7 c5f2 e1f2 d8d1 c7b8q a8b8,1552,advantage attackingf2f7 deflection long opening,dxc7 Bxf2+ Kxf2 Qxd1 cxb8=Q Rxb8
+0m5mb,r4rk1/p1p2ppp/2pp4/2b4n/N1B1PQbq/8/PPPB1PPP/R3K2R w KQ - 8 12,f4g5 h4f2,1561,attackingf2f7 mate matein1 middlegame onemove,Qg5 Qxf2#
+0lzZN,r1b1kb1r/pp1n1pp1/1qn1p2p/3pP1NQ/3P4/2NB4/PP3PPP/R1B1K2R b KQkq - 1 10,g7g6 d3g6 h6g5 g6f7,1561,advantage attackingf2f7 opening short,g6 Bxg6 hxg5 Bxf7+
+0OSSY,r2qkbnr/pp3ppp/3p4/2P1N3/2B1Ppb1/2N5/PPP3PP/R1BQK2R b KQkq - 0 8,g4d1 c4f7 e8e7 c3d5,1570,attackingf2f7 mate matein2 middlegame short,Bxd1 Bxf7+ Ke7 Nd5#
+0WlKF,rn1qkb1r/p3pppp/b1p5/8/Q1BPn3/2N5/PP3PPP/R1B1K1NR b KQkq - 1 8,d8d4 c4f7 e8f7 a4d4,1575,attackingf2f7 crushing discoveredattack opening short,Qxd4 Bxf7+ Kxf7 Qxd4
+0NLoK,4k1r1/5p2/4P3/p3n2p/P1p3p1/1q6/6PP/2QR2NK b - - 0 37,e5d3 e6f7 e8f7 d1f1,1575,advancedpawn advantage attackingf2f7 attraction endgame short,Nd3 exf7+ Kxf7 Rf1+
+0SSo7,r3k2r/1p3ppp/3qp3/pPp1N3/1n1P4/4P3/1P4PP/R2Q1RK1 b kq - 1 17,c5d4 e5f7 d6b6 f7h8,1585,attackingf2f7 crushing fork middlegame short,cxd4 Nxf7 Qb6 Nxh8
+0bLPP,rn1qk2r/pp2bppp/2p1pn2/4N3/3P1B2/8/PPP1N1PP/R2Q1RK1 b kq - 0 10,f6d5 e5f7 e8f7 f4c7,1594,attackingf2f7 crushing discoveredattack opening sacrifice short,Nd5 Nxf7 Kxf7 Bc7+
+0jiUb,r1bqkb1r/ppp2ppp/5n2/3np1B1/8/1B6/PP3PPP/RN1QK1NR b KQkq - 1 9,d5e7 b3f7 e8f7 d1d8,1598,attackingf2f7 crushing deflection opening short,Ne7 Bxf7+ Kxf7 Qxd8
+09jJi,N1bk1b1r/1p1p1ppp/3Pp3/n1p5/2P1n3/4PN2/Pq3PPP/R2QKB1R w KQ - 0 14,a1b1 b2f2,1600,attackingf2f7 mate matein1 middlegame onemove,Rb1 Qxf2#
+0nDKa,r1bqk2r/pppp1ppp/2n5/2bNp3/4P1n1/3P1N2/PPP2PPP/R1BQKB1R w KQkq - 3 6,h2h3 g4f2 d1e2 f2h1,1601,attackingf2f7 crushing fork opening short,h3 Nxf2 Qe2 Nxh1
+0exsL,3r2k1/p1p2pp1/7p/8/2Q1Pq2/2P5/P3KPPP/5B1R w - - 3 21,g2g3 d8d2 e2e1 f4f2,1601,attackingf2f7 endgame mate matein2 short,g3 Rd2+ Ke1 Qxf2#
+0Xudl,r3k1r1/1pp2p2/p1np3R/3Bp3/P3P3/2PPPbq1/1P4P1/R4QK1 b q - 0 19,f3g2 f1f7 e8d8 f7g8 g3g8 d5g8,1603,attackingf2f7 crushing long middlegame,Bxg2 Qxf7+ Kd8 Qxg8+ Qxg8 Bxg8
+08Ya8,rn2kb1r/ppp1qppp/8/4N3/3P4/6P1/PPP1Q2P/R4RK1 b kq - 2 13,b8d7 f1f7 e7e6 f7d7,1604,advantage attackingf2f7 middlegame short,Nd7 Rxf7 Qe6 Rxd7
+09n61,rn1qkb1r/p2bpppp/1p6/1B1QN3/3PP3/8/PP3PPP/R1B1K2R b KQkq - 3 13,d7b5 d5f7,1610,attackingf2f7 mate matein1 onemove opening,Bxb5 Qxf7#
+0BuUK,r2qkr2/1bpnn1N1/p2pQb1p/1p5P/2BP1p2/2N5/PPP2PP1/2KRR3 b q - 1 18,f6g7 e6g6 f8f7 g6f7,1615,attackingf2f7 mate matein2 middlegame pin short,Bxg7 Qg6+ Rf7 Qxf7#
+0mC6q,r4rk1/pp1b1pP1/n3p3/2pp2B1/3Pn3/P1b1PN2/1q2NP2/R2QKB1R w KQ - 0 18,e2c3 b2f2,1615,attackingf2f7 mate matein1 middlegame onemove,Nxc3 Qxf2#
+0Rxt3,rn1qkb1r/ppp1pppp/5n2/5b2/5P2/1BNp4/PPP3PP/R1BQK1NR b KQkq - 1 6,d3c2 b3f7 e8f7 d1d8,1632,advantage attackingf2f7 deflection master opening short,dxc2 Bxf7+ Kxf7 Qxd8
+0I2y3,r7/1p1Q1rkp/p1n2qp1/4p3/4P3/1N6/PPP1BPPP/R3K2R w KQ - 1 19,d7d3 f6f2 e1d2 a8d8,1635,attackingf2f7 crushing middlegame pin short,Qd3 Qxf2+ Kd2 Rd8
+0bWBC,r2qkb1r/3b1ppp/p1N1p3/2p5/8/2P1PQ2/P4PPP/R1B2RK1 b kq - 3 13,d8c7 c6e5 a8b8 f3f7,1638,attackingf2f7 crushing middlegame short,Qc7 Ne5 Rb8 Qxf7+
+0iy68,r3kb1r/pp2pppp/2p3b1/q7/3Pn2B/2PQ1N1P/PP3PP1/R3KB1R w KQkq - 3 12,f3e5 e4f2 h4f2 g6d3,1640,advantage attackingf2f7 discoveredattack middlegame short,Ne5 Nxf2 Bxf2 Bxd3
+0jxXz,r3rk2/ppp2ppQ/1b1pbq2/4p3/1P2P3/1BPP4/P4P2/RNB1K1NR w KQ - 1 17,b3a4 f6f2 e1d1 e6g4 g1e2 f2e2,1641,attackingf2f7 long mate matein3 middlegame,Ba4 Qxf2+ Kd1 Bg4+ Ne2 Qxe2#
+0YTm0,2r1k1nr/1p1bqpp1/p1n1p2p/2bpP1NQ/5P2/P1NB4/1PPB2PP/R3K2R b KQk - 3 12,c6d4 g5f7 e7f7 d3g6 f7g6 h5g6,1644,attackingf2f7 crushing long middlegame pin sacrifice,Nd4 Nxf7 Qxf7 Bg6 Qxg6 Qxg6+
+0lPs7,r1b1k2r/5pBp/p3p3/qp1p2N1/3P4/n1b2Q2/B1P2PPP/2KR3R b kq - 2 17,a3c4 f3f7 e8d8 g7f6,1651,attackingf2f7 mate matein2 middlegame short,Nc4 Qxf7+ Kd8 Bf6#
+0AQvY,r3k2r/ppq2ppp/2p5/4b2b/2BBn3/2P5/PP4PP/RN2QR1K b kq - 1 14,h5g6 c4f7 g6f7 e1e4,1651,advantage attackingf2f7 deflection master middlegame short,Bg6 Bxf7+ Bxf7 Qxe4
+0UvRb,5rk1/2p3pp/2p3b1/3p2b1/q2P4/4P1Q1/P1PK1P2/3R2NR w - - 0 23,g3g5 a4c2 d2e1 c2f2,1654,attackingf2f7 mate matein2 middlegame short,Qxg5 Qxc2+ Ke1 Qxf2#
+06VOw,r1b1kb1r/2p2ppp/5n2/p5N1/2Q5/8/PPP2PqP/RNB1KR2 b Qkq - 1 13,c8a6 c4f7 e8d8 g5e6 d8c8 f7c7,1655,attackingf2f7 long mate matein3 middlegame,Ba6 Qxf7+ Kd8 Ne6+ Kc8 Qxc7#
+0evkd,5b1r/Q2n1kpp/2p2p2/2Pq4/4p3/4p3/PB3PPP/R3K2R w KQ - 0 19,a1d1 e3f2 e1f2 f8c5,1677,advancedpawn attackingf2f7 attraction crushing middlegame short,Rd1 exf2+ Kxf2 Bxc5+
+079D4,rnb1k2r/1p1p1p1p/p3pqpB/3P1n2/1PPb4/P1N5/2Q2PPP/R3KBNR w KQkq - 1 12,h6d2 d4f2 e1f2 f5d4 g1f3 d4c2,1681,advantage attackingf2f7 discoveredattack long middlegame sacrifice,Bd2 Bxf2+ Kxf2 Nd4+ Nf3 Nxc2
+0dZjy,r1q1k2r/pp1n1pp1/2p1p2p/3n2NB/7Q/7P/PPP2PP1/R2R2K1 b kq - 1 20,c8d8 h5f7 e8e7 g5e6 e7f7 e6d8,1687,advantage attackingf2f7 discoveredattack long middlegame,Qd8 Bxf7+ Ke7 Nxe6+ Kxf7 Nxd8+
+0B74s,rn1qk2r/pp1nppbp/6p1/4P3/2BP2b1/2N2N2/PP4PP/R1BQK2R b KQkq - 2 10,d7b6 c4f7 e8f7 f3g5,1688,attackingf2f7 attraction crushing opening sacrifice short,Nb6 Bxf7+ Kxf7 Ng5+
+0olVT,r2qk2r/1bpn1pbp/pp1p1np1/3P2N1/P1B1PB2/2N4Q/1PP3PP/R4RK1 b kq - 0 14,f6h5 g5f7 h5f4 f1f4,1694,attackingf2f7 crushing middlegame short,Nh5 Nxf7 Nxf4 Rxf4
+0dR38,2r1nrk1/pb1n1qpp/1p2p3/4P1B1/B1p3QP/2PpP3/PP1N1P2/R3K1R1 w Q - 4 20,a4d7 f7f2 e1d1 b7f3 d1c1 f3g4,1706,attackingf2f7 crushing fork long master middlegame,Bxd7 Qxf2+ Kd1 Bf3+ Kc1 Bxg4
+0h3PO,r2qkb1r/2p2ppp/p2p2n1/1p2N2b/4P3/1BP4P/PP3PP1/RNBQ1RK1 b kq - 0 11,h5d1 b3f7 e8e7 c1g5,1709,attackingf2f7 mate matein2 middlegame short,Bxd1 Bxf7+ Ke7 Bg5#
+0OPdj,4kr2/ppr2P2/4p3/3p3Q/bn5P/qNN1P3/2PP4/1K1R1R2 b - - 0 27,c7f7 f1f7 f8f7 d1f1,1713,attackingf2f7 crushing middlegame pin short,Rcxf7 Rxf7 Rxf7 Rf1
+0mTUs,r1b1kb1r/pp1p1ppp/4p3/6q1/3P4/P1PQ2B1/1P4PP/RN3RK1 b kq - 0 13,b7b6 d3f3 g5d5 f3f7,1715,advantage attackingf2f7 middlegame short,b6 Qf3 Qd5 Qxf7+
+0h0CE,rnbqkb1r/pp2pppp/2p2n2/6N1/8/3B4/PPP2PPP/RNBQ1K1R b kq - 2 6,h7h6 g5f7 e8f7 d3g6 f7g6 d1d8,1717,advantage attackingf2f7 attraction discoveredattack long opening sacrifice,h6 Nxf7 Kxf7 Bg6+ Kxg6 Qxd8
+0IpFe,r1bqkbnr/pp3ppp/2n5/8/2BN4/5Q2/PP3PPP/RNB1K2R b KQkq - 2 8,d8d4 f3f7 e8d8 f7f8,1722,attackingf2f7 crushing deflection opening short,Qxd4 Qxf7+ Kd8 Qxf8+
+0KFRr,r1bqk2r/pp2bpQp/3p4/2p3B1/2B1n3/8/PPP2PPP/RN3RK1 b kq - 0 10,e7f6 g7f7,1724,attackingf2f7 mate matein1 middlegame onemove,Bf6 Qxf7#
+08wdH,rnbqk2r/ppp2pp1/3b3p/8/6n1/2B5/PPP1PPPP/RN1QKBNR w KQkq - 0 7,g1f3 g4f2 d1d4 f2h1 d4g7 h8f8,1730,advantage attackingf2f7 defensivemove long opening,Nf3 Nxf2 Qd4 Nxh1 Qxg7 Rf8
+0HOnn,r3k1r1/2q5/p1bppb2/1p4PQ/7p/2PBB2P/PP1N4/2R3K1 b q - 1 20,c7f7 h5f7 e8f7 c1f1 f7e7 f1f6,1744,advantage attackingf2f7 long middlegame,Qf7 Qxf7+ Kxf7 Rf1 Ke7 Rxf6
+0bUbY,r1b1k2r/1p3pR1/p3p2p/3p3Q/5q1P/2PB4/PP3P2/R3K3 b Qkq - 1 17,c8d7 g7f7 f4f7 d3g6 f7g6 h5g6,1747,advantage attackingf2f7 long middlegame pin sacrifice,Bd7 Rxf7 Qxf7 Bg6 Qxg6 Qxg6+
+0c2l3,r1b1kb1r/ppp1qppp/2n5/4P3/2B1n3/5N2/PPP3PP/RNBQ1RK1 b kq - 0 8,c6e5 f3e5 e7e5 c4f7,1756,advantage attackingf2f7 opening short,Nxe5 Nxe5 Qxe5 Bxf7+
+0gWou,8/8/8/1PB5/4pp1b/5k2/P4P2/4K3 w - - 0 41,b5b6 e4e3 b6b7 h4f2 e1d1 e3e2,1763,advancedpawn attackingf2f7 bishopendgame crushing endgame long,b6 e3 b7 Bxf2+ Kd1 e2+
+0NZAX,r4rk1/1pp2pp1/3bp2p/1P2Nb2/p2Pn2q/P2BP2P/1BQ2PP1/R3K2R w KQ - 3 17,e5f3 h4f2 c2f2 e4f2 d3f5 f2h1,1763,advantage attackingf2f7 long middlegame,Nf3 Qxf2+ Qxf2 Nxf2 Bxf5 Nxh1
+0Vgt1,r1b1k1nr/ppp2ppp/1b3q2/4p3/2B1P3/BQP5/P2R1PPP/RN4K1 b kq - 7 13,g8e7 c4f7 f6f7 d2d8 e8d8 b3f7,1764,advantage attackingf2f7 deflection long middlegame sacrifice,Ne7 Bxf7+ Qxf7 Rd8+ Kxd8 Qxf7
+0QCzc,3bk3/5pK1/4P1bP/3p4/3P4/4B3/5R2/7r b - - 0 52,d8e7 e6f7 g6f7 f2f7,1764,advancedpawn attackingf2f7 crushing endgame short,Be7 exf7+ Bxf7 Rxf7
+0IOmf,r2qk2r/1bn2pp1/1np1p2p/1p1pP1NQ/pb1P3P/1PNB4/2PB1PP1/1R2K2R b Kkq - 1 17,d8e7 g5f7 e7f7 d3g6 e8g8 g6f7,1766,advantage attackingf2f7 attraction long middlegame pin sacrifice,Qe7 Nxf7 Qxf7 Bg6 O-O Bxf7+
+0Vbc6,r2qkb1r/pp3ppp/2n5/3Bp3/8/3Q1P2/PP3P1P/R1B1K2R b KQkq - 0 14,c6b4 d3b5 d8d7 d5f7,1768,advantage attackingf2f7 middlegame pin short,Nb4 Qb5+ Qd7 Bxf7+
+09erV,4k3/1r6/4PP2/3P3r/6p1/8/8/R5K1 b - - 0 48,h5d5 a1a8 d5d8 f6f7 b7f7 e6f7 e8e7 a8d8,1771,advancedpawn attackingf2f7 crushing endgame exposedking rookendgame verylong,Rxd5 Ra8+ Rd8 f7+ Rxf7 exf7+ Ke7 Rxd8
+0PcYZ,r1bq1rk1/2p2pp1/p4b1p/4pP2/1pPnP1P1/3P1N1P/P1BN1Q2/R3K2R w KQ - 1 21,f3d4 f6h4 d4f3 h4f2,1773,advantage attackingf2f7 middlegame pin short,Nxd4 Bh4 N4f3 Bxf2+
+049XY,r2qkb1r/pp1npppp/2p2n2/8/2BP2b1/2N1BN2/PPP3PP/R2Q1RK1 b kq - 5 8,d7b6 c4f7 e8f7 f3e5 f7g8 e5g4,1776,advantage attackingf2f7 attraction long master opening sacrifice,Nb6 Bxf7+ Kxf7 Ne5+ Kg8 Nxg4
+0fblR,r3kb1r/ppq2ppp/2np4/1B1Qp1N1/4P3/8/PPP2PPP/2KR3R b kq - 4 15,h7h6 g5f7 c7f7 b5c6 b7c6 d5c6 f7d7 c6a8,1777,attackingf2f7 crushing deflection fork middlegame verylong,h6 Nxf7 Qxf7 Bxc6+ bxc6 Qxc6+ Qd7 Qxa8+
+0Mp7y,rn1qk2r/pp2bppp/2p1pn2/4N1B1/2BP4/2N1Q3/PPb2PPP/R3K2R b KQkq - 3 10,b8d7 e5f7 e8f7 e3e6,1797,advantage attackingf2f7 attraction discoveredattack middlegame short,Nbd7 Nxf7 Kxf7 Qxe6+
+0eUb8,r1b1kbnr/ppqn1pp1/2p4p/4p3/2B1P2N/2N5/PPP2PPP/R1BQ1RK1 b kq - 3 8,b7b5 c4f7 e8f7 d1h5,1816,attackingf2f7 attraction crushing opening sacrifice short,b5 Bxf7+ Kxf7 Qh5+
+0C9sV,r2qk1r1/1b3p2/p1pp4/1p2pP1Q/4P2b/1BNP2Pp/PPP2R2/6K1 b q - 0 26,d8g5 h5f7 e8d8 f7g8 g5g8 b3g8,1834,advantage attackingf2f7 fork long middlegame,Qg5 Qxf7+ Kd8 Qxg8+ Qxg8 Bxg8
+0T0wy,rn2kb1r/pQ1bqppp/5n2/2p5/2BPP3/5P2/PP4PP/R1B1K1NR b KQkq - 0 12,d7c6 b7c8 e7d8 c4f7 e8f7 c8d8,1840,attackingf2f7 crushing deflection long middlegame pin,Bc6 Qc8+ Qd8 Bxf7+ Kxf7 Qxd8
+05YAp,r2qkb1r/1pp1pppp/p5b1/3n4/3Pn3/1P1QPN1P/PB2BPP1/RN2K2R w KQkq - 2 11,f3e5 e4f2 e1f2 g6d3,1854,attackingf2f7 crushing discoveredattack opening short,Ne5 Nxf2 Kxf2 Bxd3
+0TRds,r1bqk3/1pp2p2/p2pnbrp/4p1pQ/P1B1P1N1/2PP3P/1P3PP1/R1B2RK1 b q - 3 14,e6g7 c4f7 e8f7 g4h6 f7e7 h5g6,1860,attackingf2f7 attraction crushing deflection long middlegame,Ng7 Bxf7+ Kxf7 Nxh6+ Ke7 Qxg6
+0M8h3,rn2kb1r/1Qp1qppp/p4n2/5b2/2B5/2P1B3/PP3PPP/RN2K2R b KQkq - 0 10,f5e4 b7c8 e7d8 c4f7 e8f7 c8d8 b8d7 d8c7,1861,attackingf2f7 crushing deflection opening verylong,Be4 Qc8+ Qd8 Bxf7+ Kxf7 Qxd8 Nbd7 Qxc7
+08gDZ,r3k1nr/pppb1ppp/3p4/2b5/4P3/1QN2N2/PP2BPqP/R1B1K2R w KQkq - 0 12,h1g1 c5f2 e1d1 f2g1,1864,advantage attackingf2f7 fork opening short,Rg1 Bxf2+ Kd1 Bxg1
+0Ji1o,2b3k1/p3b1pp/4p3/1p3pP1/1P1qn2P/PQ2N3/4BP2/4K2R w K - 0 22,e3f5 d4f2 e1d1 f2f5,1866,attackingf2f7 crushing fork master middlegame short,Nxf5 Qxf2+ Kd1 Qxf5
+0VwNk,r1b1kb1r/p4ppp/2p1pB2/3pN3/3P4/2N5/PqP2PPP/R2Q1RK1 b kq - 0 11,b2c3 d1h5 g7f6 h5f7 e8d8 f7f6,1883,attackingf2f7 crushing long middlegame sacrifice,Qxc3 Qh5 gxf6 Qxf7+ Kd8 Qxf6+
+0kgW6,Qn3rk1/p1b3pp/2p1pnp1/2P5/3qp3/6P1/PP1N1PBP/R1B1K2R w KQ - 0 14,a8a7 f6g4 d2e4 g4f2,1889,attackingf2f7 equality middlegame short,Qxa7 Ng4 Nxe4 Nxf2
+0W0rz,r2qk2r/pp1nbppp/2p5/4P2n/2B2Bb1/2N2N2/PPPQ2PP/R4RK1 b kq - 2 11,h5f4 c4f7 e8f7 d2f4,1893,attackingf2f7 attraction crushing intermezzo middlegame short,Nxf4 Bxf7+ Kxf7 Qxf4+
+0Q6Sc,r1b1k1n1/ppp1qpb1/3p4/4P3/2Bp1Qp1/3P2B1/PPP1KPP1/RN2R2r b q - 3 16,g7e5 f4f7 e7f7 c4f7 e8f7 e1h1,1896,advantage attackingf2f7 fork long middlegame,Bxe5 Qxf7+ Qxf7 Bxf7+ Kxf7 Rxh1
+00FF5,r3k3/ppp1qp2/1b1p3p/4p2r/2B1P1b1/P1PP1P2/1P4PQ/RN3R1K b q - 2 18,e7h4 c4f7 e8e7 f7h5,1907,attackingf2f7 crushing middlegame short,Qh4 Bxf7+ Ke7 Bxh5
+01UsT,r3r1k1/pp2qp1p/3b2p1/3p4/3P2n1/1PN5/PBP1BPPP/R2QK2R w KQ - 6 15,h2h3 g4f2 e1f2 e7e3 f2f1 d6g3,1915,advantage attackingf2f7 attraction defensivemove long middlegame sacrifice,h3 Nxf2 Kxf2 Qe3+ Kf1 Bg3
+0gBCe,r2qkr2/ppp2p1p/2n1b3/2n5/1PPb4/P3Q3/R3PPPP/1NB1KBNR w Kq - 3 12,e3g5 d4f2 e1f2 c5e4 f2e1 e4g5,1927,attackingf2f7 attraction crushing fork long opening sacrifice,Qg5 Bxf2+ Kxf2 Ne4+ Ke1 Nxg5
+0S1v4,r1bqk1nr/pppnppbp/3p2p1/6N1/2B1P3/2N5/PPPP1PPP/R1BQK2R b KQkq - 5 5,g8h6 c4f7 h6f7 g5e6 d7f6 e6d8,1931,advantage attackingf2f7 fork long opening sacrifice trappedpiece,Nh6 Bxf7+ Nxf7 Ne6 Nf6 Nxd8
+0e2rs,5k2/pp3r1p/5BP1/3pPb2/3PpQ2/P1p1P1R1/P2q4/7K b - - 0 41,c3c2 f4h6 f8e8 g6f7,1948,advancedpawn attackingf2f7 crushing endgame master short,c2 Qh6+ Ke8 gxf7+
+0EMXo,r1bqk2r/pppnppbp/2n3p1/4P1N1/2B5/8/PPP1QPPP/RNB1K2R b KQkq - 2 8,c6e5 c4f7 e5f7 g5e6 d7e5 e6d8,1956,advantage attackingf2f7 fork long opening sacrifice trappedpiece,Ncxe5 Bxf7+ Nxf7 Ne6 Nde5 Nxd8
+0Rxvy,r4r1k/1pp3bP/8/p1pPp3/2P1P1bq/2N4P/PPQNpP1R/R3K3 w Q - 1 19,c2d3 f8f2 h2f2 a8f8,1961,advantage attackingf2f7 master mastervsmaster middlegame sacrifice short,Qd3 Rxf2 Rxf2 Rf8
+0HpEC,r1q2k1r/1b3pN1/pp3N2/2b1P1Qp/6n1/8/PP3PPP/3RKB1R w K - 0 20,f1e2 c5f2 e1f1 f2e3 e2g4 b7g2 f1e2 e3g5,1975,attackingf2f7 crushing middlegame verylong,Be2 Bxf2+ Kf1 Be3 Bxg4 Bxg2+ Ke2 Bxg5
+08ZuN,r1bqkb1r/pp1n1ppp/2p1pn2/6N1/2BP4/8/PPP1QPPP/R1B1K1NR b KQkq - 5 7,f8e7 g5f7 d8a5 c1d2,1978,attackingf2f7 crushing opening short,Be7 Nxf7 Qa5+ Bd2
+0W9gn,r3kb1r/1pq2ppp/p1n1pn2/4N2b/2B2B2/2N1Q2P/PP3PP1/3RK2R b Kkq - 0 13,f8d6 d1d6 c7d6 e5f7,1992,advantage attackingf2f7 deflection middlegame short,Bd6 Rxd6 Qxd6 Nxf7
+0X0oq,r2qk1nr/p3bpp1/2pp3p/4N3/2B1P1b1/8/PPPN2PP/R1BQ1RK1 b kq - 0 11,g4d1 c4f7 e8f8 e5g6,1995,attackingf2f7 mate matein2 opening short,Bxd1 Bxf7+ Kf8 Ng6#
+0dZNj,r3k2r/pppn1n1p/3p1q2/6p1/3PP1Qb/5NP1/PPP5/RNB2K1R b kq - 0 13,f7h6 g4h5 f6f7 h5f7,2003,advantage attackingf2f7 middlegame short,Nh6 Qh5+ Qf7 Qxf7+
+0DWDJ,r1bqk2r/pp2ppbp/2np1np1/8/2B1P3/2N2N2/PP2QPPP/R1BR2K1 b kq - 3 9,f6d7 c4f7 e8f7 f3g5 f7e8 g5e6,2012,advantage attackingf2f7 attraction long opening sacrifice,Nd7 Bxf7+ Kxf7 Ng5+ Ke8 Ne6
+0QDxG,3r2k1/2Rb3p/3p4/1p1P4/pB1Pp3/P4p2/1P3P1r/2RB1K2 w - - 0 30,f1e1 e4e3 d1f3 e3f2,2014,advancedpawn advantage attackingf2f7 middlegame short,Ke1 e3 Bxf3 exf2+
+0S3Zg,rnbqkb1r/ppp1pppp/3p1n2/8/2BP4/5N2/PPP1QPPP/RNB1K2R b KQkq - 0 5,b8d7 c4f7 e8f7 f3g5 f7e8 g5e6,2016,advantage attackingf2f7 attraction long opening sacrifice,Nbd7 Bxf7+ Kxf7 Ng5+ Ke8 Ne6
+0INYG,r1b1k1nr/pp6/2nbpq2/3pN3/2pP2Q1/2P1PNB1/PP3PP1/R4RK1 b kq - 2 15,g8h6 g4h5 h6f7 h5f7 f6f7 e5f7 e8f7 g3d6,2017,advantage attackingf2f7 exposedking middlegame verylong,Nh6 Qh5+ Nf7 Qxf7+ Qxf7 Nxf7 Kxf7 Bxd6
+03JjV,r2qk2r/pppbppbp/2n3p1/4P2n/2B2B2/2P3P1/PP3P1P/RN1QK1NR b KQkq - 0 9,c6e5 f4e5 g7e5 d1d5 d7g4 d5f7,2021,advantage attackingf2f7 long opening,Nxe5 Bxe5 Bxe5 Qd5 Bg4 Qxf7+
+0DrGp,rn6/1pp3pk/pb2Q2p/4P3/1P1rNq2/P4P2/4BP1P/R3K2R w KQ - 1 18,a1d1 d4e4 f3e4 b6f2,2038,advantage attackingf2f7 discoveredattack middlegame short,Rd1 Rxe4 fxe4 Bxf2+
+0gRqu,r1b1k2r/1p3ppp/1pp2q2/4p3/1PB1Pn2/1QP2N1P/P2R1PP1/5RK1 b kq - 5 18,f6g6 c4f7 g6f7 d2d8 e8e7 b3f7,2040,advantage attackingf2f7 fork long middlegame sacrifice,Qg6 Bxf7+ Qxf7 Rd8+ Ke7 Qxf7+
+06Jbr,r2qkb1r/1p2npp1/p1n4p/2p5/P4B2/1BPP1Q1P/2P2PP1/R3K2R b KQkq - 0 13,e7g6 b3f7 e8f7 f4g5 f7e8 g5d8,2049,attackingf2f7 crushing discoveredattack long middlegame sacrifice,Ng6 Bxf7+ Kxf7 Bg5+ Ke8 Bxd8
+0aHXQ,r2q1rk1/3n1pp1/2pb3B/pp1p3n/3P4/2NB1P1P/PPPQ3P/R3K1R1 w Q - 1 15,h6g7 d8h4 d2f2 h4f2 e1f2 h5g7,2055,advantage attackingf2f7 exposedking long middlegame,Bxg7 Qh4+ Qf2 Qxf2+ Kxf2 Nxg7
+0212b,r3kb1r/ppp2p1p/5Q2/4p3/2B1P3/3P3P/P1P3PK/1q6 b kq - 0 15,b1c2 c4f7 e8d7 f6e6 d7d8 e6e8,2069,attackingf2f7 endgame long mate matein3,Qxc2 Bxf7+ Kd7 Qe6+ Kd8 Qe8#
+0IxiY,r2qkb1r/pp2pppp/3p1n2/2p5/2B1P3/1QP2n2/PP1P1P1P/RNB1RK2 b kq - 1 9,f3e1 c4f7 e8d7 b3b7 d8c7 f7e6 d7e6 b7c7,2078,attackingf2f7 crushing deflection middlegame verylong,Nxe1 Bxf7+ Kd7 Qxb7+ Qc7 Be6+ Kxe6 Qxc7
+0QQ5l,r1b1k1nr/pppnq1b1/3p1p2/3Pp3/2B4p/2N1PPp1/PPPN1BPP/R2QK2R w KQkq - 0 14,h2g3 h4g3 h1h8 g3f2 e1f2 g7h8 d1h1 h8g7,2082,advancedpawn advantage attackingf2f7 defensivemove exposedking opening verylong,hxg3 hxg3 Rxh8 gxf2+ Kxf2 Bxh8 Qh1 Bg7
+08QEz,r3k2r/pp2bppp/2pPP3/2qn4/5B2/7P/P1P1Q1P1/R4R1K b kq - 2 19,d5f4 e6f7 e8f7 e2e7 f7g6 f1f4,2107,advancedpawn attackingf2f7 attraction crushing discoveredattack long middlegame pin,Nxf4 exf7+ Kxf7 Qxe7+ Kg6 Rxf4
+0mk9C,r1b1k2r/ppp2ppp/2p4n/8/2B5/4qN2/P1P3PP/R2Q1R1K b kq - 1 13,h6g4 c4f7 e8f7 f3e5 f7e8 e5g4,2122,advantage attackingf2f7 attraction doublecheck long middlegame sacrifice,Ng4 Bxf7+ Kxf7 Ne5+ Ke8 Nxg4
+0412e,r3k2r/pp1n1pR1/1q2p3/3pP1Bp/3p3P/bP1B1P2/2PQ1P2/1K4R1 b kq - 0 21,a3b4 d2f4 h8f8 g7f7 f8f7 d3g6 d7e5 f4e5 e8d7 g6f7,2122,attackingf2f7 crushing master middlegame pin sacrifice verylong,Bb4 Qf4 Rf8 Rxf7 Rxf7 Bg6 Nxe5 Qxe5 Kd7 Bxf7
+0f9O8,r2qk1nr/pbp2ppp/1pnbp3/6N1/5P2/2NBB3/PPP3PP/R2Q1RK1 b kq - 5 9,h7h6 d1h5 d8e7 g5f7 g8f6 f7d6,2172,advantage attackingf2f7 doublecheck long opening,h6 Qh5 Qe7 Nxf7 Nf6 Nxd6+
+00LZf,r1b1kb1r/pppp1ppp/2n1p3/3nN3/3P2q1/4B3/PPP1BPPP/RN1Q1RK1 b kq - 9 8,d5e3 f2e3 g4g5 e5f7 g5e3 g1h1,2185,advantage attackingf2f7 fork long opening,Nxe3 fxe3 Qg5 Nxf7 Qxe3+ Kh1
+0P6x5,r2qk3/ppp1br2/6QP/5n2/8/2P2P1N/PP2P2P/RN2K2R w KQq - 3 16,h6h7 e7h4 h3f2 h4f2 e1f1 d8h4 h7h8r h4h8,2193,attackingf2f7 clearance crushing middlegame verylong,h7 Bh4+ Nf2 Bxf2+ Kf1 Qh4 h8=R+ Qxh8
+0DFqZ,r1b1k2r/1pppb2q/p1n2n1p/6p1/2B5/2N2N1Q/PP3PPP/R1B1R1K1 b kq - 5 15,d7d5 c3d5 f6d5 h3h5 h7f7 h5f7,2196,advantage attackingf2f7 exposedking long opening sacrifice,d5 Nxd5 Nxd5 Qh5+ Qf7 Qxf7+
+0pINZ,r2qk2r/1p3ppp/p1nbpn2/3pN3/3P1B2/2P4P/PP2QPP1/RN2R1K1 b kq - 2 12,a8c8 e5f7 e8f7 e2e6 f7g6 e6d6 d8d6 f4d6,2211,advantage attackingf2f7 attraction discoveredattack opening verylong,Rc8 Nxf7 Kxf7 Qxe6+ Kg6 Qxd6 Qxd6 Bxd6
+0lhAd,r3k2r/1R1n4/2pB3q/p1Pp1Q1p/P2P4/4P1Pp/5P2/6K1 b kq - 0 30,h8h7 d6f4 h7f7 f5f7 e8f7 f4h6,2213,attackingf2f7 crushing exposedking long middlegame pin,Rh7 Bf4 Rf7 Qxf7+ Kxf7 Bxh6
+0FH3l,rnb1k3/pp2np1p/2pP1Br1/2q5/8/1B3Q2/P4PPP/R4KNR b q - 0 14,c5d6 b3f7 e8f7 f6e5 f7e8 e5d6,2236,attackingf2f7 crushing discoveredattack long opening sacrifice,Qxd6 Bxf7+ Kxf7 Be5+ Ke8 Bxd6
+0Hciy,r3k2r/pR1n1p1p/4pnp1/4N3/2pP4/q1P5/P1P1Q1PP/5RK1 b kq - 0 18,a3d6 b7d7 f6d7 e5f7,2237,advantage attackingf2f7 middlegame short,Qd6 Rxd7 Nxd7 Nxf7
+05Ba5,r1bk1bnr/pp1pqpp1/2n4p/1NpQ4/2B1PB2/5N2/PP3PPP/R3K2R b KQ - 5 9,g8f6 f4c7 d8e8 b5d6 e7d6 d5f7,2242,attackingf2f7 deflection long mate matein3 middlegame sacrifice,Nf6 Bc7+ Ke8 Nd6+ Qxd6 Qxf7#
+0EiLQ,r3k1r1/pbppBp2/1pn4p/8/2B3q1/5N2/P3Q1PP/1N2R1K1 b q - 0 18,c6d4 c4f7 e8f7 f3e5 f7e8 e2g4 g8g4 e5g4,2267,advantage attackingf2f7 attraction discoveredattack fork middlegame sacrifice verylong,Nd4 Bxf7+ Kxf7 Ne5+ Ke8 Qxg4 Rxg4 Nxg4
+0Intz,r2qkr2/1pp3p1/p1np1nb1/2bNp1B1/2B5/P2P1N1P/1PP2P2/R2QK2R w KQq - 3 13,f3h4 c5f2 e1f2 f6d5,2272,attackingf2f7 crushing discoveredattack middlegame short,Nh4 Bxf2+ Kxf2 Nxd5+
+0Xic3,r1bqk2r/ppp1np2/2np3p/6N1/2BbP3/2N3P1/PPP3K1/R1BQ1R2 b kq - 1 11,d6d5 g5f7 d8d7 d1h5 d7h3 h5h3 c8h3 g2h3,2280,advantage attackingf2f7 fork middlegame verylong,d5 Nxf7 Qd7 Qh5 Qh3+ Qxh3 Bxh3+ Kxh3
+0opFG,r3kb1r/p1qbnppp/4p3/3pPPN1/2pB4/8/P2NQ1PP/1R3RK1 b kq - 0 17,h7h6 g5f7 e8f7 f5e6 f7g8 e6d7,2280,advancedpawn advantage attackingf2f7 attraction doublecheck long middlegame,h6 Nxf7 Kxf7 fxe6+ Kg8 exd7
+0DX6i,r1b2rk1/ppp3pp/5P2/2bN4/2Q1p2q/7B/PPnP1P1P/R1B1K1NR w KQ - 0 13,c4c2 h4f2 e1d1 c8g4 g1e2 f2e2,2296,attackingf2f7 long mate matein3 opening,Qxc2 Qxf2+ Kd1 Bg4+ Ne2 Qxe2#
+0fEKD,rn2kb1r/ppp2ppp/3p4/4P3/2BP1p1q/4BQ2/PPP1K2P/R6R b kq - 0 13,d6e5 e3f2 e5e4 c4f7 e8d7 f7e6,2317,attackingf2f7 crushing long middlegame,dxe5 Bf2 e4 Bxf7+ Kd7 Be6+
+0dko8,r1b1k1nr/pp1pppbp/6p1/q5N1/3nP3/2NBB3/PP3PPP/R2QK2R b KQkq - 1 9,h7h6 g5f7 e8f7 e3d4 g7d4 d3c4,2325,advantage attackingf2f7 long opening sacrifice,h6 Nxf7 Kxf7 Bxd4 Bxd4 Bc4+
+0o3F2,r1bqkb1r/1pp2ppp/p1np1n2/8/2B1P3/2N2N2/PPP2PPP/R1BQK2R b KQkq - 3 7,f6d7 c4f7 e8f7 f3g5 f7e8 g5e6,2337,attackingf2f7 attraction crushing long opening sacrifice,Nd7 Bxf7+ Kxf7 Ng5+ Ke8 Ne6
+00TEQ,r3k1nr/1bq2ppp/p2p4/1p2p1NQ/3nP3/1BN4P/PP3PP1/R2R2K1 b kq - 2 15,g8f6 h5f7 c7f7 g5f7,2346,advantage attackingf2f7 middlegame short,Nf6 Qxf7+ Qxf7 Nxf7
+0TO0W,r1b1k3/pp1p1r2/4P3/2pp1p1Q/8/2q2N2/P4P1P/3R1K1R b q - 0 22,c3c4 f1g1 c4g4 h5g4 f5g4 e6f7,2355,advancedpawn attackingf2f7 crushing defensivemove long middlegame,Qc4+ Kg1 Qg4+ Qxg4 fxg4 exf7+
+0jeP9,r2q1r2/ppp3k1/4p1p1/3p4/3Pn3/3BP2P/PPP2P2/R2QK2R w KQ - 0 15,h1g1 d8h4 g1g2 e4f2,2389,attackingf2f7 crushing middlegame short,Rg1 Qh4 Rg2 Nxf2
+09GoX,rnb2rk1/pppp1q1p/4p2Q/8/3PP3/2N5/PPP2PP1/R3KB1R w KQ - 1 14,h1h3 f7f2 e1d1 f2f1 d1d2 f1f4 h6f4 f8f4,2391,advantage attackingf2f7 deflection middlegame verylong,Rh3 Qxf2+ Kd1 Qxf1+ Kd2 Qf4+ Qxf4 Rxf4
+0D5Ms,rnbqkb1r/1p3ppp/p2p4/8/2B1Ppn1/2N2N2/PPP2PPP/R2QK2R b KQkq - 1 9,g4e5 f3e5 d6e5 c4f7 e8e7 d1h5 d8d6 c3d5,2412,advantage attackingf2f7 opening verylong,Ne5 Nxe5 dxe5 Bxf7+ Ke7 Qh5 Qd6 Nd5+
+0UbOc,r3kr2/p4p1p/b2bpQp1/3pN3/3p1P1B/2q5/P5PP/4RRK1 b q - 5 19,a6f1 e5f7 f8f7 e1e6 e8d7 f6f7 d7c6 h4e7,2412,advantage attackingf2f7 capturingdefender deflection discoveredattack fork middlegame verylong,Bxf1 Nxf7 Rxf7 Rxe6+ Kd7 Qxf7+ Kc6 Be7
+0QOYX,r1b1kb1r/pp2pppp/1q5n/4P3/3n1P2/3BB3/PP2Q1PP/RN2K1NR w KQkq - 0 10,e2f2 h6g4 e3d4 g4f2 d4b6 f2d3,2415,advantage attackingf2f7 fork long master opening,Qf2 Ng4 Bxd4 Nxf2 Bxb6 Nxd3+
+0e7f5,Q1bq1rk1/p4ppp/5n2/npb1p1N1/8/2P5/PP1P1PPP/RNB1K2R w KQ - 1 11,b2b4 c5f2 e1f2 d8b6,2425,advantage attackingf2f7 attraction opening sacrifice short,b4 Bxf2+ Kxf2 Qb6+
+02yxb,2kr3r/5p2/2pp1qb1/p3p1p1/2P3P1/2N1P1pR/PP1QBP2/R3K3 w Q - 0 26,h3h8 f6f2 e1d1 d8h8 d2d6 h8d8 d6d8 c8d8,2426,attackingf2f7 crushing intermezzo middlegame pin verylong,Rxh8 Qxf2+ Kd1 Rxh8 Qxd6 Rd8 Qxd8+ Kxd8
+05CkW,2r5/6kp/6p1/3qNP2/1p1p1P1Q/1P1P4/2P5/6K1 b - - 2 36,c8c2 f5f6 g7f8 h4h6 f8e8 f6f7 d5f7 e5f7,2440,advancedpawn attackingf2f7 crushing endgame verylong,Rxc2 f6+ Kf8 Qh6+ Ke8 f7+ Qxf7 Nxf7
+0avBa,N1bk2nr/pp3ppp/3p4/2b5/4PB2/8/PqP2PPP/R2QKB1R w KQ - 0 11,f4d6 b2c3 d1d2 c5f2 e1d1 c8g4 f1e2 c3a1,2462,advantage attackingf2f7 opening pin verylong,Bxd6 Qc3+ Qd2 Bxf2+ Kd1 Bg4+ Be2 Qxa1+
+01oXz,r2qk2r/ppp2pp1/2p1bn2/2b4p/4P3/2NP3P/PPP2PP1/R1BQKB1R w KQkq - 2 8,c3a4 c5f2 e1f2 f6e4 f2e3 e4g3,2469,advantage attackingf2f7 attraction long opening,Na4 Bxf2+ Kxf2 Nxe4+ Ke3 Ng3
+0CJ5o,2rqk3/1b3p1p/pp3b2/4pQ2/8/P2BP3/1P1B1PrP/R3K2R w KQ - 0 20,d3e4 g2f2 f5f2 f6h4,2479,attackingf2f7 crushing middlegame pin sacrifice short,Be4 Rxf2 Qxf2 Bh4
+0PCiN,r3kr2/p4p1Q/b1p1pP1p/q3N3/PppP4/6P1/4BP1P/5K1R b q - 2 21,a5a4 e5f7 f8f7 h7g8,2498,advantage attackingf2f7 middlegame sacrifice short,Qxa4 Nxf7 Rxf7 Qg8+
+0ZN27,3r2k1/pp1q1pPp/8/2p5/4r3/2P1bP2/P1QN2PP/2BK3R w - - 0 23,f3e4 d7g4 d1e1 g4g2 h1f1 e3g5 f1f2 g5h4 d2f1 h4f2,2529,attackingf2f7 crushing middlegame pin verylong,fxe4 Qg4+ Ke1 Qxg2 Rf1 Bg5 Rf2 Bh4 Nf1 Bxf2+
+0bIHf,7r/3pkpp1/2n5/1p2P1N1/1b3q1p/1B1R2nP/2Q3P1/2R3K1 b - - 1 29,f4g5 d3d7 e7e8 b3f7 e8f8 c1a1 g7g6 c2c6,2571,attackingf2f7 crushing middlegame quietmove verylong,Qxg5 Rxd7+ Ke8 Bxf7+ Kf8 Ra1 g6 Qxc6
+04x2X,r3kb1r/1b1n1ppp/p3p3/1p2P3/8/4B3/PqB2QPP/RN3RK1 b kq - 1 16,b2a1 f2f7 e8d8 f1d1 f8e7 f7e6,2620,advantage attackingf2f7 long middlegame pin,Qxa1 Qxf7+ Kd8 Rd1 Be7 Qxe6
+0Gfdg,3q1rk1/5ppp/1r2bn2/1p2p3/1N1bP3/P1NQ2PP/1P3PB1/R3K2R w KQ - 3 22,c3b5 b6b5 d3b5 d4f2 e1f2 d8d4,2670,attackingf2f7 attraction crushing long middlegame sacrifice,Nxb5 Rxb5 Qxb5 Bxf2+ Kxf2 Qd4+
+0PwNS,r1b2q1N/ppp1k1pp/3p1n2/2b1p3/4P3/1n1P4/PPP2PPP/RNBQK2R w KQ - 0 10,a2b3 c5f2 e1d2 c8g4 d1f1 f6d5 e4d5 f8f4 d2c3 f4d4,2673,advantage attackingf2f7 clearance middlegame quietmove sacrifice verylong,axb3 Bxf2+ Kd2 Bg4 Qf1 Nd5 exd5 Qf4+ Kc3 Qd4+
+0W9aB,r2q1rk1/ppp2ppp/2n2n2/2bp1b2/8/1P1P2P1/PBPNPP1P/R2QKBNR w KQ - 1 8,f1g2 f6g4 g1h3 c5f2 h3f2 g4e3 d1c1 e3g2 e1f1 g2e3,2674,advantage attackingf2f7 fork opening sacrifice verylong,Bg2 Ng4 Nh3 Bxf2+ Nxf2 Ne3 Qc1 Nxg2+ Kf1 Ne3+
+09DMC,r1bqk2r/ppp2ppp/2np4/2b3B1/4n3/1NN5/PPP2PPP/R2QKB1R w KQkq - 0 8,g5d8 c5f2 e1e2 c8g4 e2d3 c6e5 d3e4 f7f5 e4d5 a8d8,2735,attackingf2f7 crushing opening sacrifice verylong,Bxd8 Bxf2+ Ke2 Bg4+ Kd3 Ne5+ Kxe4 f5+ Kd5 Rxd8
+0Km5u,1rb2rk1/6pp/1qNp4/1p2ppb1/4P3/2P5/1P3PPP/R2QKB1R w KQ - 2 18,d1d5 g8h8 c6b8 f5e4 f1e2 b6f2 e1d1 f2e3 b8d7 c8d7 d5d6 f8d8 h1f1 h8g8,3114,attackingf2f7 crushing defensivemove master middlegame quietmove sacrifice verylong,Qd5+ Kh8 Nxb8 fxe4 Be2 Qxf2+ Kd1 Qe3 Nd7 Bxd7 Qxd6 Rd8 Rf1 Kg8
