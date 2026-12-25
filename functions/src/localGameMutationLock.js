@@ -6,8 +6,7 @@ import { db } from "./shared.js";
 // Its lease exceeds the maximum Functions execution time (300 seconds).
 export const LOCAL_GAME_MUTATION_LOCK_MS = 6 * 60 * 1000;
 
-export async function withLocalGameMutationLock({ database = db(), uid, gameId, now = Date.now(), waitForReleaseMs = 0 }, work) {
-  const lockRef = database.ref(`retentionLocks/localGames/${uid}/${gameId}`);
+async function withMutationLock({ lockRef, waitForReleaseMs = 0 }, work) {
   const owner = randomUUID();
   const deadline = Date.now() + Math.max(0, waitForReleaseMs);
   let busy = false;
@@ -30,4 +29,20 @@ export async function withLocalGameMutationLock({ database = db(), uid, gameId, 
   } finally {
     await lockRef.transaction((current) => current?.owner === owner ? null : current, undefined, false);
   }
+}
+
+export function withLocalGameMutationLock({ database = db(), uid, gameId, waitForReleaseMs = 0 }, work) {
+  return withMutationLock({
+    lockRef: database.ref(`retentionLocks/localGames/${uid}/${gameId}`),
+    waitForReleaseMs,
+  }, work);
+}
+
+// Claims that can change the per-student current game serialize through a
+// separate lease. Per-game locks still guard snapshots and retention work.
+export function withLocalGameIndexMutationLock({ database = db(), uid, waitForReleaseMs = 0 }, work) {
+  return withMutationLock({
+    lockRef: database.ref(`retentionLocks/localGameIndex/${uid}`),
+    waitForReleaseMs,
+  }, work);
 }
