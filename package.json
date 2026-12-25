@@ -10,7 +10,7 @@
     "build": "vite build",
     "prebuild": "node scripts/copy-engine.js && node scripts/generate-lesson-manifest.mjs",
     "preview": "vite preview",
-    "test:regressions:phase6": "npx --yes --cache .phase6-regression-tmp/npm-cache node@22 scripts/run-phase6-regressions.mjs",
+    "test:regressions:phase6": "node scripts/run-phase6-regressions.mjs",
     "predeploy": "npm run build",
     "predeploy:hosting": "npm run build",
     "deploy": "firebase deploy",
