@@ -284,6 +284,72 @@ testOrSkip("RTDB lifecycle handlers index one queue and remove entries when reco
     "a pending challenge retains its five-minute expiry regardless of room linkage");
 });
 
+testOrSkip("coverage enrolls overdue finished reviews beyond the first 25 live-board owners", async () => {
+  const now = Date.now();
+  const runId = randomUUID().replaceAll("-", "").slice(0, 16);
+  const owners = Array.from({ length: 27 }, (_, index) => `zzpage_${runId}_${String(index).padStart(2, "0")}`);
+  const updates = {};
+  const gameIds = [];
+  for (let index = 0; index < owners.length; index += 1) {
+    const ownerUid = owners[index];
+    const gameCount = index === 25 ? 11 : index === 26 ? 12 : 0;
+    updates[`liveBoards/${ownerUid}/coverageFixture`] = true;
+    addCleanup(`liveBoards/${ownerUid}`);
+    for (let gameIndex = 0; gameIndex < gameCount; gameIndex += 1) {
+      const gameId = `page_${runId}_${String(gameIndex).padStart(2, "0")}_${index}`;
+      const completedAt = now - 72 * 60 * 60 * 1000;
+      const record = stampSavedGameLifecycle({ uid: ownerUid, gameId, status: "finished", finished: true,
+        startingFen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        startedAt: completedAt - 60_000, completedAt, updatedAt: completedAt, moveHistory: [] }, completedAt);
+      updates[`liveBoards/${ownerUid}/savedPlayGames/${gameId}`] = record;
+      gameIds.push({ ownerUid, gameId });
+    }
+  }
+  addCleanup("retentionRuns/coverageCursors/savedPlayGames");
+  await database.ref("/").update(updates);
+
+  const result = await enrollMissingRetentionCoverage({ database, now, deadlineAt: now + 60_000, cursors: {} });
+  assert.equal(gameIds.length, 23);
+  assert.equal(result.counts.savedPlayGames.enrolled, 23, JSON.stringify(result.counts.savedPlayGames));
+  let queued = 0;
+  for (const { ownerUid, gameId } of gameIds) {
+    const stored = (await database.ref(`liveBoards/${ownerUid}/savedPlayGames/${gameId}`).get()).val();
+    const entry = expiryQueueEntryFor("savedPlayGames", gameId, ownerUid, stored, { now });
+    assert.ok(entry, `finished game ${gameId} remains a valid retention candidate`);
+    const snapshot = await database.ref(`expiryQueue/${entry.key}`).get();
+    if (snapshot.exists()) queued += 1;
+    addCleanup(`expiryQueue/${entry.key}`);
+    assert.ok(entry.value.expiresAt <= now, `finished game ${gameId} is already overdue`);
+  }
+  assert.equal(queued, 23, "all overdue finished games are indexed in the same bounded coverage pass");
+});
+
+testOrSkip("orphan finished-review queue entries are removed without creating a source or deletion fence", async () => {
+  const now = Date.now();
+  const ownerUid = uid("orphan_review");
+  const gameId = `saved_${randomUUID().replaceAll("-", "").slice(0, 18)}`;
+  const completedAt = now - 72 * 60 * 60 * 1000;
+  const source = stampSavedGameLifecycle({ uid: ownerUid, gameId, status: "finished", finished: true,
+    startingFen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    startedAt: completedAt - 60_000, completedAt, updatedAt: completedAt, moveHistory: [] }, completedAt);
+  const entry = expiryQueueEntryFor("savedPlayGames", gameId, ownerUid, source, { now });
+  assert.ok(entry);
+  const queuePath = `expiryQueue/${entry.key}`;
+  const sourcePath = `liveBoards/${ownerUid}/savedPlayGames/${gameId}`;
+  const fencePath = `retentionFences/savedPlayGames/${ownerUid}/${gameId}`;
+  addCleanup(queuePath, sourcePath, fencePath);
+  await database.ref(queuePath).set(entry.value);
+
+  const result = await permanentlyDeleteSavedGame({ database, uid: ownerUid, gameId, now,
+    deleteEnabled: true, expectedGeneration: entry.value.generation });
+  assert.equal(result.alreadyAbsent, true, JSON.stringify(result));
+  assert.equal((await database.ref(queuePath).get()).exists(), false, "orphan queue entry is removed");
+  assert.equal((await database.ref(sourcePath).get()).exists(), false, "source is not recreated");
+  assert.equal((await database.ref(fencePath).get()).exists(), false, "no new fence is required for an absent source");
+});
+
 testOrSkip("actual lifecycle handlers index local games, saved games, retired room history and annotations", async () => {
   const now = Date.now();
   const ownerUid = uid("student");

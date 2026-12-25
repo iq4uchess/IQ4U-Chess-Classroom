@@ -54,18 +54,35 @@ export async function loadMyAuthorization(uid, { authTime, generation } = {}) {
     return cached;
   }
 
-  // Cache miss: read all three RTDB leaves.
+  // Cache miss: read the core authorization leaves first. A failure here is
+  // fatal (fail-closed) because identity/role cannot be established.
   try {
-    const [statusSnap, rolesSnap, cutoffSnap, permissionsSnap] = await Promise.all([
+    const [statusSnap, rolesSnap, cutoffSnap] = await Promise.all([
       get(ref(db, `authorization/users/${uid}/accountStatus`)),
       get(ref(db, `authorization/users/${uid}/roles`)),
-      get(ref(db, `authorization/users/${uid}/revokedAfterAuthTimeSeconds`)),
-      get(ref(db, `authorization/users/${uid}/lessonPermissions`))
+      get(ref(db, `authorization/users/${uid}/revokedAfterAuthTimeSeconds`))
     ]);
+
+    // Lesson-permission leaves are read separately so that a failure on an
+    // optional leaf cannot mask an otherwise valid core authorization
+    // (notably for Platform Admin, whose access does not depend on these
+    // leaves). Callers must fail closed for non-admin roles when
+    // lessonPermissionsUnavailable is set.
+    const [permissionsSettled, revisionSettled] = await Promise.allSettled([
+      get(ref(db, `authorization/users/${uid}/lessonPermissions`)),
+      get(ref(db, `authorization/users/${uid}/lessonPermissionRevision`))
+    ]);
+    const lessonPermissionsUnavailable =
+      permissionsSettled.status !== "fulfilled" || revisionSettled.status !== "fulfilled";
+    const permissionsSnap = permissionsSettled.status === "fulfilled" ? permissionsSettled.value : null;
+    const revisionSnap = revisionSettled.status === "fulfilled" ? revisionSettled.value : null;
+
     const result = {
       accountStatus: statusSnap.exists() ? statusSnap.val() : "missing",
       roles: rolesSnap.exists() ? rolesSnap.val() || {} : {},
-      lessonPermissions: permissionsSnap.exists() ? permissionsSnap.val() || {} : {},
+      lessonPermissions: permissionsSnap?.exists() ? permissionsSnap.val() || {} : {},
+      lessonPermissionRevision: Number(revisionSnap?.val() || 0),
+      lessonPermissionsUnavailable,
       revokedAfterAuthTimeSeconds: Number(cutoffSnap.val() || 0),
       authTime: authTime || 0,
       generation: generation !== undefined ? generation : null,
@@ -74,7 +91,11 @@ export async function loadMyAuthorization(uid, { authTime, generation } = {}) {
     };
 
     // Store in L1+L2 cache (advisory; RTDB re-validates on next TTL expiry).
-    adminSessionCache.set("authorization", uid, result, AUTH_CACHE_TTL_MS);
+    // Never cache an incomplete lesson-permission read: a transient or
+    // rules-related denial must not be replayed as authoritative defaults.
+    if (!lessonPermissionsUnavailable) {
+      adminSessionCache.set("authorization", uid, result, AUTH_CACHE_TTL_MS);
+    }
     return result;
   } catch (err) {
     // Safe diagnostic logging: capture error code and message without
@@ -139,6 +160,10 @@ export async function setTrustedRole({ targetUid, role, action }) {
 
 export async function setTeacherLessonPermissions({ targetUid, permissions, expectedRevision }) {
   return callOperation("setTeacherLessonPermissionsCallable", { targetUid, permissions, expectedRevision }, `lesson-permissions:${targetUid}`);
+}
+
+export async function setStudentLessonPermissions({ targetUid, permissions, expectedRevision }) {
+  return callOperation("setStudentLessonPermissionsCallable", { targetUid, permissions, expectedRevision }, `lesson-permissions:${targetUid}`);
 }
 
 export async function claimTeachingSession({ studentUid }) { return callOperation("claimTeachingSessionCallable", { studentUid }, `session-claim:${studentUid}`); }

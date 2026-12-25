@@ -49,7 +49,6 @@ export default function Tactics() {
   const { user, navigate } = useTacticsIdentity();
 
   const [sessionStarted, setSessionStarted] = useState(false);
-  const [boardClickLocked, setBoardClickLocked] = useState(false);
   const [engineError, setEngineError] = useState("");
 
   // Mirror refs/state (phase H6) are owned by useTacticsMirror, which §12 fixes LAST in the
@@ -69,8 +68,8 @@ export default function Tactics() {
     puzzlesCount, setPuzzlesCount,
     incorrectCount, setIncorrectCount,
     lastRating, setLastRating,
-    puzzlesCountRef, incorrectCountRef, lifetimeSolvedRef, lifetimeIncorrectRef,
-    setPuzzlesCountSafe, setIncorrectCountSafe, syncPuzzleStats
+    puzzlesCountRef, incorrectCountRef, lifetimeSolvedRef, lifetimeIncorrectRef, puzzleWrongAttemptsRef,
+    setPuzzlesCountSafe, setIncorrectCountSafe, syncPuzzleStats, recordTacticsAttemptReview
   } = useTacticsStats({
     user,
     getMirrorRefs,
@@ -158,6 +157,8 @@ export default function Tactics() {
     lifetimeSolvedRef,
     lifetimeIncorrectRef,
     syncPuzzleStats,
+    recordTacticsAttemptReview,
+    puzzleWrongAttemptsRef,
     getSessionRefs: () => ({ restoredPayloadRef, sessionRestoredRef }),
     getMirrorRefs
   });
@@ -166,13 +167,6 @@ export default function Tactics() {
   const handleLoad = async () => {
     setSessionStarted(true);
     await queueHandleLoad();
-  };
-
-  // Lock board controls when the student clicks the board during an active session.
-  const handleBoardClick = () => {
-    if (sessionStarted) {
-      setBoardClickLocked(true);
-    }
   };
 
   // Session-restore refs/state + the stale-restore abandoner (phase H5).
@@ -374,6 +368,13 @@ export default function Tactics() {
     const rating = currentPuzzle?.rating || "";
     setLastRating(rating);
     syncPuzzleStats({ solved: puzzlesCountRef.current, incorrect: incorrectCountRef.current, rating });
+    recordTacticsAttemptReview?.({
+      puzzle: currentPuzzleRef.current || currentPuzzle,
+      moves: chessRef.current?.history?.({ verbose: true }) || [],
+      result: "solved",
+      solvedDelta: 1,
+      incorrectDelta: 0
+    });
     clearTimeout(autoTimerRef.current);
     setTimeout(() => {
       loadNextPuzzle();
@@ -495,6 +496,7 @@ export default function Tactics() {
     if (!result.accepted) {
       setIncorrectCountSafe((c) => c + 1);
       lifetimeIncorrectRef.current += 1;
+      if (puzzleWrongAttemptsRef) puzzleWrongAttemptsRef.current += 1;
       syncPuzzleStats({ solved: puzzlesCountRef.current, incorrect: incorrectCountRef.current, rating: currentPuzzle?.rating || "" });
       updateGround(true);
       return;
@@ -689,9 +691,6 @@ export default function Tactics() {
       handleResign={handleResign}
       answerLocked={answerLocked}
       boardControlsLocked={boardControlsLocked}
-      boardClickLocked={boardClickLocked}
-      handleBoardClick={handleBoardClick}
-      sessionStarted={sessionStarted}
       currentPuzzle={currentPuzzle}
       handleShowAnswer={handleShowAnswer}
       setShowSettings={setShowSettings}

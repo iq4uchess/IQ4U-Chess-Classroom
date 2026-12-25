@@ -23,6 +23,8 @@ export function useBoardActions({
 }) {
   const reset = async (i) => {
     const chess = gamesRef.current[i];
+    const resetRequestId = `reset_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    console.log(`[RESET_CLICK] boardIndex=${i} requestId=${resetRequestId} userUid=${user?.uid}`);
     chess.reset();
     resetMoveHistory(i);
     const drawings = [];
@@ -35,26 +37,32 @@ export function useBoardActions({
     lastFensRef.current[i] = chess.fen();
     const target = getActionTarget(i);
     const roomId = target?.type === "room" ? target.id : liveBoardsMap?.[target?.id]?.roomId;
+    const studentUid = target?.type === "student" && !roomId ? target.id : null;
     try {
       if (roomId) {
-        await updateRoomBoard(roomId, chess.fen(), user?.uid || null, drawings, null, [], { adminAction: "reset" });
+        console.log(`[RESET_SEND] requestId=${resetRequestId} type=room roomId=${roomId} studentUid=${studentUid} fen=${chess.fen()}`);
+        await updateRoomBoard(roomId, chess.fen(), user?.uid || null, drawings, null, [], { adminAction: "reset", requestId: resetRequestId });
+        console.log(`[RESET_WRITE_OK] requestId=${resetRequestId} type=room roomId=${roomId}`);
       }
 
-      const resetUids = target?.type === "student" && !roomId
-        ? [target.id]
-        : [];
-      await Promise.all(resetUids.map((uid) => updateLiveBoard({
-        studentUid: uid,
-        expectedGeneration: liveBoardsMap?.[uid]?._generation,
-        fen: chess.fen(),
-        drawings,
-        lastMove: [],
-        moveHistory: [],
-        state: getHistoryState(i),
-        adminAction: "reset",
-      })));
+      const resetUids = studentUid ? [studentUid] : [];
+      for (const uid of resetUids) {
+        console.log(`[RESET_SEND] requestId=${resetRequestId} type=student studentUid=${uid} expectedGeneration=${liveBoardsMap?.[uid]?._generation} fen=${chess.fen()}`);
+        await updateLiveBoard({
+          studentUid: uid,
+          expectedGeneration: liveBoardsMap?.[uid]?._generation,
+          fen: chess.fen(),
+          drawings,
+          lastMove: [],
+          moveHistory: [],
+          state: getHistoryState(i),
+          adminAction: "reset",
+          requestId: resetRequestId,
+        });
+        console.log(`[RESET_WRITE_OK] requestId=${resetRequestId} type=student studentUid=${uid}`);
+      }
     } catch (error) {
-      console.error("[admin.reset] Failed to reset the Play board", error);
+      console.error(`[RESET_WRITE_FAILED] requestId=${resetRequestId} error=${String(error?.message || error?.code || error)}`);
     }
   };
 

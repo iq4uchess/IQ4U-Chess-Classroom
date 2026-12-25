@@ -8,12 +8,17 @@ import {
   permanentlyDeleteClosedRoomAnnotation, permanentlyDeleteInactiveStudentAnnotation,
   permanentlyDeleteSavedGame, permanentlyDeleteLocalGame, permanentlyDeleteRetiredRoomHistory,
   permanentlyDeleteExpiredRoomActivity, permanentlyDeleteExpiredRoomLink,
-  permanentlyDeleteExpiredVoiceCall
+  permanentlyDeleteExpiredVoiceCall, permanentlyDeleteTacticsReview
 } from "./rtdbRetentionCleanup.js";
 import {
-  isBoundedBoardAnnotation, isBoundedChallenge, isBoundedPlayInvitation, isBoundedSavedPlayGame
+  isBoundedBoardAnnotation, isBoundedChallenge, isBoundedPlayInvitation, isBoundedSavedPlayGame, isBoundedTacticsReview
 } from "./retentionSchemas.js";
-import { abandonedSavedQueueEntry, cleanupDanglingLocalGameIndexPointers, cleanupExpiredMutationLocks, cleanupStaleAdminWatchStudents, cleanupStaleLiveBoardState, cleanupStalePresenceConnections, cleanupStaleRoomReferences, enrollMissingRetentionCoverage, shellSavedQueueEntry } from "./retentionCoverage.js";
+import {
+  abandonedSavedQueueEntry, cleanupDanglingLocalGameIndexPointers, cleanupExpiredMutationLocks,
+  cleanupStaleAdminWatchStudents, cleanupStaleLiveBoardState, cleanupStalePresenceConnections,
+  cleanupStaleRoomReferences, enrollMissingRetentionCoverage, freshPresenceAt, shellSavedQueueEntry
+} from "./retentionCoverage.js";
+import { authoritativeSavedCompletionAt, computeRecordHash, countRoomLegalPlies, LEFT_RETENTION_MIN_PLIES } from "./retentionLifecycle.js";
 
 // Schedule anchor: 2026-12-06 08:00 Asia/Kolkata. Cleanup runs daily at
 // 08:00 Asia/Kolkata but only executes on anchor-aligned days (every second
@@ -36,11 +41,18 @@ export const RETENTION_PROCESSING_CONCURRENCY = 25;
 export const RETENTION_EXECUTION_BUDGET_MS = 420_000;
 export const RETENTION_DELETE_ENABLED = process.env.RTDB_RETENTION_DELETE_ENABLED === "true";
 
+/** A live RTDB switch stops scheduled and immediate destructive retention work. */
+export async function isRetentionEmergencyDisabled({ database = db() } = {}) {
+  const snapshot = await database.ref("retentionConfig/emergencyDisableDeletion").get();
+  return snapshot.val() === true;
+}
+
 // savedPlay is a singleton resume snapshot and is removed only with its matching
 // savedPlayGames canonical generation after educational preservation is proven.
 export const RETENTION_CATEGORIES = Object.freeze([
   "playInvites", "challenges", "localGames", "savedPlayGames",
-  "studentAnnotations", "roomAnnotations", "roomHistory", "roomLifecycle", "roomLinks"
+  "studentAnnotations", "roomAnnotations", "roomHistory", "roomLifecycle", "roomLinks",
+  "tacticsReview"
 ]);
 const QUEUE_SCHEMA_VERSION = 1;
 const QUEUE_PHASES = new Set(["pending-expiry", "retention"]);
@@ -57,7 +69,7 @@ const onValueWritten = (ref, handler) => databaseOnValueWritten({
 }, handler);
 
 function ownerRequired(category) {
-  return ["challenges", "localGames", "savedPlayGames", "studentAnnotations"].includes(category);
+  return ["challenges", "localGames", "savedPlayGames", "studentAnnotations", "tacticsReview"].includes(category);
 }
 
 function validTimestamp(value) {
@@ -75,10 +87,27 @@ export function scheduledSlot(scheduleTime, anchorMs = RETENTION_ANCHOR_MS) {
   return Math.floor(scheduledMs / (60 * 60 * 1000));
 }
 
-export function isAnchorEligibleScheduleTime(scheduleTime, anchorMs = RETENTION_ANCHOR_MS) {
+export function normalizeScheduleTimeToMinute(scheduleTime) {
   const scheduledMs = Date.parse(scheduleTime);
-  if (!Number.isFinite(scheduledMs) || scheduledMs < anchorMs) return false;
-  return (scheduledMs - anchorMs) % (48 * 60 * 60 * 1000) === 0;
+  return Number.isFinite(scheduledMs) ? Math.floor(scheduledMs / 60_000) * 60_000 : null;
+}
+
+export function isAnchorEligibleScheduleTime(scheduleTime, anchorMs = RETENTION_ANCHOR_MS) {
+  const normalizedMs = normalizeScheduleTimeToMinute(scheduleTime);
+  if (normalizedMs === null || !Number.isFinite(anchorMs)) return false;
+  const normalizedAnchorMs = Math.floor(anchorMs / 60_000) * 60_000;
+  if (normalizedMs < normalizedAnchorMs) return false;
+  return (normalizedMs - normalizedAnchorMs) % (48 * 60 * 60 * 1000) === 0;
+}
+
+function logSkippedScheduledRetention({ reason, scheduleTime, slot }) {
+  const normalizedMs = normalizeScheduleTimeToMinute(scheduleTime);
+  console.info("[rtdb-retention] scheduled-run-skipped", {
+    reason,
+    scheduleTime: scheduleTime ?? null,
+    normalizedScheduleTime: normalizedMs === null ? null : new Date(normalizedMs).toISOString(),
+    scheduledSlot: slot ?? null
+  });
 }
 
 export function eligibleAtFromVerifiedTimestamp(timestamp) {
@@ -94,9 +123,11 @@ export function roomLifecycleActivityAt(room) {
   return verified.length ? Math.max(...verified) : null;
 }
 
-function roomHasGameplay(room) {
-  return Object.values(room?.history || {}).some((entry) => entry && Number(entry.revision || 0) > 0
-    && (typeof entry.uci === "string" || typeof entry.san === "string"));
+function cancelledRoomQualifiesForReviewRetention(room) {
+  const replay = countRoomLegalPlies(room);
+  // Corrupted/unverified histories stay protected until reconciled.
+  if (replay.status !== "verified") return true;
+  return replay.legalPlies >= LEFT_RETENTION_MIN_PLIES;
 }
 
 export function roomLifecycleExpiryAt(room) {
@@ -178,6 +209,10 @@ export function lifecycleGenerationFor(category, identity, record) {
     const expiresAt = validTimestamp(record.expiresAt);
     return expiresAt ? `${identity}:${expiresAt}:${record.roomId}` : null;
   }
+  if (category === "tacticsReview") {
+    if (record?.attemptId !== identity || record?.uid == null || !UID_RE.test(String(record.uid))) return null;
+    return safeGeneration(record.retentionGeneration);
+  }
   return null;
 }
 
@@ -252,24 +287,24 @@ export function expiryQueueEntryFor(category, identity, ownerUid, record, contex
       : migrationAt || completionAt || activityAt;
     expiresAt = eligibleAtFromVerifiedTimestamp(lifecycleAt);
   } else if (category === "savedPlayGames") {
-    if (!UID_RE.test(String(ownerUid || "")) || record?.retentionSchemaVersion !== 1
+    if (!UID_RE.test(String(ownerUid || "")) || ![1, 2].includes(record?.retentionSchemaVersion)
       || !((record.status === "finished" && record.finished === true)
         || ((record.status === "active" || record.status === "left") && record.finished === false))
-      || !Number.isSafeInteger(record.retentionBytes) || record.retentionBytes <= 0
-      || record.retentionBytes > 400 * 1024
+      || (record.retentionBytes !== undefined && (!Number.isSafeInteger(record.retentionBytes)
+        || record.retentionBytes <= 0 || record.retentionBytes > 400 * 1024))
       || !isBoundedSavedPlayGame(record, identity)) return null;
+    if (record.retentionSchemaVersion === 2
+      && (!record.retentionHash || computeRecordHash(record) !== record.retentionHash)) {
+      return null;
+    }
     if (record.status === "finished" && record.finished === true) {
-      expiresAt = eligibleAtFromVerifiedTimestamp(Number.isSafeInteger(record.retentionLifecycleAt)
-        ? record.retentionLifecycleAt
-        : record.retentionMigrationVersion === 1 ? validTimestamp(record.retentionMigrationAt) : null);
+      const authoritativeAt = authoritativeSavedCompletionAt(record, context.now);
+      expiresAt = validTimestamp(record.expiresAt) || eligibleAtFromVerifiedTimestamp(authoritativeAt);
+    } else if (record.status === "left" && record.finished === false && record.retentionSchemaVersion === 2 && validTimestamp(record.retentionLifecycleAt)) {
+      expiresAt = validTimestamp(record.expiresAt) || eligibleAtFromVerifiedTimestamp(validTimestamp(record.leftAt) || validTimestamp(record.retentionLifecycleAt));
     } else if ((record.status === "active" || record.status === "left") && record.finished === false
       && !Number.isSafeInteger(record.retentionLifecycleAt)
       && record.retentionMigrationVersion !== 1) {
-      // Creation-time coverage for unfinished saved games (Wave 4): the status
-      // trigger stamps server-side startedAt at creation, so an active record
-      // is queued immediately. Expiry follows last activity (updatedAt),
-      // falling back to the trusted creation stamp; reshaping at the due
-      // boundary protects records whose activity was refreshed meanwhile.
       const startedAt = validTimestamp(record.startedAt);
       if (!startedAt) return null;
       const activityAt = validTimestamp(record.updatedAt) && Number(record.updatedAt) >= startedAt
@@ -305,7 +340,7 @@ export function expiryQueueEntryFor(category, identity, ownerUid, record, contex
     // The entire room remains reviewable for the configured retention period
     // after a completed game; cancellation/expiry without a completed game is deleted immediately.
     const activityAt = roomLifecycleActivityAt(context.room) || Number(marker.retiredAt);
-    expiresAt = marker.status === "ended" || (marker.status === "cancelled" && roomHasGameplay(context.room))
+    expiresAt = marker.status === "ended" || (marker.status === "cancelled" && cancelledRoomQualifiesForReviewRetention(context.room))
       ? eligibleAtFromVerifiedTimestamp(Math.max(Number(marker.retiredAt), activityAt))
       : Number(marker.retiredAt);
   } else if (category === "roomLifecycle") {
@@ -314,6 +349,10 @@ export function expiryQueueEntryFor(category, identity, ownerUid, record, contex
   } else if (category === "roomLinks") {
     if (ownerUid !== null || !record || !SAFE_ID_RE.test(identity)) return null;
     expiresAt = validTimestamp(record.expiresAt);
+  } else if (category === "tacticsReview") {
+    if (!UID_RE.test(String(ownerUid || "")) || record?.uid !== ownerUid || !isBoundedTacticsReview(record, identity)) return null;
+    if (record.retentionHash && computeRecordHash(record) !== record.retentionHash) return null;
+    expiresAt = validTimestamp(record.expiresAt) || eligibleAtFromVerifiedTimestamp(record.retentionLifecycleAt || record.completedAt);
   }
 
   if (!Number.isSafeInteger(expiresAt) || expiresAt <= 0) return null;
@@ -341,6 +380,7 @@ export function canonicalPath(category, identity, ownerUid) {
     case "roomHistory": return `retentionFences/roomHistory/${identity}`;
     case "roomLifecycle": return `rooms/${identity}`;
     case "roomLinks": return `roomLinks/${identity}`;
+    case "tacticsReview": return `users/${ownerUid}/tacticsReview/${identity}`;
     default: return null;
   }
 }
@@ -399,7 +439,7 @@ export async function contextFor(database, category, record, identity, ownerUid 
   return {};
 }
 
-async function refreshQueueEntry({ database, category, identity, ownerUid = null, recordOverride, hasRecordOverride = false }) {
+async function refreshQueueEntry({ database, category, identity, ownerUid = null, recordOverride, hasRecordOverride = false, priorGeneration = null }) {
   if (!RETENTION_CATEGORIES.includes(category) || typeof identity !== "string" || !SAFE_ID_RE.test(identity)) return null;
   if ((ownerRequired(category) && !UID_RE.test(String(ownerUid || ""))) || (!ownerRequired(category) && ownerUid !== null)) return null;
   const path = canonicalPath(category, identity, ownerUid);
@@ -408,25 +448,30 @@ async function refreshQueueEntry({ database, category, identity, ownerUid = null
   const context = await contextFor(database, category, record, identity, ownerUid);
   const entry = expiryQueueEntryFor(category, identity, ownerUid, record, context);
   const generation = lifecycleGenerationFor(category, identity, record);
-  const knownKey = generation && expiryQueueKey(category, identity, generation, ownerRequired(category) ? ownerUid : null);
+  const ownerForKey = ownerRequired(category) ? ownerUid : null;
+  const knownKey = generation && expiryQueueKey(category, identity, generation, ownerForKey);
+  const staleKey = priorGeneration && priorGeneration !== generation
+    ? expiryQueueKey(category, identity, priorGeneration, ownerForKey) : null;
   if (entry) {
     const queueRef = database.ref(`expiryQueue/${entry.key}`);
     const prior = (await queueRef.get()).val();
     if (JSON.stringify(prior) !== JSON.stringify(entry.value)) await queueRef.set(entry.value);
-  } else if (knownKey) {
-    await database.ref(`expiryQueue/${knownKey}`).remove();
+    if (staleKey && staleKey !== entry.key) await database.ref(`expiryQueue/${staleKey}`).remove();
+  } else {
+    if (knownKey) await database.ref(`expiryQueue/${knownKey}`).remove();
+    if (staleKey && staleKey !== knownKey) await database.ref(`expiryQueue/${staleKey}`).remove();
   }
   return entry;
 }
 
-export const refreshInvitationExpiryQueue = (inviteId, database = db()) =>
-  refreshQueueEntry({ database, category: "playInvites", identity: inviteId });
-export const refreshChallengeExpiryQueue = (targetUid, challengeId, database = db()) =>
-  refreshQueueEntry({ database, category: "challenges", identity: challengeId, ownerUid: targetUid });
+export const refreshInvitationExpiryQueue = (inviteId, database = db(), priorGeneration = null) =>
+  refreshQueueEntry({ database, category: "playInvites", identity: inviteId, priorGeneration });
+export const refreshChallengeExpiryQueue = (targetUid, challengeId, database = db(), priorGeneration = null) =>
+  refreshQueueEntry({ database, category: "challenges", identity: challengeId, ownerUid: targetUid, priorGeneration });
 export const refreshLocalGameExpiryQueue = (uid, gameId, record, database = db()) =>
   refreshQueueEntry({ database, category: "localGames", identity: gameId, ownerUid: uid, recordOverride: record, hasRecordOverride: true });
-export const refreshSavedGameExpiryQueue = (uid, gameId, record, database = db()) =>
-  refreshQueueEntry({ database, category: "savedPlayGames", identity: gameId, ownerUid: uid, recordOverride: record, hasRecordOverride: true });
+export const refreshSavedGameExpiryQueue = (uid, gameId, record, database = db(), priorGeneration = null) =>
+  refreshQueueEntry({ database, category: "savedPlayGames", identity: gameId, ownerUid: uid, recordOverride: record, hasRecordOverride: true, priorGeneration });
 export const refreshBoardAnnotationExpiryQueue = (scope, id, record, database = db()) =>
   refreshQueueEntry({ database, category: scope === "student" ? "studentAnnotations" : "roomAnnotations",
     identity: id, ownerUid: scope === "student" ? id : null, recordOverride: record, hasRecordOverride: true });
@@ -434,8 +479,10 @@ export const refreshRoomHistoryExpiryQueue = (roomId, database = db()) =>
   refreshQueueEntry({ database, category: "roomHistory", identity: roomId });
 export const refreshRoomActivityExpiryQueue = (roomId, database = db()) =>
   refreshQueueEntry({ database, category: "roomLifecycle", identity: roomId });
-export const refreshRoomLinkExpiryQueue = (linkId, database = db()) =>
-  refreshQueueEntry({ database, category: "roomLinks", identity: linkId });
+export const refreshRoomLinkExpiryQueue = (linkId, database = db(), priorGeneration = null) =>
+  refreshQueueEntry({ database, category: "roomLinks", identity: linkId, priorGeneration });
+export const refreshTacticsReviewExpiryQueue = (uid, attemptId, record, database = db()) =>
+  refreshQueueEntry({ database, category: "tacticsReview", identity: attemptId, ownerUid: uid, recordOverride: record, hasRecordOverride: true });
 
 /** Refresh only records whose lifecycle is directly linked to a safely retired room. */
 export async function refreshRoomLifecycleQueues(roomId, database = db()) {
@@ -484,10 +531,14 @@ export async function clearResumedRoomLifecycleQueues(roomId, database = db()) {
 }
 
 export const queueInvitationLifecycle = onValueWritten("/playInvites/{inviteId}", async (event) => {
-  await refreshInvitationExpiryQueue(event.params.inviteId);
+  const prior = event?.data?.before?.val ? event.data.before.val() : null;
+  const priorGen = prior ? lifecycleGenerationFor("playInvites", event.params.inviteId, prior) : null;
+  await refreshInvitationExpiryQueue(event.params.inviteId, db(), priorGen);
 });
 export const queueChallengeLifecycle = onValueWritten("/challenges/{targetUid}/{challengeId}", async (event) => {
-  await refreshChallengeExpiryQueue(event.params.targetUid, event.params.challengeId);
+  const prior = event?.data?.before?.val ? event.data.before.val() : null;
+  const priorGen = prior ? lifecycleGenerationFor("challenges", event.params.challengeId, prior) : null;
+  await refreshChallengeExpiryQueue(event.params.targetUid, event.params.challengeId, db(), priorGen);
 });
 // The generation path changes once when a local game is first claimed. Indexing
 // here repairs an interrupted claim without a trigger or queue write per move.
@@ -503,7 +554,8 @@ export const queueSavedGameLifecycle = onValueWritten(
   "/liveBoards/{studentUid}/savedPlayGames/{gameId}/retentionLifecycleAt", async (event) => {
     const { studentUid, gameId } = event.params;
     const record = (await db().ref(`liveBoards/${studentUid}/savedPlayGames/${gameId}`).get()).val();
-    await refreshSavedGameExpiryQueue(studentUid, gameId, record);
+    const priorStartedAt = record?.startedAt ? `${gameId}:started:${record.startedAt}` : null;
+    await refreshSavedGameExpiryQueue(studentUid, gameId, record, db(), priorStartedAt);
   });
 // Retirement fences are written only by trusted room lifecycle handlers.
 // This trigger recovers queue/index work if a callable stops after the durable
@@ -722,6 +774,7 @@ async function processQueueEntry(database, item, now, deadlineAt) {
     case "roomAnnotations": return permanentlyDeleteClosedRoomAnnotation({ ...args, roomId: effectiveEntry.identity, expectedGeneration: effectiveEntry.generation });
     case "roomHistory": return permanentlyDeleteRetiredRoomHistory({ ...args, roomId: effectiveEntry.identity });
     case "roomLinks": return permanentlyDeleteExpiredRoomLink({ ...args, linkId: effectiveEntry.identity });
+    case "tacticsReview": return permanentlyDeleteTacticsReview({ ...args, uid: effectiveEntry.ownerUid, attemptId: effectiveEntry.identity });
     default: return { deleted: false, reason: "category-not-allowlisted" };
   }
 }
@@ -733,6 +786,7 @@ export async function cleanupOrphanTeachingLocks({ database = db(), now = Date.n
   let removed = 0;
   let kept = 0;
   let errors = 0;
+  const staleCutoff = now - RETENTION_MS;
   for (const lockPath of lockPaths) {
     try {
       const snapshot = await database.ref(lockPath).get();
@@ -741,17 +795,72 @@ export async function cleanupOrphanTeachingLocks({ database = db(), now = Date.n
         scanned += 1;
         if (value === false) {
           try {
-            await database.ref(`${lockPath}/${studentUid}`).transaction((current) => {
-              if (current === false) return null;
-              return current;
-            }, undefined, false);
+            await database.ref(`${lockPath}/${studentUid}`).transaction((current) => (current === false ? null : current), undefined, false);
             removed += 1;
           } catch {
             errors += 1;
           }
-        } else {
-          kept += 1;
+          continue;
         }
+        // Clean stale locks: boardControlsLocks without active session/valid lease,
+        // or undoLocks/answerLocks older than 48h without an active session or fresh presence.
+        const session = (await database.ref(`studentTeachingControl/${studentUid}`).get()).val();
+        const sessionActive = session?.status === "active" && Boolean(session?.activeSessionId);
+        if (lockPath === "boardControlsLocks") {
+          const isObj = value && typeof value === "object";
+          const sessionMatches = isObj && sessionActive && value.sessionId === session.activeSessionId
+            && (!value.adminUid || session.members?.[value.adminUid] || session.primaryTeacherUid === value.adminUid);
+          if (!sessionActive || !sessionMatches) {
+            let expiredOrOffline = !sessionActive;
+            if (!expiredOrOffline && isObj && value.adminUid) {
+              const pair = (await database.ref(`authorization/teacherStudentPairs/${value.adminUid}/${studentUid}`).get()).val();
+              const adminPresence = (await database.ref(`presence/${value.adminUid}`).get()).val();
+              if (!pair?.watch?.enabled || Number(pair?.watch?.leaseUntil || 0) <= now || !freshPresenceAt(adminPresence, now)) {
+                expiredOrOffline = true;
+              }
+            }
+            if (expiredOrOffline) {
+              try {
+                await database.ref(`${lockPath}/${studentUid}`).transaction((curr) => (
+                  JSON.stringify(curr) === JSON.stringify(value) ? null : curr
+                ), undefined, false);
+                removed += 1;
+                continue;
+              } catch { errors += 1; continue; }
+            }
+          }
+          kept += 1;
+          continue;
+        }
+        // undoLocks / answerLocks: clean stale >48h locks only after verifying inactivity and no active session
+        if (!sessionActive && UID_RE.test(studentUid)) {
+          const lockTs = typeof value === "object" ? validTimestamp(value?.timestamp ?? value?.updatedAt) : null;
+          const [studentPresence, liveBoard] = await Promise.all([
+            database.ref(`presence/${studentUid}`).get(),
+            database.ref(`liveBoards/${studentUid}/updatedAt`).get()
+          ]);
+          const boardUpdated = validTimestamp(liveBoard.val());
+          const studentFresh = freshPresenceAt(studentPresence.val(), now);
+          const inactiveOver48h = (lockTs && lockTs <= staleCutoff)
+            || (value === true && boardUpdated !== null && boardUpdated <= staleCutoff);
+          if (!studentFresh && inactiveOver48h) {
+            let adminFresh = false;
+            if (typeof value === "object" && value?.adminUid && UID_RE.test(String(value.adminUid))) {
+              const ap = (await database.ref(`presence/${value.adminUid}`).get()).val();
+              adminFresh = freshPresenceAt(ap, now);
+            }
+            if (!adminFresh) {
+              try {
+                await database.ref(`${lockPath}/${studentUid}`).transaction((curr) => (
+                  JSON.stringify(curr) === JSON.stringify(value) ? null : curr
+                ), undefined, false);
+                removed += 1;
+                continue;
+              } catch { errors += 1; continue; }
+            }
+          }
+        }
+        kept += 1;
       }
     } catch {
       errors += 1;
@@ -762,7 +871,7 @@ export async function cleanupOrphanTeachingLocks({ database = db(), now = Date.n
 
 export async function cleanupExpiredManagementGates({ database = db(), now = Date.now(), deleteEnabled = false } = {}) {
   if (!deleteEnabled) return { scanned: 0, removed: 0, kept: 0, errors: 0 };
-  const gatePaths = ["managementGates/challenges", "managementGates/boardAnnotations"];
+  const gatePaths = ["managementGates/challenges", "managementGates/boardAnnotations", "managementGates/roomLifecycle"];
   let scanned = 0;
   let removed = 0;
   let kept = 0;
@@ -773,15 +882,32 @@ export async function cleanupExpiredManagementGates({ database = db(), now = Dat
       const level1 = snapshot.val() || {};
       for (const [key1, level2] of Object.entries(level1)) {
         if (!level2 || typeof level2 !== "object") continue;
+        // roomLifecycle gates may be 1-level ({ expiresAt }) or 2-level maps
+        if (Object.hasOwn(level2, "expiresAt") || Object.hasOwn(level2, "leaseUntil")) {
+          scanned += 1;
+          const expiresAt = Number(level2.expiresAt ?? level2.leaseUntil);
+          if (Number.isSafeInteger(expiresAt) && expiresAt <= now) {
+            try {
+              await database.ref(`${gatePath}/${key1}`).transaction((current) => {
+                if (!current || typeof current !== "object") return current;
+                const ea = Number(current.expiresAt ?? current.leaseUntil);
+                if (Number.isSafeInteger(ea) && ea <= now) return null;
+                return current;
+              }, undefined, false);
+              removed += 1;
+            } catch { errors += 1; }
+          } else kept += 1;
+          continue;
+        }
         for (const [key2, gate] of Object.entries(level2)) {
           scanned += 1;
           if (!gate || typeof gate !== "object") { kept += 1; continue; }
-          const expiresAt = Number(gate.expiresAt);
+          const expiresAt = Number(gate.expiresAt ?? gate.leaseUntil);
           if (Number.isSafeInteger(expiresAt) && expiresAt <= now) {
             try {
               await database.ref(`${gatePath}/${key1}/${key2}`).transaction((current) => {
                 if (!current || typeof current !== "object") return current;
-                const ea = Number(current.expiresAt);
+                const ea = Number(current.expiresAt ?? current.leaseUntil);
                 if (Number.isSafeInteger(ea) && ea <= now) return null;
                 return current;
               }, undefined, false);
@@ -803,7 +929,10 @@ export async function cleanupExpiredManagementGates({ database = db(), now = Dat
 
 export async function runScheduledRetention({ event, database = db(), now = Date.now() } = {}) {
   const slot = scheduledSlot(event?.scheduleTime);
-  if (slot === null || !isAnchorEligibleScheduleTime(event?.scheduleTime)) return { skipped: "off-anchor-day" };
+  if (slot === null || !isAnchorEligibleScheduleTime(event?.scheduleTime)) {
+    logSkippedScheduledRetention({ reason: "off-anchor-day", scheduleTime: event?.scheduleTime, slot });
+    return { skipped: "off-anchor-day" };
+  }
   const stateRef = database.ref("retentionRuns/control");
   const owner = `${event.scheduleTime}:${Math.random().toString(36).slice(2)}`;
   const claim = await stateRef.transaction((current) => {
@@ -815,20 +944,38 @@ export async function runScheduledRetention({ event, database = db(), now = Date
   }, undefined, false);
   if (!claim.committed) {
     const state = claim.snapshot.val() || {};
-    if (state.owner && Number(state.leaseUntil || 0) > now) return { skipped: "already-running" };
-    if (Number(state.lastCompletedSlot ?? -1) >= slot) return { skipped: "already-completed-slot" };
-    return { skipped: "already-attempted-slot" };
+    const reason = state.owner && Number(state.leaseUntil || 0) > now ? "already-running"
+      : Number(state.lastCompletedSlot ?? -1) >= slot ? "already-completed-slot" : "already-attempted-slot";
+    logSkippedScheduledRetention({ reason, scheduleTime: event.scheduleTime, slot });
+    return { skipped: reason };
   }
   const generation = claim.snapshot.val().generation;
   const startedAt = Date.now();
   const deadline = startedAt + RETENTION_EXECUTION_BUDGET_MS;
+  const coverageDeadline = startedAt + Math.floor(RETENTION_EXECUTION_BUDGET_MS * 0.30);
+  let deletionEnabled = RETENTION_DELETE_ENABLED;
   try {
+    if (deletionEnabled) {
+      deletionEnabled = !(await isRetentionEmergencyDisabled({ database }));
+    }
+    // Requirement 5 & 6: Reconcile missing/legacy coverage BEFORE queue discovery and processing
+    // (capped at 30% of execution budget) so newly enrolled overdue records are deleted in this run.
+    let coverage = null;
+    if (deletionEnabled) {
+      const coverageCursors = (await database.ref("retentionRuns/coverageCursors").get()).val() || {};
+      coverage = await enrollMissingRetentionCoverage({ database, now, deadlineAt: coverageDeadline, cursors: coverageCursors });
+      const enrolledNow = Object.values(coverage?.counts || {})
+        .reduce((sum, counts) => sum + (counts?.enrolled || 0), 0);
+      if (enrolledNow > 0) {
+        await database.ref("retentionRuns/scanCursor").remove();
+      }
+    }
     const cursor = (await database.ref("retentionRuns/scanCursor").get()).val() || null;
     const result = await runRtdbRetentionDryRun({ database, now, maxPages: RETENTION_MAX_PAGES, cursor });
     const cleanup = { inspected: 0, attempted: 0, deleted: 0, transitioned: 0, stale: 0,
-      protected: 0, malformed: 0, errors: 0, categories: {} };
+      protected: 0, notDue: 0, malformed: 0, errors: 0, categories: {}, categoryStats: {} };
     let processingCursor = null;
-    if (RETENTION_DELETE_ENABLED) {
+    if (deletionEnabled) {
       const candidates = result.queue.candidates.slice(0, RETENTION_DELETE_BATCH_SIZE);
       for (let offset = 0; offset < candidates.length; offset += RETENTION_PROCESSING_CONCURRENCY) {
         if (Date.now() >= deadline) break;
@@ -838,53 +985,74 @@ export async function runScheduledRetention({ event, database = db(), now = Date
         cleanup.inspected += batch.length;
         batch.forEach((item, index) => {
           const category = item.value?.category || "invalid";
-          cleanup.categories[category] = Number(cleanup.categories[category] || 0) + 1;
+          const catStats = cleanup.categoryStats[category] || (cleanup.categoryStats[category] = {
+            discovered: 0, deleted: 0, protected: 0, notDue: 0, rejected: 0, stale: 0, errors: 0, rejectionReasons: {}
+          });
+          catStats.discovered += 1;
           const outcome = outcomes[index];
           if (outcome.status === "rejected") {
             cleanup.errors += 1;
+            catStats.errors += 1;
             console.warn("[rtdb-retention] queue-item-failed", {
               category, code: String(outcome.reason?.code || outcome.reason?.name || "unknown").slice(0, 48)
             });
-          } else if (outcome.value?.deleted) cleanup.deleted += 1;
-          else if (outcome.value?.removedMalformed) cleanup.malformed += 1;
-          else if (outcome.value?.stale) cleanup.stale += 1;
-          else if (outcome.value?.reason === "pending-expiry-transitioned") cleanup.transitioned += 1;
-          else cleanup.protected += 1;
+          } else if (outcome.value?.alreadyAbsent || outcome.value?.stale) {
+            cleanup.stale += 1;
+            catStats.stale += 1;
+          } else if (outcome.value?.deleted) {
+            cleanup.deleted += 1;
+            catStats.deleted += 1;
+            cleanup.categories[category] = Number(cleanup.categories[category] || 0) + 1;
+          } else if (outcome.value?.removedMalformed) {
+            cleanup.malformed += 1;
+            catStats.stale += 1;
+          } else if (outcome.value?.reason === "pending-expiry-transitioned") {
+            cleanup.transitioned += 1;
+          } else if (outcome.value?.notDue || outcome.value?.reason === "not-eligible" || outcome.value?.reason === "pending-or-not-expired") {
+            cleanup.notDue += 1;
+            catStats.notDue += 1;
+          } else {
+            cleanup.protected += 1;
+            catStats.protected += 1;
+            const reason = String(outcome.value?.reason || "unknown").slice(0, 64);
+            if (!reason.includes("not-eligible")) {
+              catStats.rejected += 1;
+              catStats.rejectionReasons[reason] = Number(catStats.rejectionReasons[reason] || 0) + 1;
+            }
+          }
         });
         const last = batch.at(-1);
         const lastExpiry = Number(last.value?.expiresAt);
         if (Number.isSafeInteger(lastExpiry) && lastExpiry > 0) processingCursor = { expiresAt: lastExpiry, key: last.key };
       }
     }
-    let nextCursor = retentionCursorAfterRun({ deletionEnabled: RETENTION_DELETE_ENABLED,
+    let nextCursor = retentionCursorAfterRun({ deletionEnabled,
       discoveredCount: result.queue.candidateCount, processedCount: cleanup.attempted,
       processingCursor, discoveryCursor: result.queue.nextCursor, startCursor: cursor });
     if (nextCursor) await database.ref("retentionRuns/scanCursor").set(nextCursor);
     else await database.ref("retentionRuns/scanCursor").remove();
     const capacityLimitHit = result.queue.capacityLimitHit
-      || (RETENTION_DELETE_ENABLED && cleanup.attempted < result.queue.candidateCount
+      || (deletionEnabled && cleanup.attempted < result.queue.candidateCount
         && cleanup.attempted >= RETENTION_DELETE_BATCH_SIZE)
       || Date.now() >= deadline;
-    const mode = RETENTION_DELETE_ENABLED ? "delete-enabled" : "dry-run";
-    const managementAudit = RETENTION_DELETE_ENABLED
+    const mode = deletionEnabled ? "delete-enabled" : "dry-run";
+    const managementAudit = deletionEnabled
       ? await runManagementAuditRetention({ now, database, maxPages: RETENTION_MAX_PAGES })
       : null;
-    const orphanLocks = RETENTION_DELETE_ENABLED
+    const orphanLocks = deletionEnabled
       ? await cleanupOrphanTeachingLocks({ database, now, deleteEnabled: true })
       : null;
-    const expiredGates = RETENTION_DELETE_ENABLED
+    const expiredGates = deletionEnabled
       ? await cleanupExpiredManagementGates({ database, now, deleteEnabled: true })
       : null;
-    let coverage = null;
     let mutationLocks = null;
     let localGameIndexes = null;
     let presenceConnections = null;
     let staleRoomReferences = null;
     let liveBoardState = null;
     let adminWatchStudents = null;
-    if (RETENTION_DELETE_ENABLED) {
+    if (deletionEnabled) {
       const coverageCursors = (await database.ref("retentionRuns/coverageCursors").get()).val() || {};
-      coverage = await enrollMissingRetentionCoverage({ database, now, deadlineAt: deadline, cursors: coverageCursors });
       mutationLocks = await cleanupExpiredMutationLocks({ database, now,
         deadlineAt: deadline, cursor: coverageCursors.mutationLocks ?? null });
       localGameIndexes = await cleanupDanglingLocalGameIndexPointers({ database, now,
@@ -897,30 +1065,19 @@ export async function runScheduledRetention({ event, database = db(), now = Date
         deadlineAt: deadline, cursor: coverageCursors.liveBoardState ?? null });
       adminWatchStudents = await cleanupStaleAdminWatchStudents({ database, now,
         deadlineAt: deadline, cursor: coverageCursors.adminWatchStudents ?? null });
-      // Entries enrolled by this run's coverage pass can carry expiry times
-      // behind the persisted scan cursor; without resetting it they would
-      // wait several hourly cycles for cursor wrap. Rescanning from the
-      // start next run is bounded by the same batch limits, and is skipped
-      // when capacity was hit so a large backlog keeps its fair progress.
-      const enrolledNow = Object.values(coverage?.counts || {})
-        .reduce((sum, counts) => sum + (counts?.enrolled || 0), 0);
-      if (!capacityLimitHit && enrolledNow > 0 && nextCursor && Date.now() < deadline) {
-        await database.ref("retentionRuns/scanCursor").remove();
-        nextCursor = null;
-      }
     }
-    const summary = { mode, scheduledSlot: slot, retentionMs: RETENTION_MS, deletionEnabled: RETENTION_DELETE_ENABLED,
+    const summary = { mode, scheduledSlot: slot, retentionMs: RETENTION_MS, deletionEnabled,
       discovered: result.inspected, dueByCategory: result.counts, invalidQueueEntries: result.invalidQueueEntries,
-      cleanup: RETENTION_DELETE_ENABLED ? cleanup : null, managementAudit, orphanLocks, expiredGates, coverage, mutationLocks, localGameIndexes, presenceConnections, staleRoomReferences, liveBoardState, adminWatchStudents, capacityLimitHit,
+      cleanup: deletionEnabled ? cleanup : null, managementAudit, orphanLocks, expiredGates, coverage, mutationLocks, localGameIndexes, presenceConnections, staleRoomReferences, liveBoardState, adminWatchStudents, capacityLimitHit,
       cursor: nextCursor, durationMs: Date.now() - startedAt };
     console.info("[rtdb-retention] scheduled-run", summary);
     await stateRef.set({ ...(claim.snapshot.val() || {}), owner: null, leaseUntil: 0,
       lastCompletedSlot: slot, lastCompletedAt: now, lastAttemptedSlot: slot, generation, lastMode: mode,
       lastCapacityLimitHit: capacityLimitHit, lastAttemptedCount: cleanup.attempted || 0 });
-    return { ...result, mode, deletionEnabled: RETENTION_DELETE_ENABLED, cleanup: RETENTION_DELETE_ENABLED ? cleanup : null, coverage, mutationLocks, localGameIndexes, presenceConnections, staleRoomReferences, liveBoardState, adminWatchStudents, capacityLimitHit };
+    return { ...result, mode, deletionEnabled, cleanup: deletionEnabled ? cleanup : null, coverage, mutationLocks, localGameIndexes, presenceConnections, staleRoomReferences, liveBoardState, adminWatchStudents, capacityLimitHit };
   } catch (error) {
     console.error("[rtdb-retention] scheduled-run-failed", {
-      scheduledSlot: slot, deletionEnabled: RETENTION_DELETE_ENABLED,
+      scheduledSlot: slot, deletionEnabled,
       errorCode: String(error?.code || error?.name || "unknown").slice(0, 48)
     });
     await stateRef.set({ ...(claim.snapshot.val() || {}), owner: null, leaseUntil: 0,

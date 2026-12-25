@@ -37,9 +37,20 @@ async function drainPending(teacherUid, studentUid) {
   if (controlMatch) {
     const lockPath = controlMatch[1] === "undo" ? "undoLocks" : controlMatch[1] === "answer" ? "answerLocks" : "boardControlsLocks";
     const lockRef = db().ref(`${lockPath}/${studentUid}`);
-    await lockRef.set(controlMatch[2] === "enable");
-    if ((await lockRef.get()).val() !== (controlMatch[2] === "enable")) {
-      throw new HttpsError("data-loss", "Teacher control projection verification failed.");
+    const expectedEnabled = controlMatch[2] === "enable";
+    if (lockPath === "boardControlsLocks" && expectedEnabled) {
+      // For board controls lock enable, the setTeacherControl already wrote the full metadata object.
+      // Just verify the lock exists and is enabled.
+      const lockSnap = await lockRef.get();
+      const lockVal = lockSnap.val();
+      if (!lockVal || (typeof lockVal === "object" && lockVal.enabled !== true) || (lockVal !== true)) {
+        throw new HttpsError("data-loss", "Board controls lock projection verification failed.");
+      }
+    } else {
+      await lockRef.set(expectedEnabled);
+      if ((await lockRef.get()).val() !== expectedEnabled) {
+        throw new HttpsError("data-loss", "Teacher control projection verification failed.");
+      }
     }
   }
   if (pending.event?.action === "student-board-update") {
@@ -97,7 +108,7 @@ async function drainPending(teacherUid, studentUid) {
   }
 
   const clear = await ref.transaction((current) => {
-    const value = current || {};
+    const value = current === null ? pair : (current || {});
     if (!matches(value.pendingAudit, pending)) return;
     const next = { ...value };
     delete next.pendingAudit;
@@ -139,16 +150,13 @@ async function applyTeacherAssignment(request, { allowSelfService = false } = {}
   }
 
   // Verify both identities and their trusted account states. Profile.role is never consulted.
-  const [teacherSnapshot, studentSnapshot] = await Promise.all([
-    db().ref(`authorization/users/${teacherUid}`).get(),
-    db().ref(`authorization/users/${studentUid}`).get()
-  ]);
-  const teacherAccount = teacherSnapshot.val() || {};
-  const studentAccount = studentSnapshot.val() || {};
-  if (teacherAccount.accountStatus !== "active" || studentAccount.accountStatus !== "active") {
-    throw new HttpsError("failed-precondition", "Both accounts must be active.");
-  }
-  if (teacherAccount.roles?.teacher !== true || studentAccount.roles?.student !== true) {
+  // getActiveAccount resolves implicit students (no explicit roles.student row) to
+  // { student: true }, matching listOnlineTeachingPeers / shared.js:getActiveAccount.
+  const teacherAccount = await getActiveAccount(teacherUid, request.auth.token);
+  const studentAccount = await getActiveAccount(studentUid, request.auth.token);
+  const callerHasWatchRole = teacherAccount.roles?.teacher === true
+    || (allowSelfService && teacherUid === callerUid && teacherAccount.roles?.platformAdmin === true);
+  if (!callerHasWatchRole || studentAccount.roles?.student !== true) {
     throw new HttpsError("failed-precondition", "The selected accounts do not have the required trusted roles.");
   }
   const studentAuth = await authAdmin().getUser(studentUid);
@@ -166,7 +174,7 @@ async function applyTeacherAssignment(request, { allowSelfService = false } = {}
   const eventKey = sha256({ callerUid, operationId, teacherUid, studentUid });
   const pairRef = db().ref(pairPath(teacherUid, studentUid));
   const tx = await pairRef.transaction((current) => {
-    const pair = current && typeof current === "object" ? current : {};
+    const pair = current === null ? before : (current && typeof current === "object" ? current : {});
     if (pair.pendingAudit) return;
     const prior = pair.assignment || {};
     const nextGeneration = Number(prior.generation || 0) + 1;
@@ -213,13 +221,38 @@ async function applyTeacherAssignment(request, { allowSelfService = false } = {}
   return drainPending(teacherUid, studentUid);
 }
 
+async function releaseOwnedBoardControlsLock({ studentUid, adminUid, sessionId = null, sessionGeneration = null, watchGeneration = null, allowAdminOverride = false }) {
+  if (!studentUid) return false;
+  let released = false;
+  await db().ref(`boardControlsLocks/${studentUid}`).transaction((current) => {
+    released = false;
+    if (current == null || current === false) { released = true; return null; }
+    if (current === true) { released = true; return null; }
+    if (typeof current !== "object" || current.enabled !== true) { released = true; return null; }
+    if (!allowAdminOverride && current.adminUid && adminUid && current.adminUid !== adminUid) return;
+    if (sessionId && current.sessionId && current.sessionId !== sessionId) return;
+    if (sessionGeneration !== null && Number.isSafeInteger(Number(sessionGeneration))
+      && current.sessionGeneration !== undefined && Number(current.sessionGeneration) !== Number(sessionGeneration)) return;
+    if (watchGeneration !== null && Number.isSafeInteger(Number(watchGeneration))
+      && current.watchGeneration !== undefined && Number(current.watchGeneration) !== Number(watchGeneration)) return;
+    released = true;
+    return null;
+  }, undefined, false);
+  return released;
+}
+
 export async function setTeacherAssignment(request) {
-  return applyTeacherAssignment(request);
+  const result = await applyTeacherAssignment(request);
+  if (request.data?.active === false && request.data?.studentUid) {
+    const teacherUid = String(request.data?.teacherUid || request.auth?.uid || "");
+    await releaseOwnedBoardControlsLock({ studentUid: String(request.data.studentUid), adminUid: teacherUid }).catch(() => {});
+  }
+  return result;
 }
 
 export async function setTeacherWatch(request) {
   const callerUid = requireCaller(request);
-  await requireRole(callerUid, "teacher", request.auth.token);
+  await requireAnyRole(callerUid, ["teacher", "platformAdmin"], request.auth.token);
   const studentUid = String(request.data?.studentUid || "");
   const enabled = request.data?.enabled === true;
   const operationId = requireOperationId(request.data?.operationId);
@@ -243,8 +276,8 @@ export async function setTeacherWatch(request) {
     }
     return existing;
   }
-  const studentAccount = (await db().ref(`authorization/users/${studentUid}`).get()).val() || {};
-  if (studentAccount.accountStatus !== "active" || studentAccount.roles?.student !== true) {
+  const studentAccount = await getActiveAccount(studentUid, request.auth.token);
+  if (studentAccount.roles?.student !== true) {
     throw new HttpsError("failed-precondition", "Student account must be active.");
   }
   const pairRef = db().ref(pairPath(callerUid, studentUid));
@@ -271,7 +304,7 @@ export async function setTeacherWatch(request) {
   const now = Date.now();
   const eventKey = sha256({ callerUid, operationId, teacherUid: callerUid, studentUid, action });
   const tx = await pairRef.transaction((current) => {
-    const pair = current && typeof current === "object" ? current : {};
+    const pair = current && typeof current === "object" ? current : (before && typeof before === "object" ? before : {});
     const assignment = pair.assignment || {};
     if (pair.pendingAudit || assignment.active !== true) return;
     const generation = Number(assignment.generation || 0) + 1;
@@ -311,7 +344,22 @@ export async function setTeacherWatch(request) {
     throw new HttpsError("permission-denied", "The student watch changed before the request completed; retry after pair recovery if an operation is pending.");
   }
   const result = await drainPending(callerUid, studentUid);
-  if (!enabled) {
+  if (enabled) {
+    const latestPair = (await pairRef.get()).val() || {};
+    const nextLease = Number(latestPair.watch?.leaseUntil || 0);
+    const nextWatchGen = Number(latestPair.watch?.watchGeneration || 0);
+    if (nextLease > Date.now()) {
+      const lockRef = db().ref(`boardControlsLocks/${studentUid}`);
+      const existingLock = (await lockRef.get()).val();
+      await lockRef.transaction((current) => {
+        const base = current === null ? existingLock : current;
+        if (!base || typeof base !== "object" || base.enabled !== true) return base === undefined ? null : base;
+        if (base.adminUid !== callerUid) return;
+        return { ...base, leaseUntil: nextLease, watchGeneration: nextWatchGen, timestamp: Date.now() };
+      }, undefined, false).catch(() => {});
+    }
+  } else {
+    await releaseOwnedBoardControlsLock({ studentUid, adminUid: callerUid }).catch(() => {});
     await applyTeacherAssignment({
       auth: request.auth,
       data: { teacherUid: callerUid, studentUid, active: false, operationId: sha256({ operationId, action: "watch-auto-unassign" }).slice(0, 64) }
@@ -322,7 +370,8 @@ export async function setTeacherWatch(request) {
 
 export async function setTeacherControl(request) {
   const callerUid = requireCaller(request);
-  await requireAnyRole(callerUid, ["teacher", "platformAdmin"], request.auth.token);
+  const callerAccount = await requireAnyRole(callerUid, ["teacher", "platformAdmin"], request.auth.token);
+  const isPlatformAdmin = callerAccount.roles?.platformAdmin === true;
   const studentUid = String(request.data?.studentUid || "");
   const control = String(request.data?.control || "");
   const enabled = request.data?.enabled === true;
@@ -343,7 +392,41 @@ export async function setTeacherControl(request) {
     return existing;
   }
   const lockPath = control === "undo" ? "undoLocks" : control === "answer" ? "answerLocks" : "boardControlsLocks";
-  await db().ref(`${lockPath}/${studentUid}`).set(enabled);
+  if (control === "board" && enabled) {
+    const pair = (await db().ref(`authorization/teacherStudentPairs/${callerUid}/${studentUid}`).get()).val() || {};
+    if (pair.assignment?.active !== true || pair.watch?.enabled !== true || Number(pair.watch?.leaseUntil || 0) <= Date.now()) {
+      throw new HttpsError("permission-denied", "Board controls lock requires an active teaching session with a live watch lease.");
+    }
+    const sessionSnap = await db().ref(`studentTeachingControl/${studentUid}`).get();
+    const session = sessionSnap.val() || {};
+    if (session.status !== "active" || !session.activeSessionId) {
+      throw new HttpsError("permission-denied", "No active teaching session for this student.");
+    }
+    const lockValue = {
+      enabled: true,
+      adminUid: callerUid,
+      sessionId: session.activeSessionId,
+      sessionGeneration: Number(session.generation || 0),
+      watchGeneration: Number(pair.watch?.watchGeneration || 0),
+      leaseUntil: Number(pair.watch?.leaseUntil || 0),
+      timestamp: Date.now()
+    };
+    await db().ref(`${lockPath}/${studentUid}`).set(lockValue);
+  } else if (control === "board" && !enabled) {
+    const released = await releaseOwnedBoardControlsLock({
+      studentUid,
+      adminUid: callerUid,
+      sessionId: typeof request.data?.expectedSessionId === "string" ? request.data.expectedSessionId : null,
+      sessionGeneration: request.data?.expectedSessionGeneration ?? null,
+      watchGeneration: request.data?.expectedWatchGeneration ?? null,
+      allowAdminOverride: isPlatformAdmin && request.data?.requireExactOwnership !== true
+    });
+    if (!released) {
+      throw new HttpsError("failed-precondition", "Board controls lock is owned by a different active session or admin.");
+    }
+  } else {
+    await db().ref(`${lockPath}/${studentUid}`).set(enabled);
+  }
   const receipt = { callerUid, targetUid: studentUid, operationId, requestHash: hash, action, control, enabled, completedAt: Date.now() };
   return writeVerifiedReceipt(`authorization/controlOperations/${callerUid}/${sha256(operationId)}`, receipt);
 }

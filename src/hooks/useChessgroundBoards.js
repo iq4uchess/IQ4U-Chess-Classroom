@@ -3,7 +3,7 @@ import { Chessground } from "chessground";
 import { Chess } from "chess.js";
 import { BOARD_INIT_RETRY_MS, BOARD_INIT_MAX_RETRIES, ADMIN_MAX_BOARDS } from "../constants/adminConstants.js";
 import { ENGINE_ARROW_BRUSHES } from "../constants/engineArrows.js";
-import { updateRoomBoard, writeBoardAnnotations } from "../services/firebase.js";
+import { updateRoomBoard, updateRoomDrawings, writeBoardAnnotations } from "../services/firebase.js";
 import { setTeacherStudentBoard } from "../services/authorizationClient.js";
 import { onlyUserBoardShapes } from "../utils/boardAnnotations.js";
 
@@ -18,7 +18,13 @@ export function useChessgroundBoards(options = {}) {
   const grounds = useRef([]);
   const games = useRef(Array.from({ length: ADMIN_MAX_BOARDS }, () => new Chess()));
   const [sizes, setSizes] = useState(Array.from({ length: ADMIN_MAX_BOARDS }, () => 520));
+  const [syncError, setSyncError] = useState("");
   const suppressRemote = useRef(Array.from({ length: ADMIN_MAX_BOARDS }, () => false));
+  const reportSyncError = (operation, error) => {
+    const code = error?.code || error?.message || "unknown error";
+    console.error(`[adminBoard] ${operation} failed`, code);
+    setSyncError(`${operation} could not sync (${error?.code || "unknown error"}).`);
+  };
 
   // Keep a live ref of sizes so the board-init retry (which fires via setTimeout)
   // reads the latest size at call time, matching the original closure behavior.
@@ -119,14 +125,30 @@ export function useChessgroundBoards(options = {}) {
                 const target = watchTargets.current[i];
                 if (!target) return;
                 if (suppressRemote.current[i]) return;
-                const watchedStudent = target.type === "student" ? deps.liveBoardsMap?.[target.id] : null;
-                const roomId = watchedStudent?.page === "play" ? watchedStudent?.roomId : null;
+                const userShapes = onlyUserBoardShapes(shapes);
+                const by = user?.uid || null;
+                let scope = target.type;
+                let id = target.id;
+                // When watching a student who is in a room, the student's BoardAnnotationSync
+                // listens to boardAnnotations/rooms/<roomId>. Route annotations there so
+                // Admin->Student drawing sync works regardless of watch mode.
+                if (target.type === "student") {
+                  const live = deps.liveBoardsMap?.[target.id];
+                  if (live?.roomId) {
+                    scope = "room";
+                    id = live.roomId;
+                  }
+                }
                 writeBoardAnnotations({
-                  scope: roomId ? "room" : target.type,
-                  id: roomId || target.id,
-                  shapes: onlyUserBoardShapes(shapes),
-                  by: user?.uid || null,
-                }).catch(() => {});
+                  scope, id, shapes: userShapes, by,
+                }).catch((err) => {
+                  reportSyncError("Board annotation", err);
+                });
+                // Keep rooms/<roomId>/board.drawings as the canonical fast path so
+                // applyRemoteBoardState can apply drawings on the receiving end.
+                if (scope === "room") {
+                  updateRoomDrawings(id, userShapes, by).catch((error) => reportSyncError("Room annotation mirror", error));
+                }
               }
             },
             events: {
@@ -151,7 +173,8 @@ export function useChessgroundBoards(options = {}) {
                 const target = watchTargets.current[i];
                 const drawings = grounds.current[i]?.state?.drawable?.shapes || [];
                 if (target?.type === "room") {
-                  updateRoomBoard(target.id, chess.fen(), user?.uid || null, drawings, null, [move.from, move.to]).catch(() => {});
+                  updateRoomBoard(target.id, chess.fen(), user?.uid || null, drawings, null, [move.from, move.to])
+                    .catch((error) => reportSyncError("Room board move", error));
                 } else if (target?.type === "student") {
                   setTeacherStudentBoard({
                     studentUid: target.id,
@@ -162,7 +185,7 @@ export function useChessgroundBoards(options = {}) {
                     lastSan: move.san,
                     moveHistory: getMoveHistory(i),
                     state: getHistoryState(i)
-                  }).catch(() => {});
+                  }).catch((error) => reportSyncError("Student board move", error));
                 }
               }
             }
@@ -244,6 +267,8 @@ export function useChessgroundBoards(options = {}) {
     games,
     sizes,
     setSizes,
+    syncError,
+    clearSyncError: () => setSyncError(""),
     resize,
     flip,
     suppressRemoteRef: suppressRemote,

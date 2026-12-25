@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { Chess } from "chess.js";
 import { HttpsError } from "firebase-functions/v2/https";
-import { db, requireCaller, requireRole, sha256, RETENTION_MS } from "./shared.js";
+import { db, requireAnyRole, requireCaller, requireRole, sha256, RETENTION_MS } from "./shared.js";
 import { acquireChallengeGate, releaseChallengeGate, verifyChallengeGate } from "./managementWriterGates.js";
 import { refreshBoardAnnotationExpiryQueue, lifecycleGenerationFor, expiryQueueKey } from "./rtdbRetention.js";
+import { isBoundedPlayInvitation, isBoundedBoardAnnotation, isBoundedSavedPlayGame, isBoundedChallenge } from "./retentionSchemas.js";
+export { isBoundedPlayInvitation, isBoundedBoardAnnotation, isBoundedSavedPlayGame, isBoundedChallenge };
 
 const MAX_REQUEST_BYTES = 24 * 1024;
 const MAX_RESPONSE_BYTES = 64 * 1024;
@@ -108,9 +110,11 @@ function validTimestamp(value) {
 
 function savedGameReviewExpired(value, now = Date.now()) {
   if (value?.status === "active") return false;
+  const explicitExpiresAt = Number(value?.expiresAt);
+  if (Number.isSafeInteger(explicitExpiresAt) && explicitExpiresAt > 0) return now >= explicitExpiresAt;
   const base = value?.status === "finished"
     ? Number(value.retentionLifecycleAt || value.completedAt || value.updatedAt)
-    : value?.status === "left" ? Number(value.updatedAt) : 0;
+    : value?.status === "left" ? Number(value.leftAt || value.retentionLifecycleAt || value.updatedAt) : 0;
   return Number.isSafeInteger(base) && base > 0 && now >= base + RETENTION_MS;
 }
 
@@ -119,81 +123,6 @@ function failIfBadSegment(value, label = "path segment") {
     fail("invalid-argument", `The ${label} is invalid.`);
   }
   return value;
-}
-
-function inviteStateFieldsAreValid(invite) {
-  const optional = Object.keys(invite).filter((key) => OPTIONAL_INVITE_FIELDS.includes(key)
-    && !["retentionSchemaVersion", "retentionBytes"].includes(key));
-  const hasExactly = (...fields) => optional.length === fields.length && fields.every((key) => optional.includes(key));
-  const hasOnly = (...fields) => optional.every((key) => fields.includes(key));
-  switch (invite.status) {
-    case "pending": return hasExactly();
-    case "accepting": return hasExactly("acceptedBy", "acceptingOperationId", "roomId", "acceptingAt");
-    case "accepted": return hasExactly("acceptedBy", "roomId", "acceptedAt");
-    case "cancelled": return hasExactly("cancelledAt", "cancelBy");
-    case "declined": return hasExactly("declinedAt", "declineBy");
-    case "expired": return Object.prototype.hasOwnProperty.call(invite, "expiredAt")
-      && hasOnly("expiredAt", "cancelBy", "declineBy");
-    default: return false;
-  }
-}
-
-function validInviteOptionalFields(invite) {
-  if (invite.acceptedBy !== undefined && invite.acceptedBy !== invite.targetUid) return false;
-  if (invite.cancelBy !== undefined && invite.cancelBy !== invite.senderUid) return false;
-  if (invite.declineBy !== undefined && invite.declineBy !== invite.targetUid) return false;
-  if (invite.acceptingOperationId !== undefined && !OPERATION_ID.test(invite.acceptingOperationId)) return false;
-  if (invite.roomId !== undefined && !ROOM_ID.test(invite.roomId)) return false;
-  if (invite.retentionSchemaVersion !== undefined && invite.retentionSchemaVersion !== 1) return false;
-  if (invite.retentionBytes !== undefined && (!Number.isSafeInteger(invite.retentionBytes) || invite.retentionBytes < 0 || invite.retentionBytes > 4 * 1024)) return false;
-  return OPTIONAL_INVITE_FIELDS.filter((key) => key.endsWith("At"))
-    .every((key) => invite[key] === undefined || validTimestamp(invite[key]));
-}
-
-/** Strict read boundary for the server-written playInvites path. */
-export function isBoundedPlayInvitation(invite, expectedInviteId = invite?.inviteId) {
-  // RTDB omits null-valued children. The canonical invite writer stores absent
-  // email values as null before serialization, so accept those two fields as
-  // nullable when RTDB has elided them.
-  if (isPlainObject(invite)) invite = {
-    ...invite,
-    senderEmail: invite.senderEmail ?? null,
-    targetEmail: invite.targetEmail ?? null,
-    gameConfig: isPlainObject(invite.gameConfig) ? {
-      ...invite.gameConfig, minutes: invite.gameConfig.minutes ?? null, ms: invite.gameConfig.ms ?? null
-    } : invite.gameConfig
-  };
-  if (!assertExactKeys(invite, BASE_INVITE_FIELDS, OPTIONAL_INVITE_FIELDS)) return false;
-  if (typeof expectedInviteId !== "string" || !PLAY_INVITE_ID.test(expectedInviteId)
-    || invite.inviteId !== expectedInviteId) return false;
-  if (!boundedString(invite.senderUid, 384, 128) || !boundedString(invite.targetUid, 384, 128)
-    || invite.senderUid === invite.targetUid) return false;
-  if (!nullableBoundedString(invite.senderEmail, 320, 320)
-    || !nullableBoundedString(invite.targetEmail, 320, 320)) return false;
-  if (!(invite.inviterColor === "white" || invite.inviterColor === "black")
-    || !boundedString(invite.initialFen, 128, 128) || !HASH.test(invite.requestHash)
-    || !validTimestamp(invite.createdAt) || !validTimestamp(invite.expiresAt)
-    || invite.expiresAt - invite.createdAt !== PLAY_INVITE_TTL_MS) return false;
-  if (!assertExactKeys(invite.gameConfig, GAME_CONFIG_FIELDS)) return false;
-  const { gameConfig } = invite;
-  const expectedWhite = invite.inviterColor === "white" ? invite.senderUid : invite.targetUid;
-  const expectedBlack = invite.inviterColor === "white" ? invite.targetUid : invite.senderUid;
-  if (!boundedString(gameConfig.whiteUid, 384, 128) || !boundedString(gameConfig.blackUid, 384, 128)
-    || !boundedString(gameConfig.configuredBy, 384, 128) || gameConfig.whiteUid !== expectedWhite
-    || gameConfig.blackUid !== expectedBlack || gameConfig.configuredBy !== invite.senderUid
-    || gameConfig.locked !== true || !validTimestamp(gameConfig.configuredAt)) return false;
-  if (gameConfig.clockMode === "minutes") {
-    if (!Number.isInteger(gameConfig.minutes) || gameConfig.minutes < 1 || gameConfig.minutes > 180
-      || gameConfig.ms !== gameConfig.minutes * 60_000) return false;
-  } else if (gameConfig.clockMode === "unlimited") {
-    if (gameConfig.minutes !== null || gameConfig.ms !== null) return false;
-  } else return false;
-  if (!inviteStateFieldsAreValid(invite) || !validInviteOptionalFields(invite)) return false;
-  if (["accepting", "accepted"].includes(invite.status) && invite.acceptedBy !== invite.targetUid) return false;
-  if (invite.status === "cancelled" && invite.cancelBy !== invite.senderUid) return false;
-  if (invite.status === "declined" && invite.declineBy !== invite.targetUid) return false;
-  if (invite.status === "expired" && invite.cancelBy !== undefined && invite.declineBy !== undefined) return false;
-  return byteLength(invite) <= MAX_PLAY_INVITE_BYTES;
 }
 
 /** New entries reserve enough room for each supported invitation transition. */
@@ -226,90 +155,6 @@ export function buildPlayInvitationDirectoryEntry(invite) {
   const entry = { inviteId: invite.inviteId, createdAt: invite.createdAt };
   if (byteLength(entry) > MAX_DIRECTORY_ENTRY_BYTES) fail("failed-precondition", "The invitation directory entry exceeds its size limit.");
   return entry;
-}
-
-export function isBoundedBoardAnnotation(value, scope, id) {
-  if (!assertExactKeys(value, ["updatedBy", "updatedAt"], ["shapes"])) return false;
-  const shapes = value.shapes == null || isPlainObject(value.shapes) && Object.keys(value.shapes).length === 0
-    ? [] : value.shapes;
-  if (!Array.isArray(shapes) || shapes.length > 64) return false;
-  if (!(value.updatedBy === null || (typeof value.updatedBy === "string" && UID.test(value.updatedBy)))) return false;
-  if (value.updatedAt !== null && !validTimestamp(value.updatedAt)) return false;
-  if (!shapes.every((shape) => isPlainObject(shape)
-    && Object.keys(shape).every((key) => ["orig", "dest", "brush", "modifier", "brushColor", "destColor"].includes(key))
-    && Object.values(shape).every((item) => item === null || (typeof item === "string" && item.length <= 32)))) return false;
-  return ["room", "student"].includes(scope) && SAFE_KEY.test(id) && byteLength(value) <= MAX_ANNOTATION_BYTES;
-}
-
-export function isBoundedSavedPlayGame(value, expectedGameId, { allowInvalidFen = false } = {}) {
-  const allowed = ["gameId", "startingFen", "status", "finished", "completedAt", "fen", "drawings", "source", "page", "roomId", "lastMove", "lastSan", "lastUci", "moveHistory", "updatedAt", "scoresByPly", "email", "label", "result", "retentionSchemaVersion", "retentionBytes", "retentionLifecycleAt", "retentionMigrationAt", "retentionMigrationVersion", "startedAt"];
-  if (!isPlainObject(value) || Object.keys(value).some((key) => !allowed.includes(key))) return false;
-  if (value.gameId !== undefined && value.gameId !== expectedGameId) return false;
-  if (!SAVED_GAME_ID.test(expectedGameId || "") || expectedGameId === "." || expectedGameId === ".."
-    || (!allowInvalidFen && !boundedString(value.fen, 200, 200))
-    || (allowInvalidFen && value.fen != null && typeof value.fen !== "string")
-    || !["active", "finished", "left"].includes(value.status)
-    || typeof value.finished !== "boolean" || (value.status === "finished") !== value.finished
-    || !validTimestamp(Number(value.updatedAt || 0))) return false;
-  if (value.startingFen != null && !boundedString(value.startingFen, 200, 200)) return false;
-  if (value.completedAt != null && !validTimestamp(Number(value.completedAt))) return false;
-  if (value.retentionLifecycleAt !== undefined && !validTimestamp(Number(value.retentionLifecycleAt))) return false;
-  if (value.startedAt !== undefined && !validTimestamp(Number(value.startedAt))) return false;
-  if (value.retentionMigrationAt !== undefined && !validTimestamp(Number(value.retentionMigrationAt))) return false;
-  if (value.retentionMigrationVersion !== undefined && value.retentionMigrationVersion !== 1) return false;
-  if (value.retentionSchemaVersion !== undefined && value.retentionSchemaVersion !== 1) return false;
-  if (value.retentionBytes !== undefined && (!Number.isSafeInteger(value.retentionBytes) || value.retentionBytes < 0 || value.retentionBytes > 400 * 1024)) return false;
-  if (value.roomId != null && !boundedString(value.roomId, 128, 128)) return false;
-  if (value.source != null && !boundedString(value.source, 32, 32)) return false;
-  if (value.page != null && !boundedString(value.page, 32, 32)) return false;
-  if (value.lastSan != null && (typeof value.lastSan !== "string" || value.lastSan.length > 32)) return false;
-  if (value.lastUci != null && (typeof value.lastUci !== "string" || value.lastUci.length > 16)) return false;
-  if (value.email != null && !nullableBoundedString(value.email, 320, 320)) return false;
-  if (value.label != null && !nullableBoundedString(value.label, 120, 120)) return false;
-  if (value.drawings !== undefined && (!Array.isArray(value.drawings) || value.drawings.length > 64
-    || !value.drawings.every((shape) => isPlainObject(shape) && byteLength(shape) <= 256))) return false;
-  const history = value.moveHistory == null ? []
-    : Array.isArray(value.moveHistory) ? value.moveHistory
-      : isPlainObject(value.moveHistory) ? Object.values(value.moveHistory) : null;
-  if (!history || history.length > 500 || !history.every((entry) => isPlainObject(entry) && byteLength(entry) <= 1_024)) return false;
-  if (value.scoresByPly !== undefined) {
-    const scores = value.scoresByPly;
-    const entries = Array.isArray(scores)
-      ? Object.entries(scores).filter(([, score]) => score !== null)
-      : isPlainObject(scores) ? Object.entries(scores) : null;
-    if (!entries || entries.length > 500 || (Array.isArray(scores) && scores.length > 500)
-      || entries.some(([key, score]) => !SAFE_KEY.test(key) || !isPlainObject(score) || byteLength(score) > 1_024)) return false;
-  }
-  return byteLength(value) <= MAX_SAVED_GAME_BYTES;
-}
-
-export function isBoundedChallenge(value, expectedSenderUid = value?.from) {
-  const allowed = ["from", "fromEmail", "roomId", "fen", "createdAt", "status", "expiresAt", "gameConfig", "generation", "retentionSchemaVersion", "retentionBytes",
-    "acceptedBy", "acceptedAt", "declinedBy", "declinedAt", "cancelledBy", "cancelledAt",
-    "expiredBy", "expiredAt", "rejectedBy", "rejectedAt"];
-  if (!isPlainObject(value) || byteLength(value) > 4 * 1024 || Object.keys(value).some((key) => !allowed.includes(key))) return false;
-  if (typeof expectedSenderUid !== "string" || !UID.test(expectedSenderUid) || value.from !== expectedSenderUid
-    || !["pending", "accepted", "declined", "cancelled", "expired", "rejected"].includes(value.status)) return false;
-  if (value.fromEmail !== undefined && !nullableBoundedString(value.fromEmail, 320, 320)) return false;
-  if (value.roomId !== undefined && value.roomId !== null && !SAFE_KEY.test(value.roomId)) return false;
-  if (value.fen !== undefined && !boundedString(value.fen, 200, 200)) return false;
-  if (value.createdAt !== undefined && !validTimestamp(Number(value.createdAt))) return false;
-  if (value.generation !== undefined && (!Number.isSafeInteger(value.generation) || value.generation < 0)) return false;
-  if (value.retentionSchemaVersion !== undefined && value.retentionSchemaVersion !== 1) return false;
-  if (value.retentionBytes !== undefined && (!Number.isSafeInteger(value.retentionBytes) || value.retentionBytes < 0 || value.retentionBytes > 8 * 1024)) return false;
-  if (value.expiresAt !== undefined && value.expiresAt !== null && !validTimestamp(Number(value.expiresAt))) return false;
-  if (value.gameConfig !== undefined && (!assertExactKeys(value.gameConfig, [], ["inviterColor", "clockMode", "minutes"])
-    || (value.gameConfig.inviterColor !== undefined && !["white", "black"].includes(value.gameConfig.inviterColor))
-    || (value.gameConfig.clockMode !== undefined && !["minutes", "unlimited"].includes(value.gameConfig.clockMode))
-    || (value.gameConfig.minutes !== undefined && value.gameConfig.minutes !== null
-      && (!Number.isInteger(value.gameConfig.minutes) || value.gameConfig.minutes < 1 || value.gameConfig.minutes > 180)))) return false;
-  for (const field of ["acceptedBy", "declinedBy", "cancelledBy", "expiredBy", "rejectedBy"]) {
-    if (value[field] !== undefined && (typeof value[field] !== "string" || !UID.test(value[field]))) return false;
-  }
-  for (const field of ["acceptedAt", "declinedAt", "cancelledAt", "expiredAt", "rejectedAt"]) {
-    if (value[field] !== undefined && !validTimestamp(Number(value[field]))) return false;
-  }
-  return true;
 }
 
 function isTerminalChallenge(value) {
@@ -540,8 +385,13 @@ export async function listRtdbManagementDirectory(request) {
     case "undoLocks":
     case "boardControlsLocks":
       page = await pageCollection(data.rootId, cursor, limit, 16, (id, value) => {
-        if (typeof value !== "boolean") fail("failed-precondition", "A lock entry has an invalid schema.");
-        return { id, locked: value };
+        let locked = false;
+        if (value === true) {
+          locked = true;
+        } else if (typeof value === "object" && value.enabled === true) {
+          locked = true;
+        }
+        return { id, locked };
       });
       break;
     case "userRooms":
@@ -682,8 +532,13 @@ function safeRecordProjection(rootId, id, value) {
     case "answerLocks":
     case "undoLocks":
     case "boardControlsLocks":
-      if (typeof value !== "boolean") fail("failed-precondition", "This lock has an invalid schema.");
-      return { record: { locked: value } };
+      let locked = false;
+      if (value === true) {
+        locked = true;
+      } else if (typeof value === "object" && value.enabled === true) {
+        locked = true;
+      }
+      return { record: { locked } };
     case "userRooms":
       if (!isSmallUserRoom(value)) fail("failed-precondition", "This room pointer has an invalid schema.");
       return { record: value };
@@ -1006,18 +861,24 @@ async function finalizeSavedGameDeletion(ownerUid, gameId, claim) {
   });
 }
 
-async function acquireAnnotationGate(scope, id, owner = randomUUID()) {
+async function acquireAnnotationGate(scope, id, owner = randomUUID(), { waitForReleaseMs = 0 } = {}) {
   const ref = db().ref(`managementGates/boardAnnotations/${scope}/${id}`);
-  const now = Date.now();
+  const deadline = Date.now() + Math.max(0, waitForReleaseMs);
   let busy = false;
-  const tx = await ref.transaction((current) => {
-    busy = false;
-    if (current?.expiresAt > now) { busy = true; return; }
-    return { owner, generation: Number(current?.generation || 0) + 1, acquiredAt: now, expiresAt: now + ACTIVE_ANNOTATION_GATE_MS };
-  }, undefined, false);
-  if (!tx.committed || tx.snapshot.val()?.owner !== owner) {
-    fail(busy ? "aborted" : "unavailable", "This annotation is being changed by another operation. Retry shortly.");
-  }
+  let tx;
+  do {
+    const now = Date.now();
+    tx = await ref.transaction((current) => {
+      busy = false;
+      if (current?.expiresAt > now) { busy = true; return; }
+      return { owner, generation: Number(current?.generation || 0) + 1, acquiredAt: now, expiresAt: now + ACTIVE_ANNOTATION_GATE_MS };
+    }, undefined, false);
+    if (tx.committed && tx.snapshot.val()?.owner === owner) break;
+    if (!busy || Date.now() >= deadline) {
+      fail(busy ? "aborted" : "unavailable", "This annotation is being changed by another operation. Retry shortly.");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  } while (true);
   return { ref, owner, generation: tx.snapshot.val().generation };
 }
 
@@ -1475,13 +1336,63 @@ export async function writeBoardAnnotation(request) {
   const data = validateRequest(request, ["scope", "id", "shapes", "clientAt"]);
   if (!(["room", "student"].includes(data.scope)) || typeof data.id !== "string" || !SAFE_KEY.test(data.id)
     || !Array.isArray(data.shapes) || data.shapes.length > 64) fail("invalid-argument", "The board annotation request is invalid.");
-  if (data.scope === "student" && callerUid !== data.id) fail("permission-denied", "A student may write only their own annotations.");
-  const gate = await acquireAnnotationGate(data.scope, data.id, randomUUID());
+  if (data.scope === "student" && callerUid !== data.id) {
+    // A teaching session lets an authorized teacher (or a platform admin)
+    // draw on the student's board. Mirrors the rooms.js board-reset
+    // authorization: platform admins always; teachers only with an active
+    // assignment pair and a live watch lease for this student. Everyone
+    // else keeps the original student-ownership restriction. Self-writes
+    // and room-scope writes skip this entirely (no extra reads).
+    const callerAccount = await requireAnyRole(callerUid, ["teacher", "platformAdmin"], request.auth?.token);
+    if (callerAccount?.roles?.platformAdmin !== true) {
+      const pair = (await db().ref(`authorization/teacherStudentPairs/${callerUid}/${data.id}`).get()).val() || {};
+      const inTeachingSession = pair.assignment?.active === true && pair.watch?.enabled === true
+        && Number(pair.watch?.leaseUntil || 0) > Date.now();
+      if (!inTeachingSession) fail("permission-denied", "A student may write only their own annotations; a teacher may write only during an authorized teaching session with that student.");
+    }
+  }
+  const gate = await acquireAnnotationGate(data.scope, data.id, randomUUID(), { waitForReleaseMs: 2000 });
   try {
+    // Teacher-authorized room draws during an active teaching session bypass
+    // the student-oriented retention fence (it auto-retires stale student
+    // generations; teacher draws on an active room board are deliberate).
+    let skipRetentionFence = false;
+    if (data.scope === "room") {
+      const callerAccount = await requireAnyRole(callerUid, ["teacher", "platformAdmin"], request.auth?.token);
+      if (callerAccount?.roles?.platformAdmin === true) {
+        skipRetentionFence = true;
+      } else {
+        const roomSnap = await db().ref(`rooms/${data.id}`).get();
+        const room = roomSnap.val() || {};
+        const participants = Object.keys(room.participants || {}).filter((uid) => uid !== callerUid);
+        if (participants.length > 0) {
+          const assignments = await Promise.all(participants.map((uid) =>
+            db().ref(`authorization/teacherStudentPairs/${callerUid}/${uid}`).get()
+          ));
+          const hasActiveSession = assignments.some((snapshot) => {
+            const pair = snapshot.val() || {};
+            return pair.assignment?.active === true && pair.watch?.enabled === true
+              && Number(pair.watch?.leaseUntil || 0) > Date.now();
+          });
+          if (hasActiveSession) skipRetentionFence = true;
+        }
+      }
+    }
+
     const retentionFencePath = `retentionFences/boardAnnotations/${data.scope === "room" ? "rooms" : "students"}/${data.id}`;
     const retentionFenceRef = db().ref(retentionFencePath);
-    let retentionFence = (await retentionFenceRef.get()).val();
-    if (retentionFence) {
+    const path = `boardAnnotations/${data.scope}s/${data.id}`;
+    // Parallelize independent reads: retention fence (unless skipped) +
+    // previous annotation + (for room scope) room status + closedAt.
+    const readOps = [retentionFenceRef.get(), db().ref(path).get()];
+    if (data.scope === "room") {
+      const roomPath = `rooms/${data.id}`;
+      readOps.push(db().ref(`${roomPath}/status`).get(), db().ref(`${roomPath}/meta/closedAt`).get());
+    }
+    const [fenceSnap, prevSnap, ...roomSnaps] = await Promise.all(readOps);
+    let retentionFence = fenceSnap.val();
+    const previousAnnotation = prevSnap.val();
+    if (!skipRetentionFence && retentionFence) {
       const clientAt = Number(data.clientAt);
       const now = Date.now();
       const editHash = sha256({ clientAt, shapes: data.shapes });
@@ -1499,39 +1410,32 @@ export async function writeBoardAnnotation(request) {
         }
       }
       if (["permanent", "deleted", "reopened"].includes(retentionFence.status)) {
-        const priorDeletedAt = Number(retentionFence.deletedAt);
         const wasReopened = retentionFence.status === "reopened";
         const nextFence = { ...retentionFence, status: "reopened", reopenedAt: retentionFence.reopenedAt || now,
           lastAcceptedClientAt: clientAt, lastAcceptedEditHash: editHash,
           generation: Number(retentionFence.generation || 0) + (wasReopened ? 0 : 1) };
-        // The shared per-annotation writer gate serializes this update with
-        // cleanup. Rules deny clients direct writes to both fence locations.
         await retentionFenceRef.set(nextFence);
-        const reopened = (await retentionFenceRef.get()).val();
-        if (reopened?.status !== "reopened" || Number(reopened.deletedAt) !== priorDeletedAt
-          || Number(reopened.generation) !== nextFence.generation) {
-          fail("aborted", "The annotation retention fence changed. Retry the fresh edit.");
-        }
-        retentionFence = reopened;
       }
     }
     if (data.scope === "room") {
-      const roomPath = `rooms/${data.id}`;
-      const [status, closedAt] = await Promise.all([
-        db().ref(`${roomPath}/status`).get(), db().ref(`${roomPath}/meta/closedAt`).get(),
-      ]);
-      if (!status.exists() || !["pending", "active"].includes(status.val()) || closedAt.exists()) fail("failed-precondition", "The room is not accepting annotation changes.");
+      const [statusSnap, closedAtSnap] = roomSnaps;
+      if (!statusSnap.exists() || !["pending", "active"].includes(statusSnap.val()) || closedAtSnap.exists()) fail("failed-precondition", "The room is not accepting annotation changes.");
     }
-  const record = { shapes: data.shapes, updatedBy: callerUid, updatedAt: Date.now() };
-  if (!isBoundedBoardAnnotation(record, data.scope, data.id)) fail("invalid-argument", "The annotation exceeds its schema or 16 KiB size limit.");
-  const path = `boardAnnotations/${data.scope}s/${data.id}`;
-  const previousAnnotation = (await db().ref(path).get()).val();
-  await db().ref().update({
-    [path]: record,
-    [`managementDirectory/boardAnnotations/${annotationKey(data.scope, data.id)}`]: {
-      scope: data.scope, id: data.id, updatedAt: record.updatedAt, shapeCount: record.shapes.length
-    }
-  });
+    const record = { shapes: data.shapes, updatedBy: callerUid, updatedAt: Date.now() };
+    if (!isBoundedBoardAnnotation(record, data.scope, data.id)) fail("invalid-argument", "The annotation exceeds its schema or 16 KiB size limit.");
+    await db().ref().update({
+      [path]: record,
+      [`managementDirectory/boardAnnotations/${annotationKey(data.scope, data.id)}`]: {
+        scope: data.scope, id: data.id, updatedAt: record.updatedAt, shapeCount: record.shapes.length
+      }
+    });
+    // The annotation is now published (the update above) and visible to
+    // realtime listeners, so remote board rendering is not delayed by the
+    // retention bookkeeping below. Retention is awaited here — still inside
+    // the writer gate — so it completes reliably and remains concurrency-safe:
+    // a concurrent writer cannot acquire the gate (and race this bookkeeping)
+    // until the finally block releases it after retention finishes. The
+    // parallelized pre-publication reads above are preserved.
     await refreshBoardAnnotationExpiryQueue(data.scope, data.id, record, db());
     const previousGeneration = lifecycleGenerationFor(data.scope === "student" ? "studentAnnotations" : "roomAnnotations",
       data.id, previousAnnotation);

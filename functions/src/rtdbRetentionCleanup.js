@@ -1,8 +1,10 @@
-import { db, sha256 } from "./shared.js";
+import { db, sha256, RETENTION_MS } from "./shared.js";
 import { acquireChallengeGate, releaseChallengeGate, verifyChallengeGate } from "./managementWriterGates.js";
 import { eligibleAtFromVerifiedTimestamp, expiryQueueKey, lifecycleGenerationFor, RETENTION_DELETE_ENABLED,
   refreshRoomActivityExpiryQueue, roomLifecycleActivityAt, roomLifecycleExpiryAt } from "./rtdbRetention.js";
-import { isBoundedBoardAnnotation, isBoundedChallenge, isBoundedPlayInvitation, isBoundedSavedPlayGame, isShellSavedRecord } from "./retentionSchemas.js";
+import { isBoundedBoardAnnotation, isBoundedChallenge, isBoundedPlayInvitation, isBoundedSavedPlayGame, isBoundedTacticsReview, isShellSavedRecord } from "./retentionSchemas.js";
+import { authoritativeSavedCompletionAt, computeRecordHash, countRoomLegalPlies, LEFT_RETENTION_MIN_PLIES,
+  retentionRecordByteLength } from "./retentionLifecycle.js";
 import { withLocalGameMutationLock } from "./localGameMutationLock.js";
 
 const CLOSED_INVITES = new Set(["accepted", "cancelled", "declined", "expired"]);
@@ -22,9 +24,8 @@ function validTimestamp(value) {
   return Number.isSafeInteger(timestamp) && timestamp > 0 ? timestamp : null;
 }
 
-function savedGameRetentionAt(record) {
-  return validTimestamp(record?.retentionLifecycleAt)
-    || (record?.retentionMigrationVersion === 1 ? validTimestamp(record?.retentionMigrationAt) : null);
+function savedGameRetentionAt(record, now = Date.now()) {
+  return authoritativeSavedCompletionAt(record, now) || null;
 }
 
 function freshPresenceValue(presence, now) {
@@ -188,7 +189,7 @@ export async function permanentlyDeleteClosedChallenge({ database = db(), target
   const ref = database.ref(`challenges/${targetUid}/${fromUid}`);
   let challenge = (await ref.get()).val();
   if (!challenge) {
-    return { deleted: true, reason: "challenge-already-absent" };
+    return { deleted: true, alreadyAbsent: true, reason: "challenge-already-absent" };
   }
   if (challenge.from !== fromUid
     || (Number(challenge.retentionSchemaVersion) !== 1 && !(allowLegacyRecord && challenge.retentionSchemaVersion === undefined))
@@ -217,9 +218,21 @@ export async function permanentlyDeleteClosedChallenge({ database = db(), target
   if (!eligibleAt || eligibleAt > now || bytes(challenge) > MAX_CHALLENGE_BYTES) return { deleted: false, reason: "unverified-or-unbounded" };
   if (challenge.roomId && challenge.status === "accepted") {
     const room = (await database.ref(`rooms/${challenge.roomId}`).get()).val();
-    if (!room || room.pendingEvent || room.meta?.challengeFromUid !== fromUid
-      || room.meta?.challengeTargetUid !== targetUid || !["active", "ended"].includes(room.status)) {
-      return { deleted: false, reason: "room-not-created-or-unverified" };
+    if (!room) {
+      const fence = (await database.ref(`retentionFences/roomHistory/${challenge.roomId}`).get()).val();
+      const acceptedAt = Number(challenge.acceptedAt);
+      const verifiedByFence = Boolean(fence?.schemaVersion === 1 && fence.roomId === challenge.roomId
+        && Number.isSafeInteger(Number(fence.retiredAt)) && Number(fence.retiredAt) > 0
+        && Number.isSafeInteger(acceptedAt) && acceptedAt > 0 && Number(fence.retiredAt) >= acceptedAt);
+      if (!verifiedByFence) return { deleted: false, reason: "room-not-created-or-unverified" };
+    } else {
+      const matchesChallengeParticipants = room.meta?.challengeFromUid === fromUid && room.meta?.challengeTargetUid === targetUid;
+      const matchesCreatorAndTarget = room.meta?.createdBy === fromUid
+        && (room.meta?.challengeTargetUid === targetUid || Boolean(room.participants?.[targetUid]));
+      if (room.pendingEvent || !(matchesChallengeParticipants || matchesCreatorAndTarget)
+        || !["active", "ended", "cancelled", "expired", "rejected"].includes(room.status)) {
+        return { deleted: false, reason: "room-not-created-or-unverified" };
+      }
     }
   }
   const fenceRef = database.ref(`retentionFences/challenges/${targetUid}/${fromUid}`);
@@ -383,17 +396,17 @@ async function permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now,
       [`managementDirectory/savedPlayGames/${uid}/${gameId}`]: null,
       ...(staleQueueKey ? { [`expiryQueue/${staleQueueKey}`]: null } : {})
     });
-    return { deleted: true, reason: "saved-game-already-absent" };
+    return { deleted: true, alreadyAbsent: true, reason: "saved-game-already-absent" };
   }
   if (isShellSavedRecord(source)) {
     const shellMigrationAt = source.retentionMigrationVersion === 1 ? validTimestamp(source.retentionMigrationAt) : null;
     const shellLifecycleAt = validTimestamp(source.retentionLifecycleAt);
     const shellStartedAt = validTimestamp(source.startedAt);
     const shellBoundAt = shellMigrationAt || (!shellLifecycleAt ? shellStartedAt : null);
-    if (source.gameId !== gameId || source.retentionSchemaVersion !== 1
+    if (source.gameId !== gameId || ![1, 2].includes(source.retentionSchemaVersion)
       || !shellBoundAt || (shellLifecycleAt && shellLifecycleAt !== shellBoundAt)
-      || !Number.isSafeInteger(source.retentionBytes) || source.retentionBytes <= 0
-      || source.retentionBytes > 400 * 1024 || source.retentionBytes !== bytes(source)) {
+      || retentionRecordByteLength(source) > 400 * 1024
+      || (source.retentionBytes !== undefined && (!Number.isSafeInteger(source.retentionBytes) || source.retentionBytes <= 0 || source.retentionBytes > 400 * 1024))) {
       return { deleted: false, reason: "unverified-or-unbounded" };
     }
     const shellGeneration = shellMigrationAt ? `${gameId}:migration:${shellMigrationAt}` : `${gameId}:started:${shellStartedAt}`;
@@ -425,10 +438,9 @@ async function permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now,
     const shellDeletion = await ref.transaction((current) => {
       shellChanged = false;
       if (current == null) return null;
-      if (bytes(current) > 400 * 1024 || sha256(current) !== shellHash || !isShellSavedRecord(current)
-        || current.gameId !== gameId || current.retentionSchemaVersion !== 1
-        || (current.retentionMigrationVersion === 1 ? validTimestamp(current.retentionMigrationAt) : validTimestamp(current.startedAt)) !== shellBoundAt
-        || !Number.isSafeInteger(current.retentionBytes) || current.retentionBytes !== bytes(current)) {
+      if (retentionRecordByteLength(current) > 400 * 1024 || sha256(current) !== shellHash || !isShellSavedRecord(current)
+        || current.gameId !== gameId || ![1, 2].includes(current.retentionSchemaVersion)
+        || (current.retentionMigrationVersion === 1 ? validTimestamp(current.retentionMigrationAt) : validTimestamp(current.startedAt)) !== shellBoundAt) {
         shellChanged = true;
         return;
       }
@@ -449,18 +461,20 @@ async function permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now,
   }
   const migrationAt = source.retentionMigrationVersion === 1 ? validTimestamp(source.retentionMigrationAt) : null;
   const lifecycleAt = validTimestamp(source.retentionLifecycleAt);
+  const leftAt = validTimestamp(source.leftAt);
   const startedAt = validTimestamp(source.startedAt);
-  // Wave 4: records created after writer-side coverage carry a trusted
-  // server-side startedAt instead of a coverage migration stamp. Both bound
-  // the lifecycle generation; migration records keep the historical
-  // updatedAt<=migrationAt bound, started records use startedAt as the bound.
-  const boundAt = migrationAt || (!lifecycleAt ? startedAt : null);
+  const isCompactLeft = source.retentionSchemaVersion === 2 && source.status === "left" && source.finished === false && lifecycleAt !== null;
+  if (isCompactLeft) {
+    if (source.retentionHash && computeRecordHash(source) !== source.retentionHash) {
+      return { deleted: false, reason: "unverified-or-unbounded" };
+    }
+  }
+  const boundAt = isCompactLeft ? lifecycleAt : (migrationAt || (!lifecycleAt ? startedAt : null));
   if (!["active", "left"].includes(source.status) || source.finished !== false
-    || source.retentionSchemaVersion !== 1 || !boundAt
-    || (migrationAt ? (lifecycleAt && lifecycleAt !== migrationAt) : lifecycleAt)
-    || !Number.isSafeInteger(source.retentionBytes) || source.retentionBytes <= 0
-    || source.retentionBytes > 400 * 1024 || source.retentionBytes !== bytes(source)
-    || bytes(source) > 400 * 1024 || !isBoundedSavedPlayGame(source, gameId)
+    || ![1, 2].includes(source.retentionSchemaVersion) || !boundAt
+    || (!isCompactLeft && (migrationAt ? (lifecycleAt && lifecycleAt !== migrationAt) : lifecycleAt))
+    || (source.retentionBytes !== undefined && (!Number.isSafeInteger(source.retentionBytes) || source.retentionBytes <= 0 || source.retentionBytes > 400 * 1024))
+    || retentionRecordByteLength(source) > 400 * 1024 || !isBoundedSavedPlayGame(source, gameId)
     || (migrationAt && Number(source.updatedAt || 0) > migrationAt)) {
     return { deleted: false, reason: "unverified-or-unbounded" };
   }
@@ -468,19 +482,17 @@ async function permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now,
   if (!initialGeneration || (expectedGeneration && initialGeneration !== expectedGeneration)) {
     return { deleted: false, reason: "generation-mismatch" };
   }
-  // Unfinished games expire from last verified activity (Decision 10). The
-  // bound stamp only bounds the activity for migration records
-  // (updatedAt <= migrationAt is enforced above); when activity is older, it
-  // governs eligibility. Started records take activity from updatedAt when
-  // it is at/after the trusted creation stamp, else the creation stamp.
-  const activityAt = migrationAt
-    ? (validTimestamp(source.updatedAt) || migrationAt)
-    : (validTimestamp(source.updatedAt) && Number(source.updatedAt) >= boundAt ? Number(source.updatedAt) : boundAt);
-  if (!eligibleAtFromVerifiedTimestamp(activityAt) || eligibleAtFromVerifiedTimestamp(activityAt) > now) {
+  const activityAt = isCompactLeft
+    ? (leftAt || lifecycleAt)
+    : migrationAt
+      ? (validTimestamp(source.updatedAt) || migrationAt)
+      : (validTimestamp(source.updatedAt) && Number(source.updatedAt) >= boundAt ? Number(source.updatedAt) : boundAt);
+  const dueAt = validTimestamp(source.expiresAt) || eligibleAtFromVerifiedTimestamp(activityAt);
+  if (!dueAt || dueAt > now) {
     return { deleted: false, reason: "not-eligible" };
   }
   const presence = (await database.ref(`presence/${uid}`).get()).val();
-  if (freshPresenceValue(presence, now)) return { deleted: false, reason: "active-presence-present" };
+  if (!isCompactLeft && freshPresenceValue(presence, now)) return { deleted: false, reason: "active-presence-present" };
   const initialSourceHash = sha256(source);
   const sourceUpdatedAt = verifiedTimestampValue(source.updatedAt);
   const snapshotPath = `liveBoards/${uid}/savedPlay`;
@@ -492,13 +504,12 @@ async function permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now,
     const snapMigrationAt = snapshot.retentionMigrationVersion === 1
       ? validTimestamp(snapshot.retentionMigrationAt) : null;
     const snapStartedAt = validTimestamp(snapshot.startedAt);
+    const snapUpdated = validTimestamp(snapshot.updatedAt) || snapStartedAt || snapMigrationAt;
     if ((migrationAt && Number(snapshot.updatedAt || 0) > migrationAt)
-      || (migrationAt ? snapMigrationAt !== migrationAt : snapStartedAt !== boundAt)
-      || snapshot.retentionSchemaVersion !== 1
-      || savedGameRetentionAt(snapshot) !== (migrationAt || null)
-      || !Number.isSafeInteger(snapshot.retentionBytes) || snapshot.retentionBytes <= 0
-      || snapshot.retentionBytes > 400 * 1024 || snapshot.retentionBytes !== bytes(snapshot)
-      || !isBoundedSavedPlayGame(snapshot, gameId)) {
+      || (!isCompactLeft && (migrationAt ? snapMigrationAt !== migrationAt : snapStartedAt !== boundAt))
+      || (snapshot.retentionBytes !== undefined && (!Number.isSafeInteger(snapshot.retentionBytes) || snapshot.retentionBytes > 400 * 1024))
+      || !isBoundedSavedPlayGame(snapshot, gameId)
+      || (!eligibleAtFromVerifiedTimestamp(snapUpdated) || eligibleAtFromVerifiedTimestamp(snapUpdated) > now)) {
       return { deleted: false, reason: "matching-savedPlay-snapshot-lifecycle-unverified" };
     }
     snapshotUpdatedAt = verifiedTimestampValue(snapshot.updatedAt);
@@ -521,14 +532,12 @@ async function permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now,
     if (current == null) return null;
     const currentMigrationAt = current.retentionMigrationVersion === 1
       ? validTimestamp(current.retentionMigrationAt) : null;
-    const currentBoundAt = currentMigrationAt || validTimestamp(current.startedAt);
     const currentLifecycleAt = validTimestamp(current.retentionLifecycleAt);
+    const currentBoundAt = current.retentionSchemaVersion === 2 ? currentLifecycleAt : (currentMigrationAt || validTimestamp(current.startedAt));
     if (bytes(current) > 400 * 1024 || sha256(current) !== initialSourceHash
       || current.gameId !== gameId || !["active", "left"].includes(current.status) || current.finished !== false
-      || current.retentionSchemaVersion !== 1
-      || currentBoundAt !== boundAt || (currentLifecycleAt && currentLifecycleAt !== boundAt)
-      || !Number.isSafeInteger(current.retentionBytes) || current.retentionBytes !== bytes(current)
-      || current.retentionBytes > 400 * 1024
+      || ![1, 2].includes(current.retentionSchemaVersion)
+      || currentBoundAt !== boundAt || (current.retentionSchemaVersion !== 2 && currentLifecycleAt && currentLifecycleAt !== boundAt)
       || verifiedTimestampValue(current.updatedAt) !== sourceUpdatedAt
       || lifecycleGenerationFor("savedPlayGames", gameId, current) !== initialGeneration) {
       changedAtDelete = true;
@@ -553,26 +562,22 @@ async function permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now,
       if (bytes(current) > 400 * 1024 || current.gameId !== gameId
         || sha256(current) !== initialSnapshotHash
         || !["active", "left"].includes(current.status) || current.finished !== false
-        || current.retentionSchemaVersion !== 1 || current.retentionMigrationVersion !== 1
-        || !Number.isSafeInteger(current.retentionBytes)
-        || current.retentionBytes !== bytes(current) || current.retentionBytes > 400 * 1024
-        || (validTimestamp(current.startedAt) || savedGameRetentionAt(current)) !== boundAt
         || verifiedTimestampValue(current.updatedAt) !== snapshotUpdatedAt) return;
       return null;
     }, undefined, false);
   }
-  return { deleted: true, reason: "abandoned-saved-game" };
+  return { deleted: true, reason: isCompactLeft ? "expired-left-saved-game" : "abandoned-saved-game" };
 }
 
 export async function permanentlyDeleteSavedGame({ database = db(), uid, gameId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, allowLegacyRecord = false, expectedGeneration = null, deadlineAt = Number.POSITIVE_INFINITY }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   const path = `liveBoards/${uid}/savedPlayGames/${gameId}`;
   const ref = database.ref(path);
-  const [status, finished, schema, size, lifecycleAtSnap, migrationAtSnap, migrationVersionSnap] = await Promise.all([
+  const [status, finished, schema, size, lifecycleAtSnap, migrationAtSnap, migrationVersionSnap, startedAtSnap] = await Promise.all([
     database.ref(`${path}/status`).get(), database.ref(`${path}/finished`).get(),
     database.ref(`${path}/retentionSchemaVersion`).get(), database.ref(`${path}/retentionBytes`).get(),
     database.ref(`${path}/retentionLifecycleAt`).get(), database.ref(`${path}/retentionMigrationAt`).get(),
-    database.ref(`${path}/retentionMigrationVersion`).get()
+    database.ref(`${path}/retentionMigrationVersion`).get(), database.ref(`${path}/startedAt`).get()
   ]);
   if (!status.exists()) {
     const existing = (await ref.get()).val();
@@ -583,9 +588,7 @@ export async function permanentlyDeleteSavedGame({ database = db(), uid, gameId,
         [`managementDirectory/savedPlayGames/${uid}/${gameId}`]: null,
         ...(staleQueueKey ? { [`expiryQueue/${staleQueueKey}`]: null } : {})
       });
-      // The single savedPlay node may be an orphaned or reused resume snapshot.
-      // Without its canonical game generation it is ambiguous and stays intact.
-      return { deleted: true, reason: "saved-game-already-absent" };
+      return { deleted: true, alreadyAbsent: true, reason: "saved-game-already-absent" };
     }
     return permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now, deleteEnabled, expectedGeneration, deadlineAt });
   }
@@ -593,34 +596,40 @@ export async function permanentlyDeleteSavedGame({ database = db(), uid, gameId,
     return permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now, deleteEnabled, expectedGeneration, deadlineAt });
   }
   if (!status.exists() || status.val() !== "finished" || finished.val() !== true
-    || schema.val() !== 1
-    || !size.exists() || !Number.isSafeInteger(size.val())
-    || size.val() <= 0 || size.val() > 400 * 1024) {
+    || ![1, 2].includes(schema.val())
+    || (size.exists() && (!Number.isSafeInteger(size.val()) || size.val() <= 0 || size.val() > 400 * 1024))) {
     return { deleted: false, reason: "unverified-or-unbounded" };
   }
   const initialSource = (await ref.get()).val();
-  if (!initialSource || bytes(initialSource) > 400 * 1024 || size.val() !== bytes(initialSource)
-    || !isBoundedSavedPlayGame(initialSource, gameId)) {
+  if (!initialSource || retentionRecordByteLength(initialSource) > 400 * 1024
+    || !isBoundedSavedPlayGame(initialSource, gameId)
+    || (initialSource.retentionSchemaVersion === 2 && initialSource.retentionHash && computeRecordHash(initialSource) !== initialSource.retentionHash)) {
     return { deleted: false, reason: "unverified-or-unbounded" };
   }
   const initialSourceHash = sha256(initialSource);
   const sourceUpdatedAt = Number((await database.ref(`${path}/updatedAt`).get()).val());
-  const migrationAt = migrationVersionSnap.val() === 1 ? validTimestamp(migrationAtSnap.val()) : null;
-  const completedAt = validTimestamp(lifecycleAtSnap.val()) || migrationAt;
+  const completedAtFieldSnap = await database.ref(`${path}/completedAt`).get();
+  const completedAtField = Number.isSafeInteger(completedAtFieldSnap.val()) ? completedAtFieldSnap.val() : null;
+  const migrationAt = migrationVersionSnap.val() === 1 && Number.isSafeInteger(migrationAtSnap.val()) ? migrationAtSnap.val() : null;
+  const lifecycleAt = Number.isSafeInteger(lifecycleAtSnap.val()) ? lifecycleAtSnap.val() : null;
+  const completedAt = authoritativeSavedCompletionAt({
+    retentionLifecycleAt: lifecycleAt,
+    completedAt: completedAtField,
+    retentionMigrationVersion: migrationVersionSnap.val(),
+    retentionMigrationAt: migrationAt
+  }, now) || null;
   const initialRecord = { gameId, status: status.val(), finished: finished.val(),
     ...(validTimestamp(lifecycleAtSnap.val()) ? { retentionLifecycleAt: lifecycleAtSnap.val() } : {}),
+    ...(validTimestamp(startedAtSnap.val()) ? { startedAt: startedAtSnap.val() } : {}),
     ...(migrationAt ? { retentionMigrationAt: migrationAt, retentionMigrationVersion: 1 } : {}),
     retentionSchemaVersion: Number(schema.val()) };
   const initialGeneration = lifecycleGenerationFor("savedPlayGames", gameId, initialRecord);
   if (!completedAt || !initialGeneration || (expectedGeneration && initialGeneration !== expectedGeneration)) {
     return { deleted: false, reason: "completion-lifecycle-unverified" };
   }
-  if (!eligibleAtFromVerifiedTimestamp(completedAt) || eligibleAtFromVerifiedTimestamp(completedAt) > now) return { deleted: false, reason: "not-eligible" };
+  const dueAt = validTimestamp(initialSource.expiresAt) || eligibleAtFromVerifiedTimestamp(completedAt);
+  if (!dueAt || dueAt > now) return { deleted: false, reason: "not-eligible" };
 
-  // The single savedPlay node is a resume snapshot. A trusted lifecycle marker
-  // and exact byte count are required before its bounded root read. A matching
-  // unfinished or unmarked snapshot protects the canonical game because it
-  // may still be resumable.
   const snapshotPath = `liveBoards/${uid}/savedPlay`;
   const [snapshotGameId, snapshotStatus, snapshotFinished, snapshotLifecycleAt, snapshotSchema, snapshotSize, snapshotUpdatedAt,
     snapshotMigrationAt, snapshotMigrationVersion] = await Promise.all([
@@ -637,19 +646,24 @@ export async function permanentlyDeleteSavedGame({ database = db(), uid, gameId,
     if (snapshotStatus.val() !== "finished" || snapshotFinished.val() !== true) {
       return { deleted: false, reason: "matching-savedPlay-snapshot-not-finished" };
     }
-    snapshotVerifiedAt = validTimestamp(snapshotLifecycleAt.val())
-      || (snapshotMigrationVersion.val() === 1 ? validTimestamp(snapshotMigrationAt.val()) : null);
-    if (snapshotVerifiedAt !== completedAt || snapshotSchema.val() !== 1
-      || !Number.isSafeInteger(snapshotSize.val()) || snapshotSize.val() <= 0 || snapshotSize.val() > 400 * 1024
-      || !eligibleAtFromVerifiedTimestamp(snapshotVerifiedAt)
-      || eligibleAtFromVerifiedTimestamp(snapshotVerifiedAt) > now) {
+    const snapshotCompletedAtSnap = await database.ref(`${snapshotPath}/completedAt`).get();
+    const snapshotCompletedAt = Number.isSafeInteger(snapshotCompletedAtSnap.val()) ? snapshotCompletedAtSnap.val() : null;
+    const snapshotLifecycleAtVal = Number.isSafeInteger(snapshotLifecycleAt.val()) ? snapshotLifecycleAt.val() : null;
+    const snapshotMigrationAtVal = snapshotMigrationVersion.val() === 1 && Number.isSafeInteger(snapshotMigrationAt.val()) ? snapshotMigrationAt.val() : null;
+    snapshotVerifiedAt = authoritativeSavedCompletionAt({
+      retentionLifecycleAt: snapshotLifecycleAtVal,
+      completedAt: snapshotCompletedAt,
+      retentionMigrationVersion: snapshotMigrationVersion.val(),
+      retentionMigrationAt: snapshotMigrationAtVal
+    }, now) || null;
+    if (!eligibleAtFromVerifiedTimestamp(snapshotVerifiedAt) || eligibleAtFromVerifiedTimestamp(snapshotVerifiedAt) > now
+      || ![1, 2].includes(snapshotSchema.val())
+      || (snapshotSize.exists() && (!Number.isSafeInteger(snapshotSize.val()) || snapshotSize.val() <= 0 || snapshotSize.val() > 400 * 1024))) {
       return { deleted: false, reason: "matching-savedPlay-snapshot-lifecycle-unverified" };
     }
     const initialSnapshot = (await database.ref(snapshotPath).get()).val();
     if (!initialSnapshot || bytes(initialSnapshot) > 400 * 1024
-      || snapshotSize.val() !== bytes(initialSnapshot)
-      || !isBoundedSavedPlayGame(initialSnapshot, gameId)
-      || savedGameRetentionAt(initialSnapshot) !== completedAt) {
+      || !isBoundedSavedPlayGame(initialSnapshot, gameId)) {
       return { deleted: false, reason: "matching-savedPlay-snapshot-unbounded-or-unverified" };
     }
     initialSnapshotHash = sha256(initialSnapshot);
@@ -668,15 +682,19 @@ export async function permanentlyDeleteSavedGame({ database = db(), uid, gameId,
     const latestSnapshotFinished = await database.ref(`${snapshotPath}/finished`).get();
     const latestSnapshotLifecycleAt = await database.ref(`${snapshotPath}/retentionLifecycleAt`).get();
     const latestSnapshotSchema = await database.ref(`${snapshotPath}/retentionSchemaVersion`).get();
-    const latestSnapshotSize = await database.ref(`${snapshotPath}/retentionBytes`).get();
     const latestSnapshotUpdatedAt = await database.ref(`${snapshotPath}/updatedAt`).get();
+    const latestSnapshotCompletedAt = await database.ref(`${snapshotPath}/completedAt`).get();
     const latestSnapshotMigrationAt = await database.ref(`${snapshotPath}/retentionMigrationAt`).get();
     const latestSnapshotMigrationVersion = await database.ref(`${snapshotPath}/retentionMigrationVersion`).get();
-    const latestSnapshotVerifiedAt = validTimestamp(latestSnapshotLifecycleAt.val())
-      || (latestSnapshotMigrationVersion.val() === 1 ? validTimestamp(latestSnapshotMigrationAt.val()) : null);
+    const latestSnapshotVerifiedAt = authoritativeSavedCompletionAt({
+      retentionLifecycleAt: latestSnapshotLifecycleAt.val(),
+      completedAt: latestSnapshotCompletedAt.val(),
+      retentionMigrationVersion: latestSnapshotMigrationVersion.val(),
+      retentionMigrationAt: latestSnapshotMigrationAt.val()
+    }, now) || null;
     if (latestSnapshotGameId.val() !== gameId || latestSnapshotStatus.val() !== "finished"
       || latestSnapshotFinished.val() !== true || latestSnapshotVerifiedAt !== snapshotVerifiedAt
-      || latestSnapshotSchema.val() !== 1 || latestSnapshotSize.val() !== snapshotSize.val()
+      || ![1, 2].includes(latestSnapshotSchema.val())
       || verifiedTimestampValue(latestSnapshotLifecycleAt.val()) !== verifiedTimestampValue(snapshotLifecycleAt.val())
       || verifiedTimestampValue(latestSnapshotUpdatedAt.val()) !== verifiedTimestampValue(snapshotUpdatedAt.val())) {
       if (!fence.snapshot.val()?.deletedAt) await fenceRef.remove();
@@ -687,13 +705,17 @@ export async function permanentlyDeleteSavedGame({ database = db(), uid, gameId,
     if (!fence.snapshot.val()?.deletedAt) await fenceRef.remove();
     return { deleted: false, reason: "execution-budget" };
   }
-  const [latestStatus, latestFinished, latestLifecycleAt, latestUpdatedAt, latestMigrationAt, latestMigrationVersion] = await Promise.all([
+  const [latestStatus, latestFinished, latestLifecycleAt, latestUpdatedAt, latestMigrationAt, latestMigrationVersion, latestCompletedAt] = await Promise.all([
     database.ref(`${path}/status`).get(), database.ref(`${path}/finished`).get(), database.ref(`${path}/retentionLifecycleAt`).get(),
     database.ref(`${path}/updatedAt`).get(), database.ref(`${path}/retentionMigrationAt`).get(),
-    database.ref(`${path}/retentionMigrationVersion`).get()
+    database.ref(`${path}/retentionMigrationVersion`).get(), database.ref(`${path}/completedAt`).get()
   ]);
-  const latestVerifiedAt = validTimestamp(latestLifecycleAt.val())
-    || (latestMigrationVersion.val() === 1 ? validTimestamp(latestMigrationAt.val()) : null);
+  const latestVerifiedAt = authoritativeSavedCompletionAt({
+    retentionLifecycleAt: latestLifecycleAt.val(),
+    completedAt: latestCompletedAt.val(),
+    retentionMigrationVersion: latestMigrationVersion.val(),
+    retentionMigrationAt: latestMigrationAt.val()
+  }, now) || null;
   if (latestStatus.val() !== "finished" || latestFinished.val() !== true || latestVerifiedAt !== completedAt
     || Number(latestUpdatedAt.val()) !== sourceUpdatedAt) {
     if (!fence.snapshot.val()?.deletedAt) await fenceRef.remove();
@@ -706,11 +728,9 @@ export async function permanentlyDeleteSavedGame({ database = db(), uid, gameId,
     if (bytes(current) > 400 * 1024
       || sha256(current) !== initialSourceHash
       || current.gameId !== gameId || current.status !== "finished" || current.finished !== true
-      || current.retentionSchemaVersion !== 1
-      || !Number.isSafeInteger(current.retentionBytes) || current.retentionBytes !== bytes(current)
-      || current.retentionBytes > 400 * 1024
+      || ![1, 2].includes(current.retentionSchemaVersion)
       || Number(current.updatedAt) !== sourceUpdatedAt
-      || savedGameRetentionAt(current) !== completedAt
+      || savedGameRetentionAt(current, now) !== completedAt
       || lifecycleGenerationFor("savedPlayGames", gameId, current) !== initialGeneration) {
       changedAtDelete = true;
       return;
@@ -734,9 +754,7 @@ export async function permanentlyDeleteSavedGame({ database = db(), uid, gameId,
       if (bytes(current) > 400 * 1024 || current.gameId !== gameId
         || sha256(current) !== initialSnapshotHash
         || current.status !== "finished" || current.finished !== true
-        || current.retentionSchemaVersion !== 1 || !Number.isSafeInteger(current.retentionBytes)
-        || current.retentionBytes !== bytes(current) || current.retentionBytes > 400 * 1024
-      || savedGameRetentionAt(current) !== snapshotVerifiedAt
+        || savedGameRetentionAt(current, now) !== snapshotVerifiedAt
         || verifiedTimestampValue(current.updatedAt) !== verifiedTimestampValue(snapshotUpdatedAt.val())) return;
       return null;
     }, undefined, false);
@@ -762,13 +780,13 @@ async function permanentlyDeleteLocalGameLocked({ database, uid, gameId, now, de
     const queueKey = expectedGeneration ? expiryQueueKey("localGames", gameId, expectedGeneration, uid) : null;
     await database.ref("/").update({
       ...(queueKey ? { [`expiryQueue/${queueKey}`]: null } : {}) });
-    return { deleted: true, reason: "local-game-already-absent" };
+    return { deleted: true, alreadyAbsent: true, reason: "local-game-already-absent" };
   }
   if (!new Set(["ended", "active", "abandoned"]).has(status.val())
     || canonicalGameId.val() !== gameId || kind.val() !== "local" || (storedUid.exists() && storedUid.val() !== uid)
     || schema.val() !== 1
     || !/^[A-Za-z0-9_-]{1,128}$/.test(String(retentionGenerationSnap.val() || ""))
-    || !size.exists() || !Number.isSafeInteger(size.val()) || size.val() <= 0 || size.val() > 512 * 1024) {
+    || (size.exists() && (!Number.isSafeInteger(size.val()) || size.val() <= 0 || size.val() > 512 * 1024))) {
     return { deleted: false, reason: "unverified-or-unbounded" };
   }
   const retentionGeneration = String(retentionGenerationSnap.val());
@@ -782,17 +800,16 @@ async function permanentlyDeleteLocalGameLocked({ database, uid, gameId, now, de
   const migrationAt = initialSource.meta?.retentionMigrationVersion === 1
     && !validTimestamp(initialSource.meta?.retentionMigrationSupersededAt)
     ? validTimestamp(initialSource.meta?.retentionMigrationAt) : null;
-  if (size.val() !== bytes(initialSource)) return { deleted: false, reason: "retention-size-mismatch" };
   if (status.val() === "ended" && !completionAt && !migrationAt) return { deleted: false, reason: "completion-lifecycle-unverified" };
   if (status.val() !== "ended" && !lastActivityAt && !migrationAt) return { deleted: false, reason: "activity-lifecycle-unverified" };
-  // Unfinished (active) games expire from last verified activity when it
-  // predates the migration grace stamp (Decision 10); mirrors the queue
-  // entry computation in expiryQueueEntryFor.
   const verifiedAt = status.val() === "active" && lastActivityAt && (!migrationAt || lastActivityAt <= migrationAt)
     ? lastActivityAt
     : migrationAt || completionAt || lastActivityAt;
   if (!eligibleAtFromVerifiedTimestamp(verifiedAt) || eligibleAtFromVerifiedTimestamp(verifiedAt) > now) return { deleted: false, reason: "not-eligible" };
   const activeSessionsPath = `${path}/activeSessions`;
+  const presenceSnapshot = await database.ref(`presence/${uid}`).get();
+  const ownerOnlineFresh = freshPresenceValue(presenceSnapshot.val(), now);
+  const staleSessionCutoff = now - RETENTION_MS;
   const activeSessions = async () => {
     const snap = await database.ref(activeSessionsPath).orderByKey().limitToFirst(25).get();
     const sessions = [];
@@ -805,7 +822,8 @@ async function permanentlyDeleteLocalGameLocked({ database, uid, gameId, now, de
     for (const [sessionId, marker] of sessions) {
       const lastActiveAt = marker?.lastActiveAt;
       const validMarkerTime = Number.isSafeInteger(lastActiveAt) && lastActiveAt > 0;
-      if (!validMarkerTime || lastActiveAt > verifiedAt) {
+      const staleOfflineSession = validMarkerTime && !ownerOnlineFresh && lastActiveAt <= staleSessionCutoff;
+      if (!validMarkerTime || (lastActiveAt > verifiedAt && !staleOfflineSession)) {
         live = true;
         const trustedShape = marker?.schemaVersion === 1 && marker.gameOwnerSessionId === sessionId
           && marker.trainingOwnerSessionId === initialSource.sync?.trainingOwnerSessionId
@@ -813,16 +831,14 @@ async function permanentlyDeleteLocalGameLocked({ database, uid, gameId, now, de
         if (!validMarkerTime || !trustedShape) untrusted = true;
         continue;
       }
-      // Stale marker at or before the verified lifecycle time. The caller
-      // holds the local-game mutation lock, so writers cannot renew it here;
-      // remove only the exact observed marker.
+      // Stale marker at/before verified lifecycle OR >48h offline abandoned marker: remove atomically.
       const sessionRef = database.ref(`${activeSessionsPath}/${sessionId}`);
       const observedHash = sha256(marker);
       await sessionRef.transaction((current) => {
         if (!current || sha256(current) !== observedHash) return current;
         const currentLastActiveAt = current.lastActiveAt;
         if (!Number.isSafeInteger(currentLastActiveAt) || currentLastActiveAt <= 0
-          || currentLastActiveAt > verifiedAt) return current;
+          || (currentLastActiveAt > verifiedAt && !(!ownerOnlineFresh && currentLastActiveAt <= staleSessionCutoff))) return current;
         return null;
       }, undefined, false);
       if ((await sessionRef.get()).val()) {
@@ -833,40 +849,13 @@ async function permanentlyDeleteLocalGameLocked({ database, uid, gameId, now, de
       }
     }
     if (pruned > 0 && !live) {
-      const currentRecord = (await ref.get()).val();
-      if (!currentRecord) {
+      const refreshed = (await ref.get()).val();
+      if (!refreshed) {
         live = true;
         untrusted = true;
       } else {
-        const clone = structuredClone(currentRecord);
-        clone.meta = clone.meta || {};
-        clone.meta.retentionBytes = 0;
-        for (let i = 0; i < 4; i += 1) {
-          const size = bytes(clone);
-          if (clone.meta.retentionBytes === size) break;
-          clone.meta.retentionBytes = size;
-        }
-        if (clone.meta.retentionBytes !== currentRecord.meta?.retentionBytes) {
-          const observedHash = sha256(currentRecord);
-          let applied = false;
-          const restamp = await ref.transaction((current) => {
-            if (current == null) return null;
-            if (sha256(current) !== observedHash) { applied = false; return current; }
-            applied = true;
-            return { ...current, meta: { ...(current.meta || {}), retentionBytes: clone.meta.retentionBytes } };
-          }, undefined, false);
-          if (!restamp.committed || !applied) {
-            live = true;
-            untrusted = true;
-          }
-        }
-        if (!live) {
-          const refreshed = (await ref.get()).val();
-          if (refreshed) {
-            initialSource = refreshed;
-            initialSourceHash = sha256(refreshed);
-          }
-        }
+        initialSource = refreshed;
+        initialSourceHash = sha256(refreshed);
       }
     }
     return { live, untrusted };
@@ -916,8 +905,6 @@ async function permanentlyDeleteLocalGameLocked({ database, uid, gameId, now, de
       || current.meta?.status !== status.val()
       || current.meta?.retentionSchemaVersion !== 1
       || current.meta?.retentionGeneration !== retentionGeneration
-      || !Number.isSafeInteger(Number(current.meta?.retentionBytes))
-      || current.meta.retentionBytes !== bytes(current) || current.meta.retentionBytes > 512 * 1024
       || Object.keys(current.activeSessions || {}).length > 0) {
       changedAtDelete = true;
       return;
@@ -1076,6 +1063,11 @@ export async function permanentlyDeleteExpiredRoomLink({ database = db(), linkId
   if (typeof linkId !== "string" || !/^[A-Za-z0-9_:-]{1,128}$/.test(linkId)) return { deleted: false, reason: "invalid-link-id" };
   const ref = database.ref(`roomLinks/${linkId}`);
   const row = (await ref.get()).val();
+  if (!row) {
+    const staleQueueKey = expectedGeneration ? expiryQueueKey("roomLinks", linkId, expectedGeneration) : null;
+    if (staleQueueKey) await database.ref(`expiryQueue/${staleQueueKey}`).remove();
+    return { deleted: true, alreadyAbsent: true, reason: "room-link-already-absent" };
+  }
   const expiresAt = validTimestamp(row?.expiresAt);
   const generation = expiresAt && row?.roomId ? `${linkId}:${expiresAt}:${row.roomId}` : null;
   if (!generation || (expectedGeneration && generation !== expectedGeneration) || expiresAt > now) return { deleted: false, reason: "link-not-expired-or-unverified" };
@@ -1085,7 +1077,12 @@ export async function permanentlyDeleteExpiredRoomLink({ database = db(), linkId
     if (!current || sha256(current) !== hash || Number(current.expiresAt) > now) return;
     return null;
   }, undefined, false);
-  return { deleted: result.committed && !result.snapshot.exists(), reason: "expired-room-link" };
+  const deleted = result.committed && !result.snapshot.exists();
+  if (deleted) {
+    const queueKey = expiryQueueKey("roomLinks", linkId, generation);
+    if (queueKey) await database.ref(`expiryQueue/${queueKey}`).remove();
+  }
+  return { deleted, reason: "expired-room-link" };
 }
 
 /** Expire unanswered voice signaling after 60 seconds without affecting answered calls. */
@@ -1123,10 +1120,10 @@ export async function permanentlyDeleteRetiredRoomHistory({ database = db(), roo
     || statusSnapshot.val() !== marker.status || pendingSnapshot.exists()) return { deleted: false, reason: "room-retirement-unverified" };
   if (expectedGeneration && generation !== expectedGeneration) return { deleted: false, reason: "generation-mismatch" };
   let room = (await database.ref(`rooms/${roomId}`).get()).val();
-  const hasGameplay = Object.values(room?.history || {}).some((entry) => entry && Number(entry.revision || 0) > 0
-    && (typeof entry.uci === "string" || typeof entry.san === "string"));
+  const replay = room ? countRoomLegalPlies(room) : { status: "unverified", reason: "missing-room" };
+  const retainCancelledForReview = marker.status === "cancelled" && (replay.status !== "verified" || replay.legalPlies >= LEFT_RETENTION_MIN_PLIES);
   const activityAt = roomLifecycleActivityAt(room) || retiredAt;
-  const expiresAt = marker.status === "ended" || (marker.status === "cancelled" && hasGameplay)
+  const expiresAt = marker.status === "ended" || retainCancelledForReview
     ? eligibleAtFromVerifiedTimestamp(Math.max(retiredAt, activityAt)) : retiredAt;
   if (!expiresAt || expiresAt > now) return { deleted: false, reason: "not-eligible" };
 
@@ -1165,7 +1162,7 @@ export async function permanentlyDeleteRetiredRoomHistory({ database = db(), roo
 
   const referenceUids = new Set([
     ...Object.keys(room.participants || {}),
-    ...Object.keys(room.meta?.matchSeats || {}),
+    ...Object.values(room.meta?.matchSeats || {}).map((seat) => seat?.uid),
     room.ownerUid,
     room.gameConfig?.whiteUid,
     room.gameConfig?.blackUid
@@ -1182,7 +1179,15 @@ export async function permanentlyDeleteRetiredRoomHistory({ database = db(), roo
   for (let page = 0; page < 100 && Date.now() < deadlineAt; page += 1) {
     const roomLinks = await database.ref("roomLinks").orderByChild("roomId").equalTo(roomId).limitToFirst(200).get();
     const roomLinkUpdates = {};
-    roomLinks.forEach((child) => { roomLinkUpdates[`roomLinks/${child.key}`] = null; });
+    roomLinks.forEach((child) => {
+      roomLinkUpdates[`roomLinks/${child.key}`] = null;
+      const linkVal = child.val();
+      const linkExp = validTimestamp(linkVal?.expiresAt);
+      if (linkExp && linkVal?.roomId) {
+        const lq = expiryQueueKey("roomLinks", child.key, `${child.key}:${linkExp}:${linkVal.roomId}`);
+        if (lq) roomLinkUpdates[`expiryQueue/${lq}`] = null;
+      }
+    });
     if (!Object.keys(roomLinkUpdates).length) break;
     await database.ref("/").update(roomLinkUpdates);
     if (Object.keys(roomLinkUpdates).length < 200) break;
@@ -1198,4 +1203,61 @@ export async function permanentlyDeleteRetiredRoomHistory({ database = db(), roo
     ...(roomLifecycleKey ? { [`expiryQueue/${roomLifecycleKey}`]: null } : {})
   });
   return { deleted: !(await roomRef.get()).exists(), reason: "expired-complete-room" };
+}
+
+/** Delete an expired Tactics Trainer puzzle review attempt while preserving permanent puzzleStats. */
+export async function permanentlyDeleteTacticsReview({ database = db(), uid, attemptId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null, deadlineAt = Number.POSITIVE_INFINITY }) {
+  if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
+  if (typeof uid !== "string" || !/^[A-Za-z0-9_:-]{1,128}$/.test(uid)
+    || typeof attemptId !== "string" || !/^[A-Za-z0-9_:-]{1,128}$/.test(attemptId)) {
+    return { deleted: false, reason: "invalid-id" };
+  }
+  const path = `users/${uid}/tacticsReview/${attemptId}`;
+  const ref = database.ref(path);
+  const initialSource = (await ref.get()).val();
+  if (!initialSource) {
+    const staleKey = expectedGeneration ? expiryQueueKey("tacticsReview", attemptId, expectedGeneration, uid) : null;
+    if (staleKey) await database.ref(`expiryQueue/${staleKey}`).remove();
+    return { deleted: true, alreadyAbsent: true, reason: "tactics-review-already-absent" };
+  }
+  if (!isBoundedTacticsReview(initialSource, attemptId) || initialSource.uid !== uid
+    || (initialSource.retentionHash && computeRecordHash(initialSource) !== initialSource.retentionHash)) {
+    return { deleted: false, reason: "unverified-or-unbounded" };
+  }
+  const initialGeneration = lifecycleGenerationFor("tacticsReview", attemptId, initialSource);
+  if (!initialGeneration || (expectedGeneration && initialGeneration !== expectedGeneration)) {
+    return { deleted: false, reason: "generation-mismatch" };
+  }
+  const dueAt = validTimestamp(initialSource.expiresAt) || eligibleAtFromVerifiedTimestamp(initialSource.retentionLifecycleAt || initialSource.completedAt);
+  if (!dueAt || dueAt > now) return { deleted: false, reason: "not-eligible" };
+  if (Date.now() >= deadlineAt) return { deleted: false, reason: "execution-budget" };
+  const initialHash = sha256(initialSource);
+  const fenceRef = database.ref(`retentionFences/tacticsReview/${uid}/${attemptId}`);
+  const fence = await fenceRef.transaction((current) => {
+    if (current?.status === "deleted") return current;
+    if (current && current.generation !== initialGeneration) return;
+    return current || { completedAt: initialSource.completedAt, generation: initialGeneration, fencedAt: now, status: "permanent" };
+  }, undefined, false);
+  if (!fence.snapshot.exists()) return { deleted: false, reason: "fence-conflict" };
+  let changed = false;
+  const deletion = await ref.transaction((current) => {
+    changed = false;
+    if (current == null) return null;
+    if (sha256(current) !== initialHash || current.attemptId !== attemptId || current.uid !== uid) {
+      changed = true;
+      return;
+    }
+    return null;
+  }, undefined, false);
+  if (!deletion.committed) {
+    if (!fence.snapshot.val()?.deletedAt) await fenceRef.remove();
+    return { deleted: false, reason: changed ? "source-changed-at-delete" : "delete-conflict" };
+  }
+  await fenceRef.update({ deletedAt: now, status: "deleted" });
+  const qKey = expiryQueueKey("tacticsReview", attemptId, initialGeneration, uid);
+  await database.ref("/").update({
+    [`adminWatchIndex/tacticsReviews/${uid}/${attemptId}`]: null,
+    ...(qKey ? { [`expiryQueue/${qKey}`]: null } : {})
+  });
+  return { deleted: true, reason: "expired-tactics-review" };
 }

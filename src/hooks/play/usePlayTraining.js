@@ -6,14 +6,14 @@ import { validateSubmissionBatch } from '../../services/opportunityRuleEngine.js
 import { analyzePositionAsync, cancelOpportunityAnalysis } from '../../services/opportunityAnalysisClient.js';
 import {
   advanceActivationOnMove, applyTrainingToggle, buildTurnKey, createInitialActivationState, createInitialTrainingState,
-  createSearchDraft, createTrainingOwnerSessionId, discardIncompleteSearchDraft, getTrainingGameIdentity,
-  isIncompleteSearchDraft, isTrainingEligibleTurn, PLAY_TRAINING_PHASE,
+  createLatestSnapshotWriter, createSearchDraft, createTrainingOwnerSessionId, discardIncompleteSearchDraft, getScoredRecordReplacementIndex, getTrainingGameIdentity,
+  isIncompleteSearchDraft, isTrainingEligibleTurn, PLAY_TRAINING_PHASE, resolveCompletedTurnForDecision, resolveCurrentTurnDecision,
 } from '../../utils/playTrainingSession.js';
 import { buildTrainingTurnContext, captureSearchSubmission, normalizeChessMoveResult, validateTrainingMove } from '../../utils/playTrainingWorkflow.js';
 import { calculateSearchAccuracyForBatch, scoreTrainingGame } from '../../utils/opportunityScoring.js';
 import { createGameSessionId } from '../../utils/playTrainingSession.js';
 import { createTrainingEvaluationCoordinator, evaluateDecisionMove, normalizeRawScoreToStudent, PLAY_TRAINING_DM_EVAL_DEFAULTS } from '../../services/playTrainingEvaluationService.js';
-import { acknowledgePlayTrainingSubmissionRemoval, discardLocalIncompleteSearch, discardRoomIncompleteSearch, listenPlayTrainingSubmissionRemovals, loadLocalTrainingGame, loadPlayTrainingMirrorScores, saveLocalTrainingGameSnapshot, saveRoomTrainingCompletedTurn, saveRoomTrainingDecisionScore, saveRoomTrainingState, startLocalTrainingGameActivitySession, takeOverLocalTrainingGame, writePlayTrainingMirror } from '../../services/playTrainingService.js';
+import { acknowledgePlayTrainingSubmissionRemoval, discardLocalIncompleteSearch, discardRoomIncompleteSearch, listenPlayTrainingSubmissionRemovals, loadLocalTrainingGame, loadPlayTrainingMirrorScores, saveFinalGameScoresCall, saveLocalTrainingGameSnapshot, saveRoomTrainingCompletedTurn, saveRoomTrainingDecisionScore, saveRoomTrainingState, startLocalTrainingGameActivitySession, takeOverLocalTrainingGame, writePlayTrainingMirror } from '../../services/playTrainingService.js';
 import { filterMoveScoresByStudentColor } from '../../utils/moveScoreAnnotation.js';
 
 const DEFAULT_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -436,9 +436,11 @@ export function usePlayTraining(deps) {
       return value == null ? true : value === 'true';
     } catch { return true; }
   });
-  const localTrainingGameIdentityRef = useRef({ uid: user?.uid || null, gameId: readLocalTrainingGameId(user?.uid) });
+  const localTrainingGameIdentityRef = useRef({ uid: user?.uid || null, gameId: readLocalTrainingGameId(user?.uid), generation: null });
+  const previousTrainingRoomRef = useRef(currentRoom || null);
+  const pendingNewLocalGameClaimRef = useRef(null);
   if (localTrainingGameIdentityRef.current.uid !== (user?.uid || null)) {
-    localTrainingGameIdentityRef.current = { uid: user?.uid || null, gameId: readLocalTrainingGameId(user?.uid) };
+    localTrainingGameIdentityRef.current = { uid: user?.uid || null, gameId: readLocalTrainingGameId(user?.uid), generation: null };
   }
   const [localTrainingGameId, setLocalTrainingGameId] = useState(() => localTrainingGameIdentityRef.current.gameId);
   const [activeTurn, setActiveTurn] = useState(null);
@@ -462,6 +464,13 @@ export function usePlayTraining(deps) {
   const [panelOpen, setPanelOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState({ state: 'idle', message: '' });
   const [syncOwner, setSyncOwner] = useState({ gameOwner: true, trainingOwner: true, stale: false, reason: null });
+  const [takeoverPending, setTakeoverPending] = useState(false);
+  const takeoverPendingRef = useRef(false);
+  // Invalidates asynchronous snapshot results from the owner that existed
+  // before a Take Over or game identity change. A late rejected save must not
+  // mark the newly claimed session stale.
+  const localOwnerEpochRef = useRef(0);
+  const localGameSessionEffectRef = useRef(null);
   const [localSessionEpoch, setLocalSessionEpoch] = useState(0);
   const [gameSummary, setGameSummary] = useState(null);
   const [completedTurnRecords, setCompletedTurnRecords] = useState([]);
@@ -485,7 +494,7 @@ export function usePlayTraining(deps) {
   const restoreAttemptRef = useRef({ key: '', done: false });
   const localDraftRestoreRef = useRef('');
   const saveTimerRef = useRef(null);
-  const trainingMirrorWriteRef = useRef(Promise.resolve());
+  const trainingMirrorWriterRef = useRef(null);
   const processedAdminRemovalIdsRef = useRef(new Set());
 
   const setOpportunityDetectionEnabled = (enabled) => {
@@ -660,10 +669,11 @@ export function usePlayTraining(deps) {
   };
 
   const resetTrainingForNewGame = ({ fenLoadedStart = false, keepIdentity = false } = {}) => {
+    localOwnerEpochRef.current += 1;
     if (!currentRoom && user?.uid) {
       const persistedGameId = readLocalTrainingGameId(user.uid);
       if (persistedGameId && persistedGameId !== localTrainingGameId) {
-        localTrainingGameIdentityRef.current = { uid: user.uid, gameId: persistedGameId };
+        localTrainingGameIdentityRef.current = { uid: user.uid, gameId: persistedGameId, generation: localTrainingGameIdentityRef.current.generation };
         setLocalTrainingGameId(persistedGameId);
       }
     }
@@ -689,14 +699,28 @@ export function usePlayTraining(deps) {
     clearActiveTurnState();
   };
 
-  const startNewLocalTrainingGame = ({ fenLoadedStart = false, gameId = null } = {}) => {
+  const startNewLocalTrainingGame = ({ fenLoadedStart = false, gameId = null, finalizePrevious = false, fallbackGame = null } = {}) => {
     const id = gameId || `ltg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-    localTrainingGameIdentityRef.current = { uid: user?.uid || null, gameId: id };
+    const previousGameId = readLocalTrainingGameId(user?.uid);
+    const previousIdentity = localTrainingGameIdentityRef.current;
+    const previousGameSessionId = gameSessionIdRef.current;
+    const previousTrainingSessionId = trainingSessionIdRef.current;
+    const isNewCreation = !gameId;
+    const claimIntent = isNewCreation && (finalizePrevious || !previousGameId) ? 'new-game' : 'resume';
+    const newGameClaim = claimIntent === 'new-game' ? {
+      intent: 'new-game', expectedPreviousGameId: previousGameId || null,
+      ...(finalizePrevious && previousGameId ? { previousGameSessionId, previousTrainingSessionId,
+        ...(previousIdentity?.generation ? { expectedPreviousGeneration: previousIdentity.generation } : {}),
+        ...(fallbackGame ? { fallbackGame } : {}) } : {})
+    } : null;
+    pendingNewLocalGameClaimRef.current = newGameClaim ? { gameId: id, ...newGameClaim } : null;
+    localTrainingGameIdentityRef.current = { uid: user?.uid || null, gameId: id, generation: null };
     try {
       if (user?.uid) {
         localStorage.setItem(`iq4u_play_saved_game_id_${user.uid}`, id);
         localStorage.setItem(`iq4u_play_saved_game_ply_${user.uid}`, "0");
         localStorage.setItem(`iq4u_play_saved_game_started_${user.uid}`, String(Date.now()));
+        localStorage.removeItem(`iq4u_play_saved_game_ended_${user.uid}`);
       }
     } catch {}
     setLocalTrainingGameId(id);
@@ -707,6 +731,13 @@ export function usePlayTraining(deps) {
   // Ensure local game identity for non-room contexts.
   useEffect(() => {
     if (currentRoom) return;
+    // React StrictMode replays mount effects in development. The first call
+    // sets the identity ref synchronously; consult it before creating a second
+    // identity from the same render's stale empty state closure.
+    if (!localTrainingGameId && localTrainingGameIdentityRef.current.gameId) {
+      setLocalTrainingGameId(localTrainingGameIdentityRef.current.gameId);
+      return;
+    }
     if (!localTrainingGameId) startNewLocalTrainingGame({ fenLoadedStart: false });
   }, [currentRoom, localTrainingGameId]);
 
@@ -714,9 +745,28 @@ export function usePlayTraining(deps) {
     if (!user?.uid || currentRoom || !localTrainingGameId) return;
     let cancelled = false;
     let stopSession = null;
+    const effectToken = {};
+    const effectKey = `${user.uid}:${localTrainingGameId}:${gameSessionIdRef.current}:${trainingSessionIdRef.current}`;
+    localGameSessionEffectRef.current = { key: effectKey, token: effectToken };
+    const pendingClaim = pendingNewLocalGameClaimRef.current?.gameId === localTrainingGameId
+      ? pendingNewLocalGameClaimRef.current : null;
+    const isBeingExplicitlyReplaced = () => {
+      const replacement = pendingNewLocalGameClaimRef.current;
+      return replacement?.intent === 'new-game' && replacement.expectedPreviousGameId === localTrainingGameId;
+    };
     startLocalTrainingGameActivitySession({ uid: user.uid, gameId: localTrainingGameId,
-      gameSessionId: gameSessionIdRef.current, trainingSessionId: trainingSessionIdRef.current }).then((session) => {
-      if (cancelled) session?.stop?.();
+      gameSessionId: gameSessionIdRef.current, trainingSessionId: trainingSessionIdRef.current,
+      ...(pendingClaim ? pendingClaim : {}) }).then((session) => {
+      if (pendingNewLocalGameClaimRef.current?.gameId === localTrainingGameId) pendingNewLocalGameClaimRef.current = null;
+      if (localTrainingGameIdentityRef.current.gameId === localTrainingGameId) {
+        localTrainingGameIdentityRef.current = { ...localTrainingGameIdentityRef.current,
+          generation: session?.record?.meta?.retentionGeneration || null };
+      }
+      if (cancelled) {
+        const replacementOwnsSameSession = localGameSessionEffectRef.current?.key === effectKey
+          && localGameSessionEffectRef.current?.token !== effectToken;
+        session?.stop?.({ release: !replacementOwnsSameSession && !isBeingExplicitlyReplaced() });
+      }
       else stopSession = session?.stop || null;
     }).catch((error) => {
       if (!cancelled && error?.code === 'functions/failed-precondition') {
@@ -726,12 +776,16 @@ export function usePlayTraining(deps) {
     });
     return () => {
       cancelled = true;
-      try { stopSession?.(); } catch {}
+      if (localGameSessionEffectRef.current?.token === effectToken) localGameSessionEffectRef.current = null;
+      try { stopSession?.({ release: !isBeingExplicitlyReplaced() }); } catch {}
     };
   }, [user?.uid, currentRoom, localTrainingGameId, localSessionEpoch]);
 
   // Reset local context on room change.
   useEffect(() => {
+    const roomKey = currentRoom || null;
+    if (previousTrainingRoomRef.current === roomKey) return;
+    previousTrainingRoomRef.current = roomKey;
     restoreAttemptRef.current = { key: '', done: false };
     resetTrainingForNewGame({ fenLoadedStart: false, keepIdentity: false });
   }, [currentRoom]);
@@ -807,10 +861,13 @@ export function usePlayTraining(deps) {
   }, [moveHistory, studentColor]);
 
 
-  const persistLocalSnapshot = async ({ reason = 'update' } = {}) => {
-    if (!user?.uid || currentRoom || !localTrainingGameId) return { ok: false, reason: 'not-local' };
-    persistLocalMoveScoreCache(user.uid, localTrainingGameId, completedTurnRecordsRef.current);
-    if (syncOwner.stale) return { ok: false, reason: 'stale-owner' };
+  const persistLocalSnapshot = async ({ reason = 'update', gameId: targetGameId = localTrainingGameId, allowStaleOwner = false } = {}) => {
+    if (!user?.uid || currentRoom || !targetGameId) return { ok: false, reason: 'not-local' };
+    persistLocalMoveScoreCache(user.uid, targetGameId, completedTurnRecordsRef.current);
+    if (syncOwner.stale && !allowStaleOwner) return { ok: false, reason: 'stale-owner' };
+    const saveEpoch = localOwnerEpochRef.current;
+    const saveGameSessionId = gameSessionIdRef.current;
+    const saveTrainingSessionId = trainingSessionIdRef.current;
     const fen = chessRef?.current?.fen?.() || DEFAULT_FEN;
     const gameState = {
       fen,
@@ -842,11 +899,21 @@ export function usePlayTraining(deps) {
       summary: gameSummary,
     };
     try {
-      const res = await saveLocalTrainingGameSnapshot({ uid: user.uid, gameId: localTrainingGameId, mode: aiMode === 'vs' ? 'ai' : 'local', startingFen: fenLoadedStartRef.current ? fen : DEFAULT_FEN, gameState, trainingState: snapshotTraining, gameSessionId: gameSessionIdRef.current, trainingSessionId: trainingSessionIdRef.current });
+      const res = await saveLocalTrainingGameSnapshot({ uid: user.uid, gameId: targetGameId, mode: aiMode === 'vs' ? 'ai' : 'local', startingFen: fenLoadedStartRef.current ? fen : DEFAULT_FEN, gameState, trainingState: snapshotTraining, gameSessionId: saveGameSessionId, trainingSessionId: saveTrainingSessionId });
+      if (saveEpoch !== localOwnerEpochRef.current
+        || saveGameSessionId !== gameSessionIdRef.current
+        || saveTrainingSessionId !== trainingSessionIdRef.current) {
+        return { ...res, ignored: true, reason: res?.reason || 'superseded-owner-session' };
+      }
       if (res?.stale) markStale(res.reason);
       else if (res?.ok) setSyncStatus({ state: 'saved', message: 'Training/game saved.' });
       return res;
     } catch {
+      if (saveEpoch !== localOwnerEpochRef.current
+        || saveGameSessionId !== gameSessionIdRef.current
+        || saveTrainingSessionId !== trainingSessionIdRef.current) {
+        return { ok: false, ignored: true, reason: 'superseded-owner-session' };
+      }
       setSyncStatus({ state: 'error', message: 'Could not save training right now.' });
       return { ok: false, reason: 'save-error' };
     }
@@ -901,7 +968,7 @@ export function usePlayTraining(deps) {
           if (!cachedScores.found && !restoredScores.length) return;
           restoreAttemptRef.current.done = true;
           if (cachedGameId) {
-            localTrainingGameIdentityRef.current = { uid: user.uid, gameId: cachedGameId };
+            localTrainingGameIdentityRef.current = { uid: user.uid, gameId: cachedGameId, generation: null };
             setLocalTrainingGameId(cachedGameId);
           }
           persistLocalMoveScoreCache(user.uid, cachedGameId, restoredScores);
@@ -926,7 +993,7 @@ export function usePlayTraining(deps) {
             localStorage.setItem(`iq4u_play_saved_game_started_${user.uid}`, String(Number(game.startedAt) > 0 ? Number(game.startedAt) : Date.now()));
           }
         } catch {}
-        localTrainingGameIdentityRef.current = { uid: user.uid, gameId };
+        localTrainingGameIdentityRef.current = { uid: user.uid, gameId, generation: snap.meta?.retentionGeneration || null };
         setLocalTrainingGameId(gameId);
         fenLoadedStartRef.current = !!game.fenLoadedStart;
         activationRef.current = game.activation && typeof game.activation === 'object' ? game.activation : createInitialActivationState({ fenLoaded: !!game.fenLoadedStart });
@@ -1087,7 +1154,7 @@ export function usePlayTraining(deps) {
         if (!cachedScores.found && !restoredScores.length) return;
         restoreAttemptRef.current.done = true;
         if (cachedGameId) {
-          localTrainingGameIdentityRef.current = { uid: user.uid, gameId: cachedGameId };
+          localTrainingGameIdentityRef.current = { uid: user.uid, gameId: cachedGameId, generation: null };
           setLocalTrainingGameId(cachedGameId);
         }
         persistLocalMoveScoreCache(user.uid, cachedGameId, restoredScores);
@@ -1144,13 +1211,58 @@ export function usePlayTraining(deps) {
 
   const takeOverTrainingOwnership = async () => {
     if (!user?.uid || currentRoom || !localTrainingGameId) return { ok: false, reason: 'not-local' };
+    if (takeoverPendingRef.current) return { ok: false, reason: 'takeover-in-progress' };
+    const retiredMarkerKey = `iq4u_play_retired_game_id_${user.uid}`;
+    try {
+      if (localStorage.getItem(retiredMarkerKey) === localTrainingGameId) {
+        setSyncOwner({ gameOwner: false, trainingOwner: false, stale: true, reason: 'game-retired' });
+        setSyncStatus({ state: 'error', message: 'This game was finalized or deleted. Start a new game to continue training.' });
+        return { ok: false, reason: 'game-retired' };
+      }
+    } catch {}
+    takeoverPendingRef.current = true;
+    setTakeoverPending(true);
+    setSyncStatus({ state: 'taking-over', message: 'Taking over training ownership…' });
+    localOwnerEpochRef.current += 1;
     gameSessionIdRef.current = createGameSessionId(); trainingSessionIdRef.current = createTrainingOwnerSessionId();
     try {
       const res = await takeOverLocalTrainingGame({ uid: user.uid, gameId: localTrainingGameId, gameSessionId: gameSessionIdRef.current, trainingSessionId: trainingSessionIdRef.current });
-      if (res?.ok) { setLocalSessionEpoch((value) => value + 1); setSyncOwner({ gameOwner: true, trainingOwner: true, stale: false, reason: null }); setSyncStatus({ state: 'owned', message: 'This device now owns the training game.' }); scheduleLocalSave('takeover'); }
-      else setSyncStatus({ state: 'error', message: 'Could not take over training ownership.' });
+      if (res?.ok) {
+        localTrainingGameIdentityRef.current = { uid: user.uid, gameId: localTrainingGameId,
+          generation: res.snapshot?.meta?.retentionGeneration || localTrainingGameIdentityRef.current.generation || null };
+        setLocalSessionEpoch((value) => value + 1);
+        setSyncOwner({ gameOwner: true, trainingOwner: true, stale: false, reason: null });
+        setSyncStatus({ state: 'owned', message: 'This device now owns the training game.' });
+        scheduleLocalSave('takeover');
+      }
+      else setSyncStatus({ state: 'error', message: `Could not take over training ownership (${res?.reason || 'unknown result'}).` });
       return res;
-    } catch { setSyncStatus({ state: 'error', message: 'Could not take over training ownership.' }); return { ok: false, reason: 'takeover-error' }; }
+    } catch (error) {
+      const code = String(error?.code || 'unknown-error').replace(/^functions\//, '');
+      const detail = String(error?.message || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+      if (code === 'failed-precondition' && /saved game has been retired/i.test(detail)) {
+        // A retirement fence is authoritative. Do not copy this position to a
+        // fresh ID: it may be an explicitly LEFT/New Game record or an expired
+        // deletion. Remember the fence locally so Take Over cannot repeatedly
+        // claim the retired ID.
+        try {
+          localStorage.setItem(retiredMarkerKey, localTrainingGameId);
+          localStorage.setItem(`iq4u_play_saved_game_id_${user.uid}`, localTrainingGameId);
+          const sessionKey = `iq4u_play_session_${user.uid}`;
+          let playSession = {};
+          try { playSession = JSON.parse(localStorage.getItem(sessionKey) || '{}') || {}; } catch {}
+          localStorage.setItem(sessionKey, JSON.stringify({ ...playSession, trainingLocalGameId: localTrainingGameId }));
+        } catch {}
+        setSyncOwner({ gameOwner: false, trainingOwner: false, stale: true, reason: 'game-retired' });
+        setSyncStatus({ state: 'error', message: 'This game was finalized or deleted. Start a new game to continue training.' });
+        return { ok: false, reason: 'game-retired' };
+      }
+      setSyncStatus({ state: 'error', message: `Could not take over training ownership (${code})${detail ? `: ${detail}` : '.'}` });
+      return { ok: false, reason: error?.code || 'takeover-error' };
+    } finally {
+      takeoverPendingRef.current = false;
+      setTakeoverPending(false);
+    }
   };
 
   // Start/refresh eligible turn. Never mutates board.
@@ -1333,13 +1445,24 @@ export function usePlayTraining(deps) {
           const nextTurn = { ...currentTurn, draft: nextDraft };
           activeTurnRef.current = nextTurn;
           flushSync(() => setActiveTurn(nextTurn));
-          setTrainingState((state) => ({
-            ...state,
+          const nextTrainingState = {
+            ...trainingState,
             draft: nextDraft,
             phase: PLAY_TRAINING_PHASE.SEARCH,
             activeTurnKey: currentTurn.turnKey,
             updatedAt: Date.now(),
-          }));
+          };
+          setTrainingState(nextTrainingState);
+          if (currentRoom && user?.uid && !syncOwner.stale) {
+            saveRoomTrainingState({
+              uid: user.uid,
+              roomId: currentRoom,
+              trainingState: nextTrainingState,
+              trainingSessionId: trainingSessionIdRef.current,
+            }).then((result) => {
+              if (!result?.ok) setSyncStatus({ state: 'error', message: `Could not save move submission (${result?.reason || result?.errorCode || 'unknown error'}).` });
+            }).catch((error) => setSyncStatus({ state: 'error', message: `Could not save move submission (${error?.code || 'unknown error'}).` }));
+          }
           if (opportunityDetectionEnabledRef.current && isStudentOpportunityDetectionEnabled(currentTurn) && currentTurn.searchAnalysis) {
             scheduleSearchSubmissionValidation({ turnKey: currentTurn.turnKey, revision: nextDraft.revision });
           }
@@ -1418,7 +1541,10 @@ export function usePlayTraining(deps) {
         roomId: currentRoom,
         trainingState: { ...trainingState, phase: activeTurn.phase, activeTurnKey: activeTurn.turnKey, draft: nextDraft },
         trainingSessionId: trainingSessionIdRef.current,
-      }).catch(() => {});
+      }).catch((error) => {
+        console.error('[playTraining] Room candidate update failed', error?.code || error?.message || error);
+        setSyncStatus({ state: 'error', message: `Could not sync candidate moves (${error?.code || 'unknown error'}).` });
+      });
     }
     setTrainingNotice(notice);
   };
@@ -1715,7 +1841,7 @@ export function usePlayTraining(deps) {
             completedAt: completedTurn.completedAt,
           };
           const previousRecords = completedTurnRecordsRef.current;
-          const recordIndex = previousRecords.findIndex((record) => record.turnKey === turnKey);
+          const recordIndex = getScoredRecordReplacementIndex(previousRecords, turnKey, completedTurn);
           if (recordIndex < 0) return;
           const updatedRecords = previousRecords.slice();
           updatedRecords[recordIndex] = rescored;
@@ -1743,7 +1869,13 @@ export function usePlayTraining(deps) {
               if (!res?.ok) setSyncStatus({ state: 'error', message: `Could not update decision score (${res?.errorCode || res?.reason || 'unknown error'}).` });
             }).catch((saveError) => setSyncStatus({ state: 'error', message: `Could not update decision score (${saveError?.code || 'unknown error'}).` }));
           }
-        }).catch(() => {});
+        }).catch((error) => {
+          console.error('[playTraining] Decision score publication failed', error?.code || error?.message || error);
+          if (dmStatusTurnKeyRef.current === turnKey) {
+            setDmStatus({ state: 'error', message: 'The move was played, but its score could not be published.' });
+          }
+          setSyncStatus({ state: 'error', message: `Could not publish decision score (${error?.code || 'unknown error'}).` });
+        });
       }
       setTrainingNotice('Move executed.');
       return { ok: executed, completedTurn };
@@ -1937,7 +2069,30 @@ export function usePlayTraining(deps) {
       nextRecords[recordIndex] = scoredRecord;
       completedTurnRecordsRef.current = nextRecords;
       setCompletedTurnRecords(nextRecords);
-      if (!roomId) persistLocalSnapshot({ reason: 'move-score-complete' }).catch(() => {});
+      if (!roomId) {
+        persistLocalSnapshot({ reason: 'move-score-complete' }).catch(() => {});
+        const scoreGameId = localTrainingGameId || readLocalTrainingGameId(user?.uid);
+        if (scoreGameId && Number.isFinite(Number(ply)) && scoredRecord?.decision && Number.isFinite(scoredRecord.decision.winningAccuracyCpl)) {
+          saveFinalGameScoresCall({
+            gameId: scoreGameId,
+            scoresByPly: {
+              [String(Number(ply))]: {
+                winningAccuracyCpl: scoredRecord.decision.winningAccuracyCpl,
+                qualityTag: scoredRecord.decision.qualityTag || null,
+                studentColor: scoredRecord.studentColor || null,
+                completedAt: scoredRecord.completedAt || Date.now(),
+              },
+            },
+          }).then((result) => {
+            if (result?.saved === false) {
+              setSyncStatus({ state: 'error', message: `Could not save move score (${result.reason || 'not-saved'}).` });
+            }
+          }).catch((error) => {
+            console.error('[playTraining] Move score persistence failed', error?.code || error?.message || error);
+            setSyncStatus({ state: 'error', message: `Could not save move score (${error?.code || 'unknown error'}).` });
+          });
+        }
+      }
       if (autoScoreRequestsRef.current.get(turnKey) === scoringRequestToken) autoScoreRequestsRef.current.delete(turnKey);
       setLastCompletedTurn((previous) => {
         const latest = nextRecords.reduce((best, record) => (record.completedAt || 0) > (best?.completedAt || 0) ? record : best, null);
@@ -1964,7 +2119,16 @@ export function usePlayTraining(deps) {
           if (!result?.ok) setSyncStatus({ state: 'error', message: `Could not update move score (${result?.reason || result?.errorCode || 'unknown error'}).` });
         }).catch((saveError) => setSyncStatus({ state: 'error', message: `Could not update move score (${saveError?.code || 'unknown error'}).` }));
       }
-    }).catch(() => {});
+    }).catch((error) => {
+      if (requestEpoch !== autoScoreEpochRef.current
+        || autoScoreContextRef.current !== requestContext
+        || autoScoreRequestsRef.current.get(turnKey) !== scoringRequestToken) return;
+      console.error('[playTraining] Automatic score publication failed', error?.code || error?.message || error);
+      if (dmStatusTurnKeyRef.current === turnKey) {
+        setDmStatus({ state: 'error', message: `The score for ${decisionMove.san} could not be published.` });
+      }
+      setSyncStatus({ state: 'error', message: `Could not publish move score (${error?.code || 'unknown error'}).` });
+    });
     return turnKey;
   };
 
@@ -2051,8 +2215,8 @@ export function usePlayTraining(deps) {
     try { localStorage.setItem(`iq4u_training_opportunity_validation_v2_${user?.uid || 'anon'}`, String(opportunityValidationEnabled)); } catch {}
   }, [opportunityValidationEnabled, user?.uid]);
 
-  // Publish decision-making data through the existing live-board stream. Keep the
-  // completed decision visible until a fresh turn has student-submitted data.
+  // Publish decision-making data through the existing live-board stream.
+  // Decision fields are scoped to their own turnKey (no cross-turn carry-over).
   useEffect(() => {
     if (!user?.uid) return;
     const activeVisibleTurn = trainingEnabled && activeTurn && ![PLAY_TRAINING_PHASE.COMPLETE, PLAY_TRAINING_PHASE.DISQUALIFIED].includes(activeTurn.phase)
@@ -2083,17 +2247,15 @@ export function usePlayTraining(deps) {
       : latestCompletedTurn;
     const activeSubmissions = activeVisibleTurn?.draft?.submissions || [];
     const activeBatch = activeVisibleTurn && searchBatch?.fen === activeVisibleTurn.originalFen ? searchBatch : null;
-    // Keep the previous decision/opportunity snapshot until the student makes
-    // the next submission. The new turn's phase and current opportunity still
-    // mirror immediately, even while its submission list is empty.
+    // Submissions/results stay with the visible turn; the previous completed
+    // snapshot may only supply a decision for its own turn. A new turn never
+    // inherits the previous turn's decisionMove/scores as its own assessment.
     const visibleTurn = activeVisibleTurn;
     const completedTurn = activeSubmissions.length > 0 ? null : completedSnapshot;
+    const decisionTurn = resolveCompletedTurnForDecision({ visibleTurn, completedTurn });
     const scoreTurn = visibleTurn?.completedTurn || visibleTurn || completedSnapshot || lastCompletedTurn;
     const scoreSearchAccuracy = visibleTurn?.searchAccuracy || scoreTurn?.searchAccuracy || null;
-    const currentTurnDecision = visibleTurn?.completedTurn?.decision
-      || visibleTurn?.decision
-      || completedTurn?.decision
-      || null;
+    const currentTurnDecision = resolveCurrentTurnDecision({ visibleTurn, completedTurn: decisionTurn });
     const visibleSubmissions = visibleTurn
       ? visibleTurn.draft?.submissions || []
       : completedTurn?.rawSubmissions || completedTurn?.submissions || [];
@@ -2155,12 +2317,12 @@ export function usePlayTraining(deps) {
         resultStatus: submission.resultStatus || resultsBySubmissionId.get(submission.submissionId)?.status || null,
         opportunityName: topicById.get(submission.topicId) || submission.topicId || 'Opportunity'
       })),
-      decisionMove: completedTurn?.decisionMove || null,
+      decisionMove: decisionTurn?.decisionMove || null,
       decisionCandidate: visibleTurn?.decisionCandidate || null,
       scoreOnly: !!scoreTurn?.isAutomaticScore,
-      decisionOriginalFen: completedTurn?.originalFen
+      decisionOriginalFen: decisionTurn?.originalFen
         || (visibleTurn?.decisionCandidate ? visibleTurn.originalFen : null),
-      decisionTurnKey: completedTurn?.turnKey
+      decisionTurnKey: decisionTurn?.turnKey
         || (visibleTurn?.decisionCandidate ? visibleTurn.turnKey : null),
       scoresByPly,
       scores: scoreTurn ? {
@@ -2223,13 +2385,14 @@ export function usePlayTraining(deps) {
       } : null,
       updatedAt: Date.now(),
     };
-    trainingMirrorWriteRef.current = trainingMirrorWriteRef.current
-      .catch(() => {})
-      .then(() => writePlayTrainingMirror({ uid: user.uid, session }))
-      .catch((error) => {
+    if (!trainingMirrorWriterRef.current) {
+      trainingMirrorWriterRef.current = createLatestSnapshotWriter(({ uid: writeUid, session: snapshot }) => writePlayTrainingMirror({ uid: writeUid, session: snapshot }).catch((error) => {
         console.error('[playTraining] Admin mirror write failed', error?.code || error?.message || error);
-      });
-  }, [user?.uid, currentRoom, localTrainingGameId, trainingEnabled, trainingLevel, opportunityDetectionEnabled, opportunityValidationEnabled, activeTurn, searchBatch, lastCompletedTurn, completedTurnRecords, engineAnalysisProgress, levelTopics.topics]);
+        setSyncStatus({ state: 'error', message: `Could not sync Training with Admin (${error?.code || 'unknown error'}).` });
+      }));
+    }
+    trainingMirrorWriterRef.current({ uid: user.uid, session });
+  }, [user?.uid, currentRoom, localTrainingGameId, trainingEnabled, trainingLevel, opportunityDetectionEnabled, opportunityValidationEnabled, trainingColor, activeTurn, searchBatch, lastCompletedTurn, completedTurnRecords, engineAnalysisProgress, levelTopics.topics]);
 
   // Listen for teacher deletions. The student state remains the source of truth:
   // apply the requested removal here, then local/room persistence and the mirror update.
@@ -2285,7 +2448,7 @@ export function usePlayTraining(deps) {
   }, [adminRemovalRequests, user?.uid, currentRoom, localTrainingGameId, activeTurn, trainingEnabled, syncOwner.stale, trainingState, trainingLevel, trainingColor, opportunityValidationEnabled]);
 
   const markFenLoadedStart = (fen) => {
-    startNewLocalTrainingGame({ fenLoadedStart: true });
+    resetTrainingForNewGame({ fenLoadedStart: true, keepIdentity: true });
     setTrainingNotice(fen ? 'Loaded position: training can activate on the first eligible student turn.' : '');
   };
 
@@ -2340,6 +2503,7 @@ export function usePlayTraining(deps) {
     getGateDecision,
     persistLocalSnapshot,
     takeOverTrainingOwnership,
+    takeoverPending,
   };
 }
 

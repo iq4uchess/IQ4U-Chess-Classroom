@@ -84,6 +84,8 @@ export function useTacticsQueue({
   lifetimeSolvedRef,
   lifetimeIncorrectRef,
   syncPuzzleStats,
+  recordTacticsAttemptReview,
+  puzzleWrongAttemptsRef,
   // session (H5): `restoredPayloadRef`/`sessionRestoredRef` live in useTacticsSession, which
   // §12 fixes AFTER this hook, so they cannot be passed by value at call time. `getSessionRefs`
   // is a call-site arrow invoked only from INSIDE `handleLoad` — i.e. at call time, after
@@ -343,6 +345,14 @@ export function useTacticsQueue({
     setIncorrectCountSafe((c) => c + 1);
     lifetimeIncorrectRef.current += 1;
     syncPuzzleStats({ solved: puzzlesCountRef.current, incorrect: incorrectCountRef.current, rating: currentPuzzleRef.current?.rating || "" });
+    recordTacticsAttemptReview?.({
+      puzzle: currentPuzzleRef.current,
+      moves: chessRef.current?.history?.({ verbose: true }) || [],
+      result: "resigned",
+      solvedDelta: 1,
+      incorrectDelta: 1
+    });
+    if (puzzleWrongAttemptsRef) puzzleWrongAttemptsRef.current = 0;
     loadPuzzle(currentPuzzleRef.current);
   };
 

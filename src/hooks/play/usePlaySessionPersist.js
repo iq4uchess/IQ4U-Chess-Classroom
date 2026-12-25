@@ -206,7 +206,8 @@ export function usePlaySessionPersist(deps) {
        }
        // Restore minimal training session pointers (additive; full RTDB restore handled by training hook).
        try {
-         if (!payload.roomId && typeof payload.trainingLocalGameId === "string" && payload.trainingLocalGameId) {
+         if (!payload.roomId && typeof payload.trainingLocalGameId === "string" && payload.trainingLocalGameId
+           && payload.trainingLocalGameId !== deps.playTraining?.localTrainingGameId) {
            deps.playTraining?.startNewLocalTrainingGame?.({ fenLoadedStart: false, gameId: payload.trainingLocalGameId });
          }
          if (typeof payload.trainingEnabled === "boolean") deps.playTraining?.setTrainingEnabled?.(payload.trainingEnabled);

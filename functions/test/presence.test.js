@@ -51,4 +51,43 @@ test("disconnect cleanup removes aggregate presence only after the final tab dis
   const removed = await removeEmptyPresenceAfterDisconnectHandler({ database: lastTab, uid: "student_1" });
   assert.equal(removed.removed, true);
   assert.equal(lastTab.current(), null);
+
+  let clearedLock = false;
+  const adminDb = {
+    ref(path) {
+      if (path === "presence/admin_1") {
+        return {
+          async transaction(update) {
+            const next = update({ online: true, connections: {} });
+            return { committed: next === null, snapshot: { exists: () => false, val: () => null } };
+          }
+        };
+      }
+      if (path === "boardControlsLocks") {
+        return {
+          orderByChild: () => ({
+            equalTo: () => ({
+              limitToFirst: () => ({
+                get: async () => ({ exists: () => true, forEach: (cb) => cb({ key: "student_1" }) })
+              })
+            })
+          })
+        };
+      }
+      if (path === "boardControlsLocks/student_1") {
+        return {
+          async transaction(update) {
+            const next = update({ enabled: true, adminUid: "admin_1" });
+            if (next === null) clearedLock = true;
+            return { committed: true, snapshot: { exists: () => next !== null, val: () => next } };
+          }
+        };
+      }
+      throw new Error(`Unexpected path: ${path}`);
+    }
+  };
+  const adminRemoved = await removeEmptyPresenceAfterDisconnectHandler({ database: adminDb, uid: "admin_1" });
+  assert.equal(adminRemoved.removed, true);
+  assert.equal(adminRemoved.clearedLocks, 1);
+  assert.equal(clearedLock, true);
 });

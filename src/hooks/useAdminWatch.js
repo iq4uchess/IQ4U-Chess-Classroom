@@ -5,9 +5,11 @@ import {
   getLegacyLiveBoardSummary,
   getSavedPlayGame,
   listenSavedPlayGameScores,
+  getTacticsReviewAttempt,
   normalizeFen
 } from "../services/firebase.js";
 import { getAdminRoomBoardSnapshot } from "../services/adminRealtime.js";
+import { claimTeachingSession, setTeacherWatch } from "../services/authorizationClient.js";
 import { normalizeAdminHistory } from "../services/adminHistoryNormalization.js";
 import { inferLastMove, fenPositionKey } from "../utils/fenUtils.js";
 import { ADMIN_MAX_BOARDS } from "../constants/adminConstants.js";
@@ -46,6 +48,7 @@ export function useAdminWatch({
   user,
   liveBoardsMap,
   savedGamesMap,
+  tacticsReviewsMap,
   profileMap
 }) {
   const [watches, setWatches] = useState(
@@ -56,7 +59,48 @@ export function useAdminWatch({
   const lastFensRef = useRef(Array.from({ length: ADMIN_MAX_BOARDS }, () => null));
   const lastMovesRef = useRef(Array.from({ length: ADMIN_MAX_BOARDS }, () => []));
   const historySchedulesRef = useRef(Array.from({ length: ADMIN_MAX_BOARDS }, () => null));
+  const watchSessionPromisesRef = useRef(new Map());
+  const watchSessionChainsRef = useRef(new Map());
+
+  const ensureStudentWatchSession = (uid) => {
+    if (!uid || !user?.uid || uid === user.uid) return null;
+    const existing = watchSessionPromisesRef.current.get(uid);
+    if (existing) return existing;
+    const previousChain = watchSessionChainsRef.current.get(uid) || Promise.resolve();
+    const task = previousChain.catch(() => {}).then(async () => {
+      try {
+        await setTeacherWatch({ studentUid: uid, enabled: true });
+      } catch (e) {
+        console.warn("[watch] setTeacherWatch failed", uid, e);
+        return false;
+      }
+      try {
+        await claimTeachingSession({ studentUid: uid });
+      } catch (e) {
+        console.warn("[watch] claimTeachingSession failed", uid, e);
+        return false;
+      }
+      return true;
+    }).then((result) => {
+      // Always release the cached task so the next ensureStudentWatchSession(uid)
+      // re-invokes the callables (a resolved `false` must not permanently cache failure).
+      if (watchSessionPromisesRef.current.get(uid) === task) {
+        watchSessionPromisesRef.current.delete(uid);
+      }
+      return result;
+    }).catch((e) => {
+      console.warn("[watch] ensureStudentWatchSession failed", uid, e);
+      if (watchSessionPromisesRef.current.get(uid) === task) {
+        watchSessionPromisesRef.current.delete(uid);
+      }
+      return false;
+    });
+    watchSessionChainsRef.current.set(uid, task);
+    watchSessionPromisesRef.current.set(uid, task);
+    return task;
+  };
   const [selectedSavedGames, setSelectedSavedGames] = useState(Array.from({ length: ADMIN_MAX_BOARDS }, () => null));
+  const [selectedTacticsReviews, setSelectedTacticsReviews] = useState(Array.from({ length: ADMIN_MAX_BOARDS }, () => null));
 
   const cancelScheduledHistory = (i) => {
     const scheduled = historySchedulesRef.current[i];
@@ -88,6 +132,53 @@ export function useAdminWatch({
       next[i] = game;
       return next;
     });
+  };
+
+  const setTacticsReviewForBoard = (i, review) => {
+    setSelectedTacticsReviews((previous) => {
+      const next = [...previous];
+      next[i] = review;
+      return next;
+    });
+  };
+
+  const subscribeToTacticsReview = (i, uid, attemptId, summary) => {
+    watchTargets.current[i] = { type: "tactics", id: `${uid}:${attemptId}` };
+    studentPageRef.current[i] = null;
+    setStudentPage((previous) => {
+      if (previous[i] == null) return previous;
+      const next = [...previous];
+      next[i] = null;
+      return next;
+    });
+    setSavedGameForBoard(i, null);
+    setTacticsReviewForBoard(i, summary ? { ...summary, attemptId, uid } : null);
+    let cancelled = false;
+    (async () => {
+      try {
+        const detail = await getTacticsReviewAttempt(uid, attemptId);
+        if (cancelled || watchTargets.current[i]?.id !== `${uid}:${attemptId}`) return;
+        const expiresAt = Number(detail?.expiresAt || summary?.reviewExpiresAt || 0);
+        if (!detail || (expiresAt > 0 && expiresAt <= Date.now())) {
+          setTacticsReviewForBoard(i, null);
+          return;
+        }
+        setTacticsReviewForBoard(i, { ...detail, attemptId, uid });
+        const moves = await normalizeAdminHistory({
+          moves: detail.moves || "",
+          startingFen: detail.startingFen || null
+        });
+        if (cancelled || watchTargets.current[i]?.id !== `${uid}:${attemptId}`) return;
+        const targetFen = moves.length ? moves[moves.length - 1].fen : detail.startingFen;
+        const lastMove = moves.length ? [moves[moves.length - 1].from, moves[moves.length - 1].to] : [];
+        if (targetFen) applyWatchedBoard(i, { fen: targetFen, lastMove });
+        setMoveHistory(i, moves, moves.length - 1, { clearRedo: true });
+      } catch (error) {
+        console.warn("[admin] Selected tactics review could not be loaded", error?.code || error?.message || error);
+      }
+    })();
+    watchUnsubs.current[i] = () => { cancelled = true; };
+    try { localStorage.setItem(`admin_watch_board_${i}`, `tactics:${uid}:${attemptId}`); } catch {}
   };
 
   const setLastMoveHighlight = (i, prevFen, nextFen, boardLastMove) => {
@@ -168,6 +259,13 @@ export function useAdminWatch({
     watchTargets.current[i] = { type: "student", id: uid, gameId: initialBoard?.gameId || null };
     if (!user?.uid) return;
     setSavedGameForBoard(i, null);
+    setTacticsReviewForBoard(i, null);
+    ensureStudentWatchSession(uid);
+    const leaseRenewTimer = setInterval(() => {
+      if (watchTargets.current[i]?.type === "student" && watchTargets.current[i]?.id === uid) {
+        setTeacherWatch({ studentUid: uid, enabled: true }).catch(() => {});
+      }
+    }, 60 * 60 * 1000);
     const applyStudentSummary = (board) => {
       if (!board) return;
       const gameId = typeof board.gameId === "string" && board.gameId ? board.gameId : null;
@@ -227,6 +325,7 @@ export function useAdminWatch({
       }, 800);
     }
     watchUnsubs.current[i] = () => {
+      clearInterval(leaseRenewTimer);
       if (legacyTimer) clearTimeout(legacyTimer);
       unsub();
     };
@@ -274,7 +373,10 @@ export function useAdminWatch({
           const detail = await getSavedPlayGame(uid, gameId);
           if (watchTargets.current[i]?.id !== `${uid}:${gameId}` || !detail) return;
           setSavedGameForBoard(i, { ...detail, gameId, scoresByPly: latestScores ?? detail.scoresByPly ?? {} });
-          const moves = await normalizeAdminHistory(detail.moveHistory || []);
+          const rawHistory = detail.moves !== undefined
+            ? { moves: detail.moves, startingFen: detail.startingFen || null }
+            : (detail.moveHistory || []);
+          const moves = await normalizeAdminHistory(rawHistory);
           if (watchTargets.current[i]?.id !== `${uid}:${gameId}`) return;
           // Stale-notation guard: drop the result if the board has since moved to
           // a different position (e.g. the teacher navigated notation or the live
@@ -298,6 +400,7 @@ export function useAdminWatch({
   };
 
   const unsubscribeWatch = (i, { preserveSelection = false } = {}) => {
+    const previousTarget = watchTargets.current[i];
     if (watchUnsubs.current[i]) {
       try {
         watchUnsubs.current[i]();
@@ -306,6 +409,20 @@ export function useAdminWatch({
     }
     cancelScheduledHistory(i);
     watchTargets.current[i] = null;
+    if (previousTarget?.type === "student" && previousTarget.id) {
+      const stillWatchedElsewhere = Object.entries(watchTargets.current || {})
+        .some(([idx, target]) => Number(idx) !== i && target?.type === "student" && target.id === previousTarget.id);
+      if (!stillWatchedElsewhere) {
+        const previousChain = watchSessionChainsRef.current.get(previousTarget.id) || Promise.resolve();
+        watchSessionPromisesRef.current.delete(previousTarget.id);
+        if (user?.uid && previousTarget.id !== user.uid) {
+          const disableTask = previousChain.catch(() => {}).then(() => (
+            setTeacherWatch({ studentUid: previousTarget.id, enabled: false }).catch(() => {})
+          ));
+          watchSessionChainsRef.current.set(previousTarget.id, disableTask);
+        }
+      }
+    }
     resetMoveHistory(i);
     lastMovesRef.current[i] = [];
     studentPageRef.current[i] = null;
@@ -318,6 +435,7 @@ export function useAdminWatch({
 
     unsubscribeMoveHistory(i);
     setSavedGameForBoard(i, null);
+    setTacticsReviewForBoard(i, null);
 
     if (!preserveSelection) {
       try {
@@ -357,6 +475,12 @@ export function useAdminWatch({
     if (value.startsWith("saved:")) {
       const [, uid, gameId] = value.split(":");
       subscribeToSavedGame(i, uid, gameId, savedGamesMap?.[uid]?.[gameId]);
+      return;
+    }
+
+    if (value.startsWith("tactics:")) {
+      const [, uid, attemptId] = value.split(":");
+      subscribeToTacticsReview(i, uid, attemptId, tacticsReviewsMap?.[uid]?.[attemptId]);
     }
   };
 
@@ -407,10 +531,15 @@ export function useAdminWatch({
     lastFensRef,
     lastMovesRef,
     selectedSavedGames,
+    selectedTacticsReviews,
     setLastMoveHighlight,
     subscribeToRoom,
     subscribeToStudent,
     unsubscribeWatch,
-    handleWatchChange
+    handleWatchChange,
+    ensureStudentWatchSession,
+    invalidateStudentWatchSession: (uid) => {
+      watchSessionPromisesRef.current.delete(uid);
+    }
   };
 }

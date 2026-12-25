@@ -18,12 +18,19 @@ export const RETENTION_MS = (() => {
 })();
 
 export function firebaseAdminInitializationOptions(env = process.env) {
-  if (!env.FIREBASE_DATABASE_EMULATOR_HOST) return null;
   let config = {};
   try { config = JSON.parse(env.FIREBASE_CONFIG || "{}"); } catch { config = {}; }
   const projectId = env.GCLOUD_PROJECT || config.projectId;
   const namespace = env.RTDB_EMULATOR_NAMESPACE || (projectId ? `${projectId}-default-rtdb` : null);
-  return namespace ? { ...config, databaseURL: `https://${namespace}.firebaseio.com` } : config;
+  if (env.FIREBASE_DATABASE_EMULATOR_HOST && namespace) {
+    return { ...config, databaseURL: `http://${env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=${namespace}`, projectId: env.GCLOUD_PROJECT };
+  }
+  // Fallback: demo project running against local emulators (CLI may not pass
+  // FIREBASE_DATABASE_EMULATOR_HOST to the Functions emulator child process).
+  if (env.GCLOUD_PROJECT === "demo-iq4u-admin" && namespace) {
+    return { ...config, databaseURL: `http://127.0.0.1:9000?ns=${namespace}`, projectId: env.GCLOUD_PROJECT };
+  }
+  return config;
 }
 
 export function databaseInstanceId() {

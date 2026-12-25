@@ -58,15 +58,14 @@ export const app = initializeApp(activeFirebaseConfig);
 export const auth = getAuth(app);
 export const db = getDatabase(app);
 const configuredFunctionsRegion = useFirebaseEmulators
-  ? "us-central1"
+  ? (String(import.meta.env.VITE_FUNCTIONS_REGION || "").trim() || "asia-southeast1")
   : String(import.meta.env.VITE_FUNCTIONS_REGION || "").trim();
 if (import.meta.env.PROD && !configuredFunctionsRegion) {
   throw new Error("Set VITE_FUNCTIONS_REGION after verifying the deployed Realtime Database region.");
 }
-// Local dev uses the deployed project region unless Firebase emulators were
-// explicitly enabled above. Production still requires VITE_FUNCTIONS_REGION.
-export const functionsRegion = configuredFunctionsRegion
-  || (import.meta.env.DEV ? "asia-southeast1" : "us-central1");
+// Callable Cloud Functions run in asia-southeast1 in both production and the
+// local Firebase Functions Emulator unless overridden by VITE_FUNCTIONS_REGION.
+export const functionsRegion = configuredFunctionsRegion || "asia-southeast1";
 export const callableFunctions = getFunctions(app, functionsRegion);
 if (useFirebaseEmulators) {
   // Opt-in development mode uses a demo project and localhost-only endpoints.
@@ -327,12 +326,25 @@ export async function updateRoomBoard(roomId, fen, by = null, drawings = null, e
   if (authUid && by && authUid !== by) throw createMoveError("MOVE_ACTOR_MISMATCH", "Board actor does not match the signed-in player.");
   const operationId = globalThis.crypto?.randomUUID?.()
     || `op_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
-  const result = await httpsCallable(callableFunctions, "setRoomBoardCallable")({
-    roomId, fen, drawings: Array.isArray(drawings) ? drawings : [], lastMove: Array.isArray(lastMove) ? lastMove : [],
-    operationId, expectedRevision: expectedRev == null ? null : (Number.isSafeInteger(Number(expectedRev)) ? Number(expectedRev) : null),
-    adminAction: options?.adminAction || null
-  });
-  return Number(result.data?.rev || 0);
+  const isReset = options?.adminAction === "reset";
+  const resetRequestId = options?.requestId || operationId;
+  if (isReset) {
+    console.log(`[RESET_SEND] requestId=${resetRequestId} type=room roomId=${roomId} by=${by} operationId=${operationId} expectedRev=${expectedRev ?? "null"} fen=${fen}`);
+  }
+  try {
+    const result = await httpsCallable(callableFunctions, "setRoomBoardCallable")({
+      roomId, fen, drawings: Array.isArray(drawings) ? drawings : [], lastMove: Array.isArray(lastMove) ? lastMove : [],
+      operationId, expectedRevision: expectedRev == null ? null : (Number.isSafeInteger(Number(expectedRev)) ? Number(expectedRev) : null),
+      adminAction: options?.adminAction || null,
+      requestId: isReset ? resetRequestId : undefined
+    });
+    const rev = Number(result.data?.rev || 0);
+    if (isReset) console.log(`[RESET_WRITE_OK] requestId=${resetRequestId} type=room roomId=${roomId} operationId=${operationId} rev=${rev}`);
+    return rev;
+  } catch (error) {
+    if (isReset) console.error(`[RESET_WRITE_FAILED] requestId=${resetRequestId} type=room roomId=${roomId} operationId=${operationId} error=${String(error?.message || error?.code || error)}`);
+    throw error;
+  }
 }
 
 async function updateRoomBoardLegacy(roomId, fen, by = null, drawings = null, expectedRev = null, lastMove = null, options = {}) {
@@ -372,7 +384,13 @@ async function updateRoomBoardLegacy(roomId, fen, by = null, drawings = null, ex
   if (!tx.committed) {
     const err = new Error("BOARD_STALE");
     err.code = "BOARD_STALE";
+    if (options?.adminAction === "reset") {
+      console.error(`[RESET_WRITE_FAILED] requestId=${options?.requestId || "unknown"} type=room-legacy roomId=${roomId} error=BOARD_STALE expectedRev=${expectedRev ?? "null"}`);
+    }
     throw err;
+  }
+  if (options?.adminAction === "reset") {
+    console.log(`[RESET_WRITE_OK] requestId=${options?.requestId || "unknown"} type=room-legacy roomId=${roomId} rev=${Number(tx.snapshot?.val()?.rev || 0)}`);
   }
 
   // push history entry (append-only to avoid race conditions)
@@ -417,6 +435,9 @@ async function updateRoomBoardLegacy(roomId, fen, by = null, drawings = null, ex
     }
   } catch (e) {
     // ignore errors mirroring to liveBoards to avoid breaking core update flow
+    if (options?.adminAction === "reset") {
+      console.warn(`[RESET_WRITE_FAILED] requestId=${options?.requestId || "unknown"} stage=room-mirror-read roomId=${roomId} error=${String(e?.message || e?.code || e)}`);
+    }
   }
 
   return Number(tx.snapshot?.val()?.rev || 0);
@@ -607,8 +628,12 @@ async function applyRoomMoveLegacy(roomId, move, by = null, drawings = null, opt
             lastMove: Array.isArray(state.lastMove) ? state.lastMove : null,
             lastSan: state.lastSan || null,
             lastUci: state.lastUci || null,
-            updatedAt: serverTimestamp()
-          }).catch(() => {})
+          updatedAt: serverTimestamp()
+        }).catch((mirrorError) => {
+          if (options?.adminAction === "reset") {
+            console.warn(`[RESET_WRITE_FAILED] requestId=${options?.requestId || "unknown"} stage=room-mirror studentUid=${uid} error=${String(mirrorError?.message || mirrorError?.code || mirrorError)}`);
+          }
+        })
         ));
       }
     } catch {}
@@ -937,7 +962,17 @@ export async function updateLiveBoard(uid, payload = {}) {
   }
   updates[`liveBoards/${uid}/updatedAt`] = timestamp;
   Object.assign(updates, adminStudentIndexUpdates(uid, payload, timestamp));
-  await update(ref(db), updates);
+  const isReset = payload?.adminAction === "reset";
+  if (isReset) {
+    console.log(`[RESET_SEND] requestId=${payload.requestId || "unknown"} type=liveboard studentUid=${uid} source=${payload.source || "null"} fen=${payload.fen || "null"}`);
+  }
+  try {
+    await update(ref(db), updates);
+    if (isReset) console.log(`[RESET_WRITE_OK] requestId=${payload.requestId || "unknown"} type=liveboard studentUid=${uid}`);
+  } catch (error) {
+    if (isReset) console.error(`[RESET_WRITE_FAILED] requestId=${payload.requestId || "unknown"} type=liveboard studentUid=${uid} error=${String(error?.message || error?.code || error)}`);
+    throw error;
+  }
 }
 
 // Admin reset writes must not include the student-owned compact index in the
@@ -945,10 +980,20 @@ export async function updateLiveBoard(uid, payload = {}) {
 // directly from this live-board record and acknowledges it as the owner.
 export async function updateAdminLiveBoard(uid, payload = {}) {
   if (!uid) return;
-  await update(ref(db, `liveBoards/${uid}`), {
-    ...payload,
-    updatedAt: serverTimestamp()
-  });
+  const isReset = payload?.adminAction === "reset";
+  if (isReset) {
+    console.log(`[RESET_SEND] requestId=${payload.requestId || "unknown"} type=admin-liveboard studentUid=${uid} fen=${payload.fen || "null"}`);
+  }
+  try {
+    await update(ref(db, `liveBoards/${uid}`), {
+      ...payload,
+      updatedAt: serverTimestamp()
+    });
+    if (isReset) console.log(`[RESET_WRITE_OK] requestId=${payload.requestId || "unknown"} type=admin-liveboard studentUid=${uid}`);
+  } catch (error) {
+    if (isReset) console.error(`[RESET_WRITE_FAILED] requestId=${payload.requestId || "unknown"} type=admin-liveboard studentUid=${uid} error=${String(error?.message || error?.code || error)}`);
+    throw error;
+  }
 }
 
 export async function updateProfilePuzzleStats(uid, payload = {}) {
@@ -987,23 +1032,36 @@ export function listenAdminPlayReset(uid, callback) {
   const resetRef = ref(db, `liveBoards/${uid}/adminAction`);
   const unsubscribe = onValue(resetRef, async (snap) => {
     if (snap.val() !== "reset") return;
+    console.log(`[RESET_RECEIVED] studentUid=${uid} listener=listenAdminPlayReset`);
     try {
       const [boardSnap, indexSnap] = await Promise.all([
         get(ref(db, `liveBoards/${uid}`)),
         get(ref(db, `adminWatchIndex/students/${uid}`))
       ]);
-      if (!boardSnap.exists()) return;
-      const board = toAdminStudentSummary(uid, boardSnap.val());
-      if (board.source !== "admin" || board.adminAction !== "reset") return;
+      if (!boardSnap.exists()) {
+        console.log(`[RESET_SKIPPED] studentUid=${uid} reason=board-missing listener=listenAdminPlayReset`);
+        return;
+      }
+      const rawBoard = boardSnap.val() || {};
+      const requestId = rawBoard.requestId || "unknown";
+      const board = toAdminStudentSummary(uid, rawBoard);
+      if (board.source !== "admin" || board.adminAction !== "reset") {
+        console.log(`[RESET_SKIPPED] studentUid=${uid} requestId=${requestId} reason=source-or-action-mismatch source=${board.source ?? "null"} adminAction=${board.adminAction ?? "null"} listener=listenAdminPlayReset`);
+        return;
+      }
       // Room resets already publish the same reset to the compact index. Let
       // its existing listener handle those; this listener covers the direct
       // Admin-to-student reset path only.
       const indexed = indexSnap.exists() ? indexSnap.val() : null;
       if (indexed?.source === "admin" && indexed?.adminAction === "reset"
-        && Number(indexed.updatedAt || 0) === Number(board.updatedAt || 0)) return;
+        && Number(indexed.updatedAt || 0) === Number(board.updatedAt || 0)) {
+        console.log(`[RESET_SKIPPED] studentUid=${uid} requestId=${requestId} reason=room-index-duplicate boardUpdatedAt=${board.updatedAt ?? "null"} indexUpdatedAt=${indexed.updatedAt ?? "null"} listener=listenAdminPlayReset`);
+        return;
+      }
+      console.log(`[RESET_RECEIVED] studentUid=${uid} requestId=${requestId} source=${board.source} adminAction=${board.adminAction} updatedAt=${board.updatedAt ?? "null"} fen=${board.fen || "null"} listener=listenAdminPlayReset`);
       callback(board);
     } catch (error) {
-      console.warn("[play] Failed to read Admin reset signal", error?.code || error?.message || error);
+      console.warn(`[RESET_SKIPPED] studentUid=${uid} reason=read-error error=${String(error?.message || error?.code || error)} listener=listenAdminPlayReset`);
     }
   });
   return unsubscribe;
@@ -1025,6 +1083,12 @@ export function listenSavedPlayGameScores(uid, gameId, callback) {
   if (!uid || !gameId || typeof callback !== "function") return () => {};
   const scoresRef = ref(db, `liveBoards/${uid}/savedPlayGames/${gameId}/scoresByPly`);
   return onValue(scoresRef, (snapshot) => callback(snapshot.exists() ? snapshot.val() : {}), () => callback({}));
+}
+
+export async function getTacticsReviewAttempt(uid, attemptId) {
+  if (!uid || !attemptId) return null;
+  const snapshot = await get(ref(db, `users/${uid}/tacticsReview/${attemptId}`));
+  return snapshot.exists() ? snapshot.val() : null;
 }
 
 export async function getLegacyLiveBoardSummary(uid) {
@@ -1165,52 +1229,56 @@ export function listenAnswerLocks(callback) {
 
 /**
  * Admin-controlled per-student Board Controls Lock.
- * Field: boardControlsLocks/{uid} = true | false  (absent === false === unlocked)
- * When true the student's board-control UI is hidden on both Play and Tactics
+ * Field: boardControlsLocks/{uid} = { enabled: true, adminUid, sessionId, sessionGeneration, timestamp } | false | null
+ * When enabled===true the student's board-control UI is hidden on both Play and Tactics
  * Trainer pages. The chessboard itself remains visible and playable.
  */
-export async function setBoardControlsLock(uid, locked) {
+export async function setBoardControlsLock(uid, locked, options = {}) {
   if (!uid) return;
-  const lockRef = ref(db, `boardControlsLocks/${uid}`);
-  if (locked === true) {
-    // If the Admin browser closes or loses its Firebase connection before its
-    // selection cleanup runs, release this temporary lock on the server.
-    await onDisconnect(lockRef).set(false);
-  }
   try {
     await httpsCallable(callableFunctions, "setTeacherControlCallable")({
-      studentUid: uid, control: "board", enabled: locked === true,
+      studentUid: uid,
+      control: "board",
+      enabled: locked === true,
+      ...(typeof options.expectedSessionId === "string" ? { expectedSessionId: options.expectedSessionId } : {}),
+      ...(options.expectedSessionGeneration !== undefined ? { expectedSessionGeneration: options.expectedSessionGeneration } : {}),
+      ...(options.expectedWatchGeneration !== undefined ? { expectedWatchGeneration: options.expectedWatchGeneration } : {}),
+      ...(options.requireExactOwnership === true ? { requireExactOwnership: true } : {}),
       operationId: globalThis.crypto?.randomUUID?.() || `op_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`
     });
   } catch (error) {
-    if (locked === true) {
-      try { await onDisconnect(lockRef).cancel(); } catch {}
-    }
     throw error;
-  }
-  if (locked !== true) {
-    try { await onDisconnect(lockRef).cancel(); } catch {}
   }
 }
 
-/** Subscribe to a single student's Board Controls Lock. */
+export async function getBoardControlsLocks(uids) {
+  const result = {};
+  const unique = [...new Set((uids || []).filter((uid) => typeof uid === "string" && uid))];
+  await Promise.all(unique.map(async (uid) => {
+    const snapshot = await get(ref(db, `boardControlsLocks/${uid}`));
+    result[uid] = snapshot.exists() ? snapshot.val() : null;
+  }));
+  return result;
+}
+
+/** Subscribe to a single student's Board Controls Lock (raw value). */
 export function listenBoardControlsLock(uid, callback) {
   if (!uid) return () => {};
   const r = ref(db, `boardControlsLocks/${uid}`);
   return onValue(
     r,
     (snap) => {
-      callback(snap.exists() ? snap.val() === true : false);
+      callback(snap.exists() ? snap.val() : null);
     },
     (err) => {
       // Fail open: an unreadable lock must never trap the student.
       console.warn("[firebase] listenBoardControlsLock failed", err?.code || err);
-      callback(false);
+      callback(null);
     }
   );
 }
 
-/** Subscribe to every Board Controls Lock (admin side). */
+/** Subscribe to every Board Controls Lock (admin side - raw values). */
 export function listenBoardControlsLocks(callback) {
   const r = ref(db, "boardControlsLocks");
   return onValue(

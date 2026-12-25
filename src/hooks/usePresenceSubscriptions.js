@@ -19,7 +19,8 @@ export function usePresenceSubscriptions({
   setLiveGames,
   setProfileMap,
   setLiveBoardsMap,
-  setSavedGamesMap
+  setSavedGamesMap,
+  setTacticsReviewsMap
 }) {
   useEffect(() => {
     const unsubPresence = listenAdminPresence({ user, setOnlineUsers, setOnlineTeachers, setProfileMap });
@@ -39,6 +40,6 @@ export function usePresenceSubscriptions({
   }, [user?.uid]);
 
   useEffect(() => {
-    return listenAdminLiveBoards({ user, setLiveBoardsMap, setSavedGamesMap });
+    return listenAdminLiveBoards({ user, setLiveBoardsMap, setSavedGamesMap, setTacticsReviewsMap });
   }, [user?.uid]);
 }

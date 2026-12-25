@@ -38,6 +38,13 @@ abort or refuse that part of the task.
    add.
 6. **Recommend doc updates; do not auto-edit docs.** Documentation changes are a separate,
    user-approved step (see `AI-REVIEW.md` and blueprint §9).
+7. **Never deploy from GitHub automation.** GitHub is exclusively for source storage, version
+   control, collaboration, and recovery. Do not add GitHub Pages publishing or a workflow that
+   deploys Firebase. Testing and validation workflows may run without production credentials or
+   deploy permissions. Firebase is the only production hosting/backend/database platform, and
+   every Firebase production deployment requires explicit owner approval for that deployment
+   before any deploy command is run. A commit, push, merge, release tag, or passing CI is not
+   deployment approval. Follow `docs/ops/DEPLOY.md`.
 
 ## Hard DON'T
 

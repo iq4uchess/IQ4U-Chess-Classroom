@@ -3,7 +3,7 @@ import { getDatabase } from "firebase-admin/database";
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import * as functionsV1 from "firebase-functions/v1";
 import { disableAccount, completeAccountReactivation, recoverAccountLifecycle, provisionPasswordAccount } from "./accountLifecycle.js";
-import { setTeacherAssignment, setTeacherControl } from "./assignments.js";
+import { setTeacherAssignment, setTeacherControl, setTeacherWatch } from "./assignments.js";
 import { onStudentLiveBoardWritten, onLocalGameSessionRemoved, onSavedPlayGameWritten, onSavedPlayGameScoresWritten } from "./teacherViews.js";
 import { buildAdminStudentIndexUpdates } from "./adminWatchIndex.js";
 import { removeEmptyPresenceAfterDisconnect } from "./presenceLifecycle.js";
@@ -31,12 +31,13 @@ import {
 } from "./rtdbRetention.js";
 import {
   claimLocalGameSessionCallable, heartbeatLocalGameSessionCallable,
-  saveLocalGameSnapshotCallable, discardLocalGameDraftCallable, endLocalGameSessionCallable
+  saveLocalGameSnapshotCallable, discardLocalGameDraftCallable, endLocalGameSessionCallable,
+  finalizePreviousPlayGameCallable, saveFinalGameScoresCallable
 } from "./localGameSessions.js";
+import { recordTacticsReviewCallable } from "./tacticsReview.js";
 
 const adminInitializationOptions = firebaseAdminInitializationOptions();
-if (adminInitializationOptions) initializeApp(adminInitializationOptions);
-else initializeApp();
+initializeApp(adminInitializationOptions);
 
 // The configured production RTDB instance is in asia-southeast1.
 const localOptions = {
@@ -57,13 +58,16 @@ export { queueInvitationLifecycle, queueChallengeLifecycle, queueLocalGameLifecy
   expireUnansweredRoomRequest };
 export {
   claimLocalGameSessionCallable, heartbeatLocalGameSessionCallable,
-  saveLocalGameSnapshotCallable, discardLocalGameDraftCallable, endLocalGameSessionCallable
+  saveLocalGameSnapshotCallable, discardLocalGameDraftCallable, endLocalGameSessionCallable,
+  finalizePreviousPlayGameCallable, saveFinalGameScoresCallable,
+  recordTacticsReviewCallable
 };
 
 export const disableAccountCallable = onCall(localOptions, async (request) => disableAccount(request));
 export const completeAccountReactivationCallable = onCall(localOptions, async (request) => completeAccountReactivation(request));
 export const recoverAccountLifecycleCallable = onCall(localOptions, async (request) => recoverAccountLifecycle(request));
 export const setTeacherAssignmentCallable = onCall(localOptions, async (request) => setTeacherAssignment(request));
+export const setTeacherWatchCallable = onCall(localOptions, async (request) => setTeacherWatch(request));
 export const setTeacherControlCallable = onCall(localOptions, async (request) => setTeacherControl(request));
 export const claimTeachingSessionCallable = onCall(localOptions, async (request) => claimTeachingSession(request));
 export const requestCoTeacherCallable = onCall(localOptions, async (request) => requestCoTeacher(request));

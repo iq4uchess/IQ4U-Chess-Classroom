@@ -21,8 +21,6 @@ export default function TacticsLayout({
   handleResign,
   answerLocked,
   boardControlsLocked,
-  boardClickLocked,
-  handleBoardClick,
   sessionStarted,
   currentPuzzle,
   handleShowAnswer,
@@ -73,8 +71,6 @@ export default function TacticsLayout({
         handleResign={handleResign}
         answerLocked={answerLocked}
         boardControlsLocked={boardControlsLocked}
-        boardClickLocked={boardClickLocked}
-        handleBoardClick={handleBoardClick}
         currentPuzzle={currentPuzzle}
         handleShowAnswer={handleShowAnswer}
         setShowSettings={setShowSettings}

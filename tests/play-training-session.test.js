@@ -33,6 +33,7 @@ import {
   saveRoomTrainingState,
   takeOverLocalTrainingGame,
 } from '../src/services/playTrainingService.js';
+import { toAdminStudentSummary } from '../src/utils/adminWatchIndex.js';
 
 function createMockRtdb(seed = {}) {
   const store = new Map(Object.entries(seed));
@@ -234,6 +235,42 @@ test('room/local path builders are additive and user/room scoped', () => {
   assert.equal(roomTrainingPath('r/1', 'u 1'), 'rooms/r%2F1/training/u%201');
   assert.equal(localTrainingGamePath('u1', 'g1'), 'users/u1/playTraining/localGames/g1');
   assert.equal(localTrainingIndexPath('u1'), 'users/u1/playTraining/index');
+});
+
+test('Admin compact student summary preserves opportunity training mirror fields', () => {
+  const summary = toAdminStudentSummary('student_1', {
+    playTraining: {
+      session: {
+        enabled: true,
+        opportunityValidationEnabled: true,
+        studentOpportunityDetectionEnabled: false,
+        roomId: 'room_1',
+        gameId: 'room_1',
+        level: 3,
+        originalFen: 'position-fen',
+        turnKey: 'room:room_1:ply:7',
+        updatedAt: 1234,
+        opportunities: [{ id: 'capture', name: 'Capture' }],
+        submissions: [{
+          submissionId: 'submission_1',
+          topicId: 'capture',
+          opportunityName: 'Capture',
+          from: 'e4',
+          to: 'd5',
+          promotion: '',
+          san: 'exd5',
+          attemptedSan: 'exd5',
+          chessLegal: true,
+          resultStatus: 'correct',
+        }],
+      },
+    },
+  });
+
+  assert.equal(summary.playTraining.session.studentOpportunityDetectionEnabled, false);
+  assert.equal(summary.playTraining.session.roomId, 'room_1');
+  assert.equal(summary.playTraining.session.submissions[0].attemptedSan, 'exd5');
+  assert.equal(summary.playTraining.session.submissions[0].resultStatus, 'correct');
 });
 
 test('mocked persistence: room training save respects training ownership and draft discard is explicit', async () => {

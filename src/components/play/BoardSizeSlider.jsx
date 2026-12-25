@@ -12,8 +12,7 @@
 // `onSizeChange` = the `(e) => setBoardSize(Number(e.target.value))` arrow, still declared
 // in play.jsx. `boardSize` is read twice, exactly as before: as the controlled `value` and
 // as the inline `width`.
-function BoardSizeSlider({ boardSize, onSizeChange, boardControlsLocked }) {
-  if (boardControlsLocked) return null;
+function BoardSizeSlider({ boardSize, onSizeChange }) {
   return (
     <>
       <label style={{ marginBottom: 8 }}>Board Size</label>

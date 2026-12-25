@@ -34,10 +34,19 @@ const allFiles = [
   "test/rtdbManagement.emulator.test.js",
   "test/rtdbManagement.rules.emulator.test.js",
   "test/localGameSessions.emulator.test.js",
-  "test/authorization.emulator.test.js"
+  "test/authorization.emulator.test.js",
+  "test/retentionRedesign.emulator.test.js"
+];
+const phase6ExtraFiles = [
+  "test/authorizationConsistency.emulator.test.js",
+  "test/boardControlsLock.emulator.test.js",
+  "test/lessonPermissions.emulator.test.js",
+  "test/rooms.playInvite.emulator.test.js",
+  "test/teacherViews.emulator.test.js",
+  "test/teachingSessions.emulator.test.js"
 ];
 const requested = String(process.env.RETENTION_TEST_FILES || "").split(",").map((value) => value.trim()).filter(Boolean);
-const byName = new Map(allFiles.map((file) => [file.slice(file.lastIndexOf("/") + 1), file]));
+const byName = new Map([...allFiles, ...phase6ExtraFiles].map((file) => [file.slice(file.lastIndexOf("/") + 1), file]));
 const invalid = requested.filter((file) => !byName.has(file));
 if (invalid.length) throw new Error(`Unknown retention test file(s): ${invalid.join(", ")}`);
 const files = requested.length ? requested.map((file) => byName.get(file)) : allFiles;

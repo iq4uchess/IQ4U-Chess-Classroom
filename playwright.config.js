@@ -26,7 +26,6 @@ export default defineConfig({
       testMatch: /.*\.spec\.js/,
       use: {
         baseURL: 'http://localhost:5173',
-        storageState: 'playwright/.auth/user.json',
         headless: true,
         trace: 'off',
         screenshot: 'only-on-failure',

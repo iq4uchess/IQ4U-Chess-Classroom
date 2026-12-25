@@ -141,7 +141,7 @@ export function usePlayRoomActions(deps) {
     deps.resetPositionPlayState();
     deps.setSelectedPositionIndex(-1);
     deps.setFenInput("");
-    try { if (typeof window !== 'undefined' && window.__playTrainingResetForNewGame) window.__playTrainingResetForNewGame({ fenLoadedStart: false }); } catch {}
+    try { if (typeof window !== 'undefined' && window.__playTrainingResetForNewGame) window.__playTrainingResetForNewGame({ fenLoadedStart: false, keepIdentity: !deps.gameEndedRef.current }); } catch {}
     deps.updateNotation();
     deps.updateGround();
     if (deps.groundRef.current) {

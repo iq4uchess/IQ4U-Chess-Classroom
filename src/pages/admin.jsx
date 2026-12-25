@@ -117,6 +117,8 @@ export default function Admin() {
     games,
     sizes,
     setSizes,
+    syncError: boardSyncError,
+    clearSyncError: clearBoardSyncError,
     resize,
     flip,
     suppressRemoteRef,
@@ -192,6 +194,9 @@ export default function Admin() {
     setLiveBoardsMap,
     savedGamesMap,
     setSavedGamesMap,
+    tacticsReviewsMap,
+    setTacticsReviewsMap,
+    tacticsReviews,
     liveGames,
     setLiveGames,
     watchableStudents,
@@ -219,11 +224,14 @@ export default function Admin() {
     lastFensRef,
     lastMovesRef,
     selectedSavedGames,
+    selectedTacticsReviews,
     setLastMoveHighlight,
     subscribeToRoom,
     subscribeToStudent,
     unsubscribeWatch,
-    handleWatchChange
+    handleWatchChange,
+    ensureStudentWatchSession,
+    invalidateStudentWatchSession
   } = useAdminWatch({
     grounds,
     games,
@@ -240,6 +248,7 @@ export default function Admin() {
     user,
     liveBoardsMap,
     savedGamesMap,
+    tacticsReviewsMap,
     profileMap
   });
 
@@ -328,7 +337,8 @@ export default function Admin() {
     setLiveGames,
     setProfileMap,
     setLiveBoardsMap,
-    setSavedGamesMap
+    setSavedGamesMap,
+    setTacticsReviewsMap
   });
 
   // E4 slot.
@@ -368,7 +378,10 @@ export default function Admin() {
     getBoardControlsLockUids,
     isBoardControlsLocked,
     toggleBoardControlsLock,
-    bulkUnlockBoardControls
+    bulkUnlockBoardControls,
+    lockError,
+    clearLockError,
+    pendingBoardIndex
   } = useBoardControlsLock({
     boardControlsLocks,
     setBoardControlsLocks,
@@ -376,7 +389,10 @@ export default function Admin() {
     watchTargets,
     liveGames,
     liveBoardsMap,
-    setBoardControlsLock
+    setBoardControlsLock,
+    ensureStudentWatchSession,
+    invalidateStudentWatchSession,
+    adminUid: user?.uid
   });
 
   // Match-link slot.
@@ -444,21 +460,28 @@ export default function Admin() {
     getHistoryState,
     resetMoveHistory,
     updateRoomBoard,
-    updateLiveBoard: (payload) => updateAdminLiveBoard(payload.studentUid, {
-      fen: payload.fen,
-      drawings: payload.drawings,
-      lastMove: payload.lastMove,
-      moveHistory: payload.moveHistory,
-      state: payload.state,
-      source: "admin",
-      page: "admin",
-      adminAction: payload.adminAction
-    }),
+    updateLiveBoard: (payload) => {
+      if (payload?.adminAction === "reset") {
+        console.log(`[RESET_SEND] requestId=${payload.requestId || "unknown"} type=student studentUid=${payload.studentUid} expectedGeneration=${payload.expectedGeneration ?? "null"} adminUid=${user?.uid} fen=${payload.fen}`);
+      }
+      return updateAdminLiveBoard(payload.studentUid, {
+        fen: payload.fen,
+        drawings: payload.drawings,
+        lastMove: payload.lastMove,
+        moveHistory: payload.moveHistory,
+        state: payload.state,
+        source: "admin",
+        page: "admin",
+        adminAction: payload.adminAction,
+        requestId: payload.requestId || null
+      });
+    },
     liveBoardsMap,
     user
   });
 
   const handleLogout = async () => {
+    await bulkUnlockBoardControls().catch(() => {});
     await logout();
     navigate("/", { replace: true });
   };
@@ -547,6 +570,13 @@ export default function Admin() {
 
       <EngineSettingsBar engineSettings={engineSettings} resetTo={DEFAULT_ENGINE_SETTINGS} onUpdate={updateEngineSettings} />
 
+      {boardSyncError && (
+        <div role="alert" aria-live="assertive" style={{ margin: "0 8px 10px", padding: "8px 12px", borderRadius: 8, border: "1px solid #dc2626", background: "#fee2e2", color: "#991b1b", fontSize: 13 }}>
+          {boardSyncError}
+          <button type="button" onClick={clearBoardSyncError} style={{ marginLeft: 10 }}>Dismiss</button>
+        </div>
+      )}
+
       <div style={{ marginBottom: 12, display: "flex", gap: 8, justifyContent: "flex-start", padding: "0 8px" }}>
         <button
           onClick={bulkUnlockBoardControls}
@@ -565,6 +595,12 @@ export default function Admin() {
         >
           🔐 Bulk Unlock All Board Controls
         </button>
+        {lockError && (
+          <div role="alert" aria-live="assertive" style={{ flex: 1, minWidth: 260, padding: "8px 12px", borderRadius: 8, border: "1px solid #dc2626", background: "#fee2e2", color: "#991b1b", fontSize: 13 }}>
+            <strong>Board Controls Lock: </strong>{lockError}
+            <button type="button" onClick={clearLockError} style={{ marginLeft: 10 }}>Dismiss</button>
+          </div>
+        )}
       </div>
 
       <div
@@ -608,8 +644,10 @@ export default function Admin() {
             onlineTeachers={onlineTeachers}
             onlineUsers={onlineUsers}
             savedPlayGames={savedPlayGames}
+            tacticsReviews={tacticsReviews}
             savedGamesMap={savedGamesMap}
             selectedSavedGame={selectedSavedGames[i]}
+            selectedTacticsReview={selectedTacticsReviews[i]}
             liveGames={liveGames}
             liveBoardsMap={liveBoardsMap}
             resolveStudentName={resolveStudentName}
@@ -629,6 +667,9 @@ export default function Admin() {
             toggleBoardControlsLock={toggleBoardControlsLock}
             isBoardControlsLocked={isBoardControlsLocked}
             getBoardControlsLockUids={getBoardControlsLockUids}
+            boardControlsPending={pendingBoardIndex === i}
+            boardControlsLockError={lockError}
+            onClearBoardControlsLockError={clearLockError}
             AL={AL}
             answerBtnRefSetters={answerBtnRefSetters}
             boardRefSetters={boardRefSetters}

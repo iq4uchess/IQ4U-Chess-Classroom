@@ -3,8 +3,9 @@ import { Chess } from "chess.js";
 import { authAdmin, db, requireCaller, requireOperationId, requireAnyRole, sha256, writeVerifiedReceipt } from "./shared.js";
 import { buildPlayInvitationDirectoryEntry, isIndexablePlayInvitation } from "./rtdbManagement.js";
 import { acquireChallengeGate, releaseChallengeGate, verifyChallengeGate } from "./managementWriterGates.js";
-import { permanentlyDeleteClosedRoomAnnotation } from "./rtdbRetentionCleanup.js";
-import { refreshRoomLifecycleQueues, clearResumedRoomLifecycleQueues, RETENTION_DAYS_MS, roomLifecycleExpiryAt } from "./rtdbRetention.js";
+import { permanentlyDeleteClosedRoomAnnotation, permanentlyDeleteRetiredRoomHistory } from "./rtdbRetentionCleanup.js";
+import { isRetentionEmergencyDisabled, refreshRoomLifecycleQueues, clearResumedRoomLifecycleQueues, RETENTION_DAYS_MS, roomLifecycleExpiryAt } from "./rtdbRetention.js";
+import { countRoomLegalPlies, LEFT_RETENTION_MIN_PLIES } from "./retentionLifecycle.js";
 import { presenceIsFresh } from "./roles.js";
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -44,7 +45,16 @@ async function markRetiredRoom(roomId, status, retiredAt) {
   const marker = tx.snapshot.val();
   if (marker?.retentionGeneration !== retentionGeneration) return false;
   await refreshRoomLifecycleQueues(roomId);
-  await permanentlyDeleteClosedRoomAnnotation({ roomId, now: Date.now(), deleteEnabled: true });
+  if (!(await isRetentionEmergencyDisabled({ database: db() }))) {
+    await permanentlyDeleteClosedRoomAnnotation({ roomId, now: Date.now(), deleteEnabled: true });
+    if (status === "cancelled") {
+      const room = (await db().ref(`rooms/${roomId}`).get()).val();
+      const replay = countRoomLegalPlies(room);
+      if (replay.status === "verified" && replay.legalPlies < LEFT_RETENTION_MIN_PLIES) {
+        await permanentlyDeleteRetiredRoomHistory({ roomId, now: Number(retiredAt), deleteEnabled: true, expectedGeneration: retentionGeneration }).catch(() => {});
+      }
+    }
+  }
   return true;
 }
 
@@ -66,7 +76,9 @@ async function markEndedRoomLifecycle(roomId, endedAt) {
   }, undefined, false);
   if (tx.snapshot.val()?.retentionGeneration !== retentionGeneration) return false;
   await refreshRoomLifecycleQueues(roomId);
-  await permanentlyDeleteClosedRoomAnnotation({ roomId, now: Date.now(), deleteEnabled: true });
+  if (!(await isRetentionEmergencyDisabled({ database: db() }))) {
+    await permanentlyDeleteClosedRoomAnnotation({ roomId, now: Date.now(), deleteEnabled: true });
+  }
   return true;
 }
 
@@ -151,17 +163,7 @@ export async function createAdminMatch(request) {
     },
     [receiptPath]: receipt
   };
-  const challengeGate = await acquireChallengeGate(targetUid, callerUid);
-  try {
-    await verifyChallengeGate(challengeGate);
-    const deletionMarker = (await db().ref(`managementDeletedChallenges/${targetUid}/${callerUid}`).get()).val();
-    if (deletionMarker?.status === "pending") throw new HttpsError("failed-precondition", "The prior challenge deletion needs recovery before a new invite can be sent.");
-    updates[`managementDeletedChallenges/${targetUid}/${callerUid}`] = null;
-    await verifyChallengeGate(challengeGate);
-    await db().ref().update(updates);
-  } finally {
-    await releaseChallengeGate(challengeGate);
-  }
+  await db().ref().update(updates);
   const verified = (await db().ref(receiptPath).get()).val();
   const storedRoom = (await db().ref(`rooms/${roomId}/ownerUid`).get()).val();
   if (verified?.requestHash !== hash || storedRoom !== callerUid) throw new HttpsError("data-loss", "Room creation verification failed.");

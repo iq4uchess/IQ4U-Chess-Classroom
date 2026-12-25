@@ -100,7 +100,7 @@ export function usePlayHandlers(deps) {
     deps.updateNotation();
     deps.updateGround();
     deps.pushLive(chess.fen());
-    try { if (typeof window !== 'undefined' && window.__playTrainingResetForNewGame) window.__playTrainingResetForNewGame({ fenLoadedStart: false }); } catch {}
+    try { if (typeof window !== 'undefined' && window.__playTrainingResetForNewGame) window.__playTrainingResetForNewGame({ fenLoadedStart: false, keepIdentity: true }); } catch {}
   };
 
   const handleFlip = () => {

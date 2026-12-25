@@ -95,11 +95,19 @@ async function stampSavedRecord(database, path, gameId, record, now, { normalize
     if (clone.status === undefined) clone.status = "left";
     if (clone.finished === undefined) clone.finished = false;
   }
+  if (clone.retentionSchemaVersion === 2) {
+    return byteLen(clone) <= MAX_SAVED_BYTES ? { record: clone, changed: false, fields: {} } : null;
+  }
   const lifecycleAt = validTs(clone.retentionLifecycleAt);
+  const completedAt = validTs(clone.completedAt);
   const migrationAt = clone.retentionMigrationVersion === 1 ? validTs(clone.retentionMigrationAt) : null;
   if (!lifecycleAt && !migrationAt) {
-    clone.retentionMigrationAt = now;
-    clone.retentionMigrationVersion = 1;
+    if (clone.status === "finished" && clone.finished === true && completedAt) {
+      clone.retentionLifecycleAt = completedAt;
+    } else {
+      clone.retentionMigrationAt = now;
+      clone.retentionMigrationVersion = 1;
+    }
   }
   clone.retentionSchemaVersion = 1;
   clone.retentionBytes = 0;
@@ -122,21 +130,28 @@ async function stampSavedRecord(database, path, gameId, record, now, { normalize
 
 export function abandonedSavedQueueEntry(uid, gameId, record) {
   if (!isPlainObject(record) || record.gameId !== undefined && record.gameId !== gameId) return null;
-  if (record.retentionSchemaVersion !== 1) return null;
+  if (![1, 2].includes(record.retentionSchemaVersion)) return null;
   if (!["active", "left"].includes(record.status) || record.finished !== false) return null;
   if (!isBoundedSavedPlayGame(record, gameId)) return null;
   const migrationAt = record.retentionMigrationVersion === 1 ? validTs(record.retentionMigrationAt) : null;
   const lifecycleAt = validTs(record.retentionLifecycleAt);
   const startedAt = validTs(record.startedAt);
+  if (record.retentionSchemaVersion === 2 && record.status === "left" && lifecycleAt) {
+    const expiresAt = validTs(record.expiresAt) || eligibleAtFromVerifiedTimestamp(validTs(record.leftAt) || lifecycleAt);
+    const generation = lifecycleGenerationFor("savedPlayGames", gameId, record);
+    const key = generation && expiresAt ? expiryQueueKey("savedPlayGames", gameId, generation, uid) : null;
+    if (!key) return null;
+    return { key, value: { schemaVersion: 1, category: "savedPlayGames", identity: gameId,
+      ownerUid: uid, expiresAt, generation, phase: "retention" } };
+  }
   const boundAt = migrationAt || (!lifecycleAt ? startedAt : null);
   if (!boundAt) return null;
   if (lifecycleAt && lifecycleAt !== boundAt) return null;
-  if (!Number.isSafeInteger(record.retentionBytes) || record.retentionBytes <= 0
-    || record.retentionBytes > MAX_SAVED_BYTES || record.retentionBytes !== byteLen(record)) return null;
+  if (record.retentionBytes !== undefined && (!Number.isSafeInteger(record.retentionBytes) || record.retentionBytes <= 0
+    || record.retentionBytes > MAX_SAVED_BYTES)) return null;
+  if (byteLen(record) > MAX_SAVED_BYTES) return null;
   if (migrationAt && Number(record.updatedAt || 0) > migrationAt) return null;
   const generation = lifecycleGenerationFor("savedPlayGames", gameId, record);
-  // Expire from last verified activity; the bound stamp is a grace bound
-  // only when no trustworthy activity timestamp exists (Decision 10).
   const activityAt = migrationAt
     ? (validTs(record.updatedAt) || migrationAt)
     : (validTs(record.updatedAt) && Number(record.updatedAt) >= boundAt ? Number(record.updatedAt) : boundAt);
@@ -152,15 +167,16 @@ function newCounts() { return { scanned: 0, enrolled: 0, alreadyQueued: 0, stamp
 export function shellSavedQueueEntry(uid, gameId, record) {
   if (!isShellSavedRecord(record) || !UID_RE.test(uid || "") || !SAFE_ID_RE.test(gameId)) return null;
   if (record.gameId !== undefined && record.gameId !== gameId) return null;
-  if (record.retentionSchemaVersion !== 1) return null;
+  if (![1, 2].includes(record.retentionSchemaVersion)) return null;
   const migrationAt = record.retentionMigrationVersion === 1 ? validTs(record.retentionMigrationAt) : null;
   const lifecycleAt = validTs(record.retentionLifecycleAt);
   const startedAt = validTs(record.startedAt);
   const boundAt = migrationAt || (!lifecycleAt ? startedAt : null);
   if (!boundAt) return null;
   if (lifecycleAt && lifecycleAt !== boundAt) return null;
-  if (!Number.isSafeInteger(record.retentionBytes) || record.retentionBytes <= 0
-    || record.retentionBytes > MAX_SAVED_BYTES || record.retentionBytes !== byteLen(record)) return null;
+  if (record.retentionBytes !== undefined && (!Number.isSafeInteger(record.retentionBytes) || record.retentionBytes <= 0
+    || record.retentionBytes > MAX_SAVED_BYTES)) return null;
+  if (byteLen(record) > MAX_SAVED_BYTES) return null;
   const generation = migrationAt ? `${gameId}:migration:${migrationAt}` : `${gameId}:started:${startedAt}`;
   const expiresAt = eligibleAtFromVerifiedTimestamp(boundAt);
   const key = expiresAt ? expiryQueueKey("savedPlayGames", gameId, generation, uid) : null;
@@ -356,96 +372,111 @@ export async function enrollMissingRetentionCoverage({ database, now = Date.now(
       await enroll("localGames", expiryQueueEntryFor("localGames", gameId, uid, record, {}));
     } }));
 
-  await runCategory("savedPlayGames", () => processTwoLevel({ database, deadlineAt, cursor: cursors.savedPlayGames,
-    counts: counts.savedPlayGames, parentPath: "liveBoards", budget: COVERAGE_BUDGET_PER_CATEGORY,
-    getChildren: (board) => board?.savedPlayGames,
-    handle: async (uid, gameId, source, board) => {
-      const countsFor = counts.savedPlayGames;
-      if (!UID_RE.test(uid) || !SAFE_ID_RE.test(gameId) || !isPlainObject(source)) { countsFor.skipped += 1; return; }
-      const path = `liveBoards/${uid}/savedPlayGames/${gameId}`;
-      if (isShellSavedRecord(source)) {
-        const clone = structuredClone(source);
-        if (clone.gameId === undefined) clone.gameId = gameId;
-        const existingMigrationAt = clone.retentionMigrationVersion === 1 ? validTs(clone.retentionMigrationAt) : null;
-        if (!validTs(clone.retentionLifecycleAt) && !existingMigrationAt) {
-          clone.retentionMigrationAt = now;
-          clone.retentionMigrationVersion = 1;
-        }
-        clone.retentionSchemaVersion = 1;
-        clone.retentionBytes = 0;
-        for (let i = 0; i < 4; i += 1) {
-          const size = byteLen(clone);
-          if (clone.retentionBytes === size) break;
-          clone.retentionBytes = size;
-        }
-        if (byteLen(clone) > MAX_SAVED_BYTES) { countsFor.skipped += 1; return; }
-        const fields = {};
-        for (const key of ["gameId", "retentionMigrationAt", "retentionMigrationVersion",
-          "retentionSchemaVersion", "retentionBytes"]) {
-          if (clone[key] !== undefined && source[key] !== clone[key]) fields[key] = clone[key];
-        }
-        if (Object.keys(fields).length) {
-          if (!await hashStamp(database, path, source, fields)) { countsFor.skipped += 1; return; }
-          if (sha256(source) !== sha256(clone)) countsFor.stamped += 1;
-        }
-        await enroll("savedPlayGames", shellSavedQueueEntry(uid, gameId, clone));
-        return;
-      }
-      const isFinished = source.status === "finished" && source.finished === true;
-      const isStatuslessFull = source.status === undefined && source.finished === undefined
-        && typeof source.fen === "string" && validTs(source.updatedAt) !== null;
-      const isAbandoned = (["active", "left"].includes(source.status) && source.finished !== true) || isStatuslessFull;
-      if (!isFinished && !isAbandoned) { countsFor.skipped += 1; return; }
-      const stamped = await stampSavedRecord(database, path, gameId, source, now, { normalizeAbandoned: isAbandoned });
-      if (!stamped) { countsFor.skipped += 1; return; }
-      if (stamped.changed) countsFor.stamped += 1;
-      const record = stamped.record;
-      const migrationAt = record.retentionMigrationVersion === 1
-        ? validTs(record.retentionMigrationAt) : validTs(stamped.fields?.retentionMigrationAt);
-      // Stamp the singleton resume snapshot when it provably matches this game.
-      const singleton = board?.savedPlay;
-      if (singleton && singleton.gameId === gameId) {
-        let singletonFields = null;
-        if (isFinished && singleton.status === "finished" && singleton.finished === true
-          && record.status === "finished" && record.finished === true
-          && singleton.fen === record.fen
-          && Number(singleton.updatedAt) === Number(record.updatedAt)
-          && JSON.stringify(singleton.moveHistory || []) === JSON.stringify(record.moveHistory || [])
-          && (validTs(record.retentionLifecycleAt) || record.retentionMigrationVersion === 1)) {
-          singletonFields = {};
-          if (validTs(record.retentionLifecycleAt)) singletonFields.retentionLifecycleAt = record.retentionLifecycleAt;
-          else {
-            singletonFields.retentionMigrationAt = record.retentionMigrationAt;
-            singletonFields.retentionMigrationVersion = 1;
-          }
-        } else if (isAbandoned && migrationAt && Number(singleton.updatedAt || 0) <= migrationAt) {
-          singletonFields = { retentionMigrationAt: migrationAt, retentionMigrationVersion: 1 };
-        }
-        if (singletonFields) {
-          const next = { ...structuredClone(singleton), ...singletonFields, retentionSchemaVersion: 1, retentionBytes: 0 };
-          for (let i = 0; i < 4; i += 1) {
-            const size = byteLen(next);
-            if (next.retentionBytes === size) break;
-            next.retentionBytes = size;
-          }
-          if (byteLen(next) <= MAX_SAVED_BYTES && isBoundedSavedPlayGame(next, gameId)) {
+  await runCategory("savedPlayGames", async () => {
+    let cursor = cursors.savedPlayGames ?? null;
+    let result = null;
+    // One parent page can contain fewer than 25 owners even when more owners
+    // remain. Continue bounded owner pages in this run so overdue archives
+    // are not left unqueued until the next alternate-day cleanup slot.
+    const ownerPageLimit = Math.ceil(COVERAGE_BUDGET_PER_CATEGORY / COVERAGE_OWNER_PAGE);
+    for (let page = 0; page < ownerPageLimit; page += 1) {
+      result = await processTwoLevel({ database, deadlineAt, cursor,
+        counts: counts.savedPlayGames, parentPath: "liveBoards", budget: COVERAGE_BUDGET_PER_CATEGORY,
+        getChildren: (board) => board?.savedPlayGames,
+        handle: async (uid, gameId, source, board) => {
+          const countsFor = counts.savedPlayGames;
+          if (!UID_RE.test(uid) || !SAFE_ID_RE.test(gameId) || !isPlainObject(source)) { countsFor.skipped += 1; return; }
+          const path = `liveBoards/${uid}/savedPlayGames/${gameId}`;
+          if (isShellSavedRecord(source)) {
+            const clone = structuredClone(source);
+            if (clone.gameId === undefined) clone.gameId = gameId;
+            const existingMigrationAt = clone.retentionMigrationVersion === 1 ? validTs(clone.retentionMigrationAt) : null;
+            if (!validTs(clone.retentionLifecycleAt) && !existingMigrationAt) {
+              clone.retentionMigrationAt = now;
+              clone.retentionMigrationVersion = 1;
+            }
+            clone.retentionSchemaVersion = 1;
+            clone.retentionBytes = 0;
+            for (let i = 0; i < 4; i += 1) {
+              const size = byteLen(clone);
+              if (clone.retentionBytes === size) break;
+              clone.retentionBytes = size;
+            }
+            if (byteLen(clone) > MAX_SAVED_BYTES) { countsFor.skipped += 1; return; }
             const fields = {};
-            for (const key of ["retentionLifecycleAt", "retentionMigrationAt", "retentionMigrationVersion",
+            for (const key of ["gameId", "retentionMigrationAt", "retentionMigrationVersion",
               "retentionSchemaVersion", "retentionBytes"]) {
-              if (next[key] !== undefined && singleton[key] !== next[key]) fields[key] = next[key];
+              if (clone[key] !== undefined && source[key] !== clone[key]) fields[key] = clone[key];
             }
             if (Object.keys(fields).length) {
-              await hashStamp(database, `liveBoards/${uid}/savedPlay`, singleton, fields);
+              if (!await hashStamp(database, path, source, fields)) { countsFor.skipped += 1; return; }
+              if (sha256(source) !== sha256(clone)) countsFor.stamped += 1;
+            }
+            await enroll("savedPlayGames", shellSavedQueueEntry(uid, gameId, clone));
+            return;
+          }
+          const isFinished = source.status === "finished" && source.finished === true;
+          const isStatuslessFull = source.status === undefined && source.finished === undefined
+            && typeof source.fen === "string" && validTs(source.updatedAt) !== null;
+          const isAbandoned = (["active", "left"].includes(source.status) && source.finished !== true) || isStatuslessFull;
+          if (!isFinished && !isAbandoned) { countsFor.skipped += 1; return; }
+          const stamped = await stampSavedRecord(database, path, gameId, source, now, { normalizeAbandoned: isAbandoned });
+          if (!stamped) { countsFor.skipped += 1; return; }
+          if (stamped.changed) countsFor.stamped += 1;
+          const record = stamped.record;
+          const migrationAt = record.retentionMigrationVersion === 1
+            ? validTs(record.retentionMigrationAt) : validTs(stamped.fields?.retentionMigrationAt);
+          // Stamp the singleton resume snapshot when it provably matches this game.
+          const singleton = board?.savedPlay;
+          if (singleton && singleton.gameId === gameId) {
+            let singletonFields = null;
+            if (isFinished && singleton.status === "finished" && singleton.finished === true
+              && record.status === "finished" && record.finished === true
+              && singleton.fen === record.fen
+              && Number(singleton.updatedAt) === Number(record.updatedAt)
+              && JSON.stringify(singleton.moveHistory || []) === JSON.stringify(record.moveHistory || [])
+              && (validTs(record.retentionLifecycleAt) || record.retentionMigrationVersion === 1)) {
+              singletonFields = {};
+              if (validTs(record.retentionLifecycleAt)) singletonFields.retentionLifecycleAt = record.retentionLifecycleAt;
+              else {
+                singletonFields.retentionMigrationAt = record.retentionMigrationAt;
+                singletonFields.retentionMigrationVersion = 1;
+              }
+            } else if (isAbandoned && migrationAt && Number(singleton.updatedAt || 0) <= migrationAt) {
+              singletonFields = { retentionMigrationAt: migrationAt, retentionMigrationVersion: 1 };
+            }
+            if (singletonFields) {
+              const next = { ...structuredClone(singleton), ...singletonFields, retentionSchemaVersion: 1, retentionBytes: 0 };
+              for (let i = 0; i < 4; i += 1) {
+                const size = byteLen(next);
+                if (next.retentionBytes === size) break;
+                next.retentionBytes = size;
+              }
+              if (byteLen(next) <= MAX_SAVED_BYTES && isBoundedSavedPlayGame(next, gameId)) {
+                const fields = {};
+                for (const key of ["retentionLifecycleAt", "retentionMigrationAt", "retentionMigrationVersion",
+                  "retentionSchemaVersion", "retentionBytes"]) {
+                  if (next[key] !== undefined && singleton[key] !== next[key]) fields[key] = next[key];
+                }
+                if (Object.keys(fields).length) {
+                  await hashStamp(database, `liveBoards/${uid}/savedPlay`, singleton, fields);
+                }
+              }
             }
           }
+          if (isFinished || record.retentionSchemaVersion === 2) {
+            await enroll("savedPlayGames", expiryQueueEntryFor("savedPlayGames", gameId, uid, record, { now }));
+          } else {
+            await enroll("savedPlayGames", abandonedSavedQueueEntry(uid, gameId, record));
+          }
         }
-      }
-      if (isFinished) {
-        await enroll("savedPlayGames", expiryQueueEntryFor("savedPlayGames", gameId, uid, record, {}));
-      } else {
-        await enroll("savedPlayGames", abandonedSavedQueueEntry(uid, gameId, record));
-      }
-    } }));
+      });
+      if (!result?.active || result.cursor == null
+        || counts.savedPlayGames.scanned >= COVERAGE_BUDGET_PER_CATEGORY || Date.now() >= deadlineAt) return result;
+      cursor = result.cursor;
+    }
+    return result;
+  });
 
   await runCategory("studentAnnotations", () => processFlat({ database, deadlineAt, cursor: cursors.studentAnnotations,
     counts: counts.studentAnnotations, path: "boardAnnotations/students",
@@ -496,6 +527,13 @@ export async function enrollMissingRetentionCoverage({ database, now = Date.now(
     pageSize: COVERAGE_BUDGET_PER_CATEGORY + 1, budget: COVERAGE_BUDGET_PER_CATEGORY,
     handle: async (linkId, record) => {
       await enroll("roomLinks", expiryQueueEntryFor("roomLinks", linkId, null, record, {}));
+    } }));
+
+  await runCategory("tacticsReview", () => processTwoLevel({ database, deadlineAt, cursor: cursors.tacticsReview,
+    counts: counts.tacticsReview, parentPath: "users", budget: COVERAGE_BUDGET_PER_CATEGORY,
+    getChildren: (userValue) => userValue?.tacticsReview,
+    handle: async (uid, attemptId, record) => {
+      await enroll("tacticsReview", expiryQueueEntryFor("tacticsReview", attemptId, uid, record, { now }));
     } }));
 
   if (Object.keys(nextCursors).length) {
@@ -728,6 +766,97 @@ export async function cleanupStaleRoomReferences({ database, now = Date.now(),
           path: `managementDirectory/playInvites/${inviteId}`, canonicalPath: `playInvites/${inviteId}`, observed: entry });
         if (counts.removed > before) counts.removedManagementDirectory += 1;
       } }) },
+    { cursorKey: "staleManagementRooms", run: () => processFlat({ database, deadlineAt,
+      cursor: cursors.staleManagementRooms, counts, path: "managementDirectory/rooms",
+      pageSize: COVERAGE_BUDGET_PER_CATEGORY + 1, budget: COVERAGE_BUDGET_PER_CATEGORY,
+      handle: async (roomId, entry) => {
+        if (!SAFE_ID_RE.test(roomId)) { counts.kept += 1; return; }
+        const before = counts.removed;
+        await removeIfCanonicalAbsent({ database, counts,
+          path: `managementDirectory/rooms/${roomId}`, canonicalPath: `rooms/${roomId}`, observed: entry });
+        if (counts.removed > before) counts.removedManagementDirectory += 1;
+      } }) },
+    { cursorKey: "staleUserRooms", run: () => processFlat({ database, deadlineAt,
+      cursor: cursors.staleUserRooms, counts, path: "userRooms",
+      pageSize: COVERAGE_BUDGET_PER_CATEGORY + 1, budget: COVERAGE_BUDGET_PER_CATEGORY,
+      handle: async (uid, entry) => {
+        if (!UID_RE.test(uid)) { counts.kept += 1; return; }
+        const roomId = typeof entry?.roomId === "string" ? entry.roomId : "";
+        if (!SAFE_ID_RE.test(roomId)) { counts.kept += 1; return; }
+        await removeIfCanonicalAbsent({ database, counts,
+          path: `userRooms/${uid}`, canonicalPath: `rooms/${roomId}`, observed: entry });
+      } }) },
+    { cursorKey: "staleInviteClaims", run: () => processFlat({ database, deadlineAt,
+      cursor: cursors.staleInviteClaims, counts, path: "playInvitationClaims",
+      pageSize: COVERAGE_BUDGET_PER_CATEGORY + 1, budget: COVERAGE_BUDGET_PER_CATEGORY,
+      handle: async (claimKey, entry) => {
+        if (!SAFE_ID_RE.test(claimKey) || !isPlainObject(entry)) { counts.kept += 1; return; }
+        const expiresAt = validTs(entry.expiresAt);
+        if (!expiresAt || expiresAt > now) { counts.kept += 1; return; }
+        const observedHash = sha256(entry);
+        const tx = await database.ref(`playInvitationClaims/${claimKey}`).transaction((curr) => (
+          curr && sha256(curr) === observedHash && validTs(curr.expiresAt) <= now ? null : curr
+        ), undefined, false);
+        if (tx.committed && !tx.snapshot.exists()) counts.removed += 1;
+        else counts.kept += 1;
+      } }) },
+    { cursorKey: "staleRoomClaims", run: () => processFlat({ database, deadlineAt,
+      cursor: cursors.staleRoomClaims, counts, path: "playRoomClaims",
+      pageSize: COVERAGE_BUDGET_PER_CATEGORY + 1, budget: COVERAGE_BUDGET_PER_CATEGORY,
+      handle: async (claimKey, entry) => {
+        if (!SAFE_ID_RE.test(claimKey) || !isPlainObject(entry)) { counts.kept += 1; return; }
+        const expiresAt = validTs(entry.expiresAt);
+        const roomId = typeof entry.roomId === "string" ? entry.roomId : "";
+        if (expiresAt && expiresAt <= now) {
+          const observedHash = sha256(entry);
+          const tx = await database.ref(`playRoomClaims/${claimKey}`).transaction((curr) => (
+            curr && sha256(curr) === observedHash ? null : curr
+          ), undefined, false);
+          if (tx.committed && !tx.snapshot.exists()) counts.removed += 1;
+          else counts.kept += 1;
+          return;
+        }
+        if (SAFE_ID_RE.test(roomId)) {
+          await removeIfCanonicalAbsent({ database, counts,
+            path: `playRoomClaims/${claimKey}`, canonicalPath: `rooms/${roomId}`, observed: entry });
+        } else counts.kept += 1;
+      } }) },
+    { cursorKey: "staleAdminTacticsReviews", run: () => processTwoLevel({ database, deadlineAt,
+      cursor: cursors.staleAdminTacticsReviews, counts, parentPath: "adminWatchIndex/tacticsReviews",
+      budget: COVERAGE_BUDGET_PER_CATEGORY,
+      getChildren: (userValue) => userValue,
+      handle: async (uid, attemptId, entry) => {
+        if (!UID_RE.test(uid) || !SAFE_ID_RE.test(attemptId)) { counts.kept += 1; return; }
+        const exp = validTs(entry?.reviewExpiresAt);
+        if (exp && exp <= now) {
+          const observedHash = sha256(entry);
+          const tx = await database.ref(`adminWatchIndex/tacticsReviews/${uid}/${attemptId}`).transaction((curr) => (
+            curr && sha256(curr) === observedHash ? null : curr
+          ), undefined, false);
+          if (tx.committed && !tx.snapshot.exists()) counts.removed += 1;
+          else counts.kept += 1;
+          return;
+        }
+        await removeIfCanonicalAbsent({ database, counts,
+          path: `adminWatchIndex/tacticsReviews/${uid}/${attemptId}`,
+          canonicalPath: `users/${uid}/tacticsReview/${attemptId}`, observed: entry });
+      } }) },
+    { cursorKey: "staleLegacyPresence", run: () => processFlat({ database, deadlineAt,
+      cursor: cursors.staleLegacyPresence, counts, path: "presence",
+      pageSize: COVERAGE_BUDGET_PER_CATEGORY + 1, budget: COVERAGE_BUDGET_PER_CATEGORY,
+      handle: async (uid, entry) => {
+        if (!UID_RE.test(uid) || !isPlainObject(entry)) { counts.kept += 1; return; }
+        if (entry.connections && Object.keys(entry.connections).length > 0) { counts.kept += 1; return; }
+        if (freshPresenceAt(entry, now)) { counts.kept += 1; return; }
+        const lastActive = validTs(entry.lastActive ?? entry.lastActiveAt);
+        if (!lastActive || lastActive > now - RETENTION_MS) { counts.kept += 1; return; }
+        const observedHash = sha256(entry);
+        const tx = await database.ref(`presence/${uid}`).transaction((curr) => (
+          curr && sha256(curr) === observedHash && (!curr.connections || !Object.keys(curr.connections).length) ? null : curr
+        ), undefined, false);
+        if (tx.committed && !tx.snapshot.exists()) counts.removed += 1;
+        else counts.kept += 1;
+      } }) }
   ];
   const nextCursors = {};
   for (const pass of passes) {

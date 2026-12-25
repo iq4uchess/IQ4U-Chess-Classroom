@@ -396,3 +396,60 @@ export const PLAY_TRAINING_CLOCK_CONTINUITY_DESIGN = Object.freeze({
   additiveFix: 'Add local tick path for non-room games without changing room authority; reconcile restored running clocks on continue.',
   integrationPhase: 6,
 });
+
+export function resolveCompletedTurnForDecision({ visibleTurn = null, completedTurn = null } = {}) {
+  if (!visibleTurn) return completedTurn || null;
+  return completedTurn && completedTurn.turnKey === visibleTurn.turnKey ? completedTurn : null;
+}
+
+export function resolveCurrentTurnDecision({ visibleTurn = null, completedTurn = null } = {}) {
+  const presentedTurnKey = visibleTurn?.turnKey || completedTurn?.turnKey || null;
+  if (!presentedTurnKey) return null;
+  const visibleCompleted = visibleTurn?.completedTurn || null;
+  if (visibleCompleted?.turnKey === presentedTurnKey && visibleCompleted.decision) {
+    return visibleCompleted.decision;
+  }
+  if (visibleTurn?.turnKey === presentedTurnKey && visibleTurn.decision) {
+    return visibleTurn.decision;
+  }
+  return completedTurn?.turnKey === presentedTurnKey ? (completedTurn.decision || null) : null;
+}
+
+export function decisionBelongsToTurn({ turnKey = null, decisionTurnKey = null } = {}) {
+  if (!turnKey || !decisionTurnKey) return true;
+  return turnKey === decisionTurnKey;
+}
+
+export function resolveLatestDecision(candidates = []) {
+  for (const candidate of candidates || []) {
+    if (candidate && typeof candidate === 'object') return candidate;
+  }
+  return null;
+}
+
+export function getScoredRecordReplacementIndex(records = [], turnKey = null, pendingRecord = null) {
+  if (!turnKey || !Array.isArray(records)) return -1;
+  const index = records.findIndex((record) => record?.turnKey === turnKey);
+  if (index < 0) return -1;
+  if (pendingRecord && records[index] !== pendingRecord) return -1;
+  return index;
+}
+
+export function createLatestSnapshotWriter(writeSnapshot) {
+  let inFlight = false;
+  let pending = null;
+  const pump = async () => {
+    while (pending) {
+      const next = pending;
+      pending = null;
+      try { await writeSnapshot(next); } catch {}
+    }
+    inFlight = false;
+  };
+  return (snapshot) => {
+    pending = snapshot;
+    if (inFlight) return;
+    inFlight = true;
+    void pump();
+  };
+}

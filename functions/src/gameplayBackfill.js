@@ -110,6 +110,13 @@ export function planGameplayBackfillPage({ users = {}, liveBoards = {}, presence
     const preparedGames = {};
     for (const [gameId, source] of Object.entries(savedGames)) {
       let game = source;
+      if (source?.retentionSchemaVersion === 2) {
+        preparedGames[gameId] = game;
+        consider("savedPlayGames", gameId, uid, game);
+        const summary = summarizeAdminSavedGame(uid, gameId, game, board.updatedAt, board.email, board.label);
+        if (summary) compact[gameId] = summary;
+        continue;
+      }
       const validFinished = source?.status === "finished" && source?.finished === true;
       const actualCompletionAt = timestamp(source?.retentionLifecycleAt);
       const migrationTimestamp = timestamp(source?.retentionMigrationAt) || migrationAt;

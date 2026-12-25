@@ -1,5 +1,7 @@
 // Retention-only copies of the bounded RTDB record schemas. Keeping this
 // module independent avoids deploying the unrelated RTDB Management API.
+import { retentionRecordByteLength } from "./retentionLifecycle.js";
+
 const MAX_PLAY_INVITE_BYTES = 4 * 1024;
 const MAX_ANNOTATION_BYTES = 16 * 1024;
 const MAX_SAVED_GAME_BYTES = 512 * 1024;
@@ -115,11 +117,14 @@ export function isBoundedBoardAnnotation(value, scope, id) {
 }
 
 export function isBoundedSavedPlayGame(value, expectedGameId, { allowInvalidFen = false } = {}) {
-  const allowed = ["gameId", "startingFen", "status", "finished", "completedAt", "fen", "drawings", "source", "page",
-    "roomId", "lastMove", "lastSan", "lastUci", "moveHistory", "updatedAt", "scoresByPly", "email", "label", "result",
-    "trainingColor", "retentionSchemaVersion", "retentionBytes", "retentionLifecycleAt", "retentionMigrationAt", "retentionMigrationVersion", "startedAt"];
+  const allowed = ["gameId", "uid", "startingFen", "status", "finished", "completedAt", "leftAt", "expiresAt",
+    "fen", "moves", "legalPlies", "drawings", "source", "page", "roomId", "lastMove", "lastSan", "lastUci",
+    "moveHistory", "updatedAt", "scoresByPly", "email", "label", "result", "trainingColor",
+    "retentionSchemaVersion", "retentionBytes", "retentionHash", "retentionLifecycleAt", "retentionMigrationAt",
+    "retentionMigrationVersion", "startedAt"];
   if (!isPlainObject(value) || Object.keys(value).some((key) => !allowed.includes(key))) return false;
   if (value.gameId !== undefined && value.gameId !== expectedGameId) return false;
+  if (value.uid !== undefined && !UID.test(String(value.uid))) return false;
   if (!SAVED_GAME_ID.test(expectedGameId || "") || expectedGameId === "." || expectedGameId === ".."
     || (!allowInvalidFen && !boundedString(value.fen, 200, 200))
     || (allowInvalidFen && value.fen != null && typeof value.fen !== "string")
@@ -128,13 +133,24 @@ export function isBoundedSavedPlayGame(value, expectedGameId, { allowInvalidFen 
     || !validTimestamp(Number(value.updatedAt || 0))) return false;
   if (value.startingFen != null && !boundedString(value.startingFen, 200, 200)) return false;
   if (value.completedAt != null && !validTimestamp(Number(value.completedAt))) return false;
+  if (value.leftAt != null && !validTimestamp(Number(value.leftAt))) return false;
+  if (value.expiresAt != null && !validTimestamp(Number(value.expiresAt))) return false;
   if (value.retentionLifecycleAt !== undefined && !validTimestamp(Number(value.retentionLifecycleAt))) return false;
   if (value.startedAt !== undefined && !validTimestamp(Number(value.startedAt))) return false;
   if (value.retentionMigrationAt !== undefined && !validTimestamp(Number(value.retentionMigrationAt))) return false;
   if (value.retentionMigrationVersion !== undefined && value.retentionMigrationVersion !== 1) return false;
-  if (value.retentionSchemaVersion !== undefined && value.retentionSchemaVersion !== 1) return false;
+  if (value.retentionSchemaVersion !== undefined && ![1, 2].includes(value.retentionSchemaVersion)) return false;
+  if (value.retentionHash !== undefined && !HASH.test(String(value.retentionHash))) return false;
   if (value.retentionBytes !== undefined && (!Number.isSafeInteger(value.retentionBytes)
     || value.retentionBytes < 0 || value.retentionBytes > 400 * 1024)) return false;
+  if (value.legalPlies !== undefined && (!Number.isInteger(value.legalPlies) || value.legalPlies < 0 || value.legalPlies > 500)) return false;
+  if (value.moves !== undefined) {
+    if (typeof value.moves === "string") {
+      if (Buffer.byteLength(value.moves, "utf8") > 8 * 1024 || /[\u0000-\u001f\u007f]/u.test(value.moves)) return false;
+    } else if (Array.isArray(value.moves)) {
+      if (value.moves.length > 500 || value.moves.some((token) => typeof token !== "string" || token.length > 16)) return false;
+    } else return false;
+  }
   if (value.roomId != null && !boundedString(value.roomId, 128, 128)) return false;
   if (value.source != null && !boundedString(value.source, 32, 32)) return false;
   if (value.page != null && !boundedString(value.page, 32, 32)) return false;
@@ -156,14 +172,35 @@ export function isBoundedSavedPlayGame(value, expectedGameId, { allowInvalidFen 
     if (!entries || entries.length > 500 || (Array.isArray(scores) && scores.length > 500)
       || entries.some(([key, score]) => !SAFE_KEY.test(key) || !isPlainObject(score) || byteLength(score) > 1_024)) return false;
   }
-  return byteLength(value) <= MAX_SAVED_GAME_BYTES;
+  return retentionRecordByteLength(value) <= MAX_SAVED_GAME_BYTES;
 }
 
 export function isShellSavedRecord(value) {
-  const allowed = ["trainingColor", "gameId", "retentionSchemaVersion", "retentionBytes",
-    "retentionMigrationAt", "retentionMigrationVersion", "retentionLifecycleAt", "startedAt", "scoresByPly"];
+  const allowed = ["trainingColor", "gameId", "uid", "retentionSchemaVersion", "retentionBytes", "retentionHash",
+    "retentionMigrationAt", "retentionMigrationVersion", "retentionLifecycleAt", "startedAt", "scoresByPly", "leftAt", "expiresAt"];
   return isPlainObject(value) && value.status === undefined && value.finished === undefined
-    && value.fen === undefined && Object.keys(value).every((key) => allowed.includes(key));
+    && value.fen === undefined && value.moves === undefined && Object.keys(value).every((key) => allowed.includes(key));
+}
+
+export function isBoundedTacticsReview(value, expectedAttemptId = value?.attemptId) {
+  const allowed = ["attemptId", "uid", "puzzleId", "rating", "startingFen", "moves", "result", "score",
+    "completedAt", "retentionLifecycleAt", "expiresAt", "retentionGeneration", "retentionSchemaVersion",
+    "retentionHash", "retentionBytes"];
+  if (!isPlainObject(value) || Object.keys(value).some((key) => !allowed.includes(key))) return false;
+  if (!SAFE_KEY.test(String(expectedAttemptId || "")) || value.attemptId !== expectedAttemptId) return false;
+  if (!UID.test(String(value.uid || "")) || !boundedString(value.puzzleId, 128, 128)) return false;
+  if (value.rating !== undefined && !boundedString(String(value.rating), 32, 32)) return false;
+  if (!boundedString(value.startingFen, 200, 200)) return false;
+  if (value.moves !== undefined && (typeof value.moves !== "string" || Buffer.byteLength(value.moves, "utf8") > 2 * 1024)) return false;
+  if (!["solved", "failed", "resigned"].includes(value.result)) return false;
+  if (!isPlainObject(value.score) || Object.keys(value.score).some((k) => !["solvedDelta", "incorrectDelta", "incorrectAttempts", "accuracy"].includes(k))) return false;
+  if (!validTimestamp(value.completedAt) || !validTimestamp(value.retentionLifecycleAt)) return false;
+  if (value.expiresAt !== undefined && !validTimestamp(value.expiresAt)) return false;
+  if (!SAFE_KEY.test(String(value.retentionGeneration || "")) || value.retentionSchemaVersion !== 1) return false;
+  if (value.retentionHash !== undefined && !HASH.test(String(value.retentionHash))) return false;
+  if (value.retentionBytes !== undefined && (!Number.isSafeInteger(value.retentionBytes)
+    || value.retentionBytes < 0 || value.retentionBytes > 16 * 1024)) return false;
+  return byteLength(value) <= 16 * 1024;
 }
 
 export function isBoundedChallenge(value, expectedSenderUid = value?.from) {

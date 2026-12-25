@@ -77,10 +77,11 @@ There is no `test` script, no lint, and no typecheck in `package.json`. See `tes
 ```
 npm run deploy          # predeploy builds, then `firebase deploy`
 npm run deploy:hosting  # builds first, then firebase deploy --only hosting
-npm run deploy:gh       # gh-pages -d dist  (does NOT build first)
 ```
 
-`.firebaserc` is tracked intentionally so all team members deploy to the same project.
+GitHub is source control only; GitHub Pages publishing is disabled. Firebase is the
+exclusive production platform. Every production deploy requires explicit owner approval
+for the verified source and scope. See `docs/ops/DEPLOY.md`.
 
 ## Firebase feature checklist
 
