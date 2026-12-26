@@ -52,7 +52,7 @@ abort or refuse that part of the task.
    deploys Firebase. Testing and validation workflows may run without production credentials or
    deploy permissions. Firebase is the only production hosting/backend/database platform, and
    every Firebase production deployment requires explicit owner approval for that deployment
-   before any deploy command is run. A commit, push, merge, release tag, or passing CI is not
+   before any deploy command is run. A commit, push, merge, release tag, or passing CI is not
 8. **Run the history-aware privacy gate before push.** `npm run check:prepush-privacy` must
    pass for every outgoing commit. Keep local Git hook configuration pointed at `.githooks` so
    ordinary pushes run the same check automatically. Do not bypass a finding with a later deletion commit.
