@@ -1,9 +1,9 @@
 Module: Admin
 Document: Architecture
 Version: 1.5
-Last Updated: 2026-12-09
-Last Verified: 2026-12-09
-Verified Against: working-tree source
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 2 working-tree changes and relevant regression checks
 Lifecycle: Current
 Priority: 1
 Related Documents: README.md, FILE-MAP.md, WIRING.md, DATA-FLOW.md, STATE-OWNERSHIP.md, EVENT-FLOW.md, DEBUG-GUIDE.md, GLOSSARY.md, ../ARCHITECTURE.md, engine/UCI-PROTOCOL.md
@@ -53,6 +53,8 @@ is not inserted as a player participant. Play joins these Admin matches through 
   labels prefer the index and only fall back to a platform-admin-only
   `listAuthorizationAccountsCallable` request when the index label is missing; labels show the email
   prefix and retain Finished/Left state. Non-platform admins do not request the full account directory.
+  Training-color fallback from the live session is accepted only if its `gameId` matches the
+  selected saved game (`BoardCard.jsx`); otherwise saved-game score data supplies the inference.
 - Presence child events are coalesced: `listenAdminPresence` batches `onChildAdded/Changed/Removed`
   into a single ~50 ms fallback publish instead of rebuilding the online list per event. The lazily
   created history-normalization worker is terminated on Admin unmount (`useEngineTeardown`) and

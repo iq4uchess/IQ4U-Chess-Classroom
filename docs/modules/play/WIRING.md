@@ -1,9 +1,9 @@
 Module: Play
 Document: Wiring
 Version: 1.47
-Last Updated: 2026-11-23
-Last Verified: 2026-11-23
-Verified Against: working-tree source
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Parent SHA (phase SVC5 baseline): 5903768f50287ec7fd22e3ec5e759359f4808c39
 Lifecycle: Current
 Priority: 2
@@ -311,6 +311,11 @@ Notes for anyone changing this:
   `getRoomMovePermission` in `../utils/playRoomPerm.js`, reached through the zero-argument
   wrapper in `play.jsx`; `updateGround` reads `.allowed` (real map vs `new Map()`) and
   `.color` (`movable.color`, falling back to `"both"`), exactly as before.
+
+## Retention and Board Controls Lock wiring
+
+- `finalizePreviousPlayGameCall` and `saveFinalGameScoresCall` in `src/services/playTrainingService.js` call their authenticated Functions. The server validates local-game lifecycle and delayed-score writes before persisting compact review data.
+- `usePlayBoardControlsLock` subscribes to the session-scoped `boardControlsLocks/{uid}` projection and keeps the Board Controls Lock state in sync.
 
 ## Related Documents
 

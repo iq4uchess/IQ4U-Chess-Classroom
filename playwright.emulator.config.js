@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
+  outputDir: process.env.E2E_ARTIFACT_DIR || "test-results",
   testDir: "./tests",
   testMatch: process.env.E2E_TEST_FILES
     ? process.env.E2E_TEST_FILES.split(",").map((file) => file.trim()).filter(Boolean)

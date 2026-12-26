@@ -1,9 +1,9 @@
 Module: Tactics
 Document: Wiring
 Version: 1.2
-Last Updated: 2026-08-12
-Last Verified: 2026-08-12
-Verified Against: 0e4d373fba933c20dce5884545addd0794260179
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Lifecycle: Current
 Priority: 2
 Related Documents: README.md, ARCHITECTURE.md, FILE-MAP.md, DATA-FLOW.md, EVENT-FLOW.md, ../ARCHITECTURE.md, firebase/SCHEMA.md, engine/UCI-PROTOCOL.md
@@ -34,6 +34,12 @@ Owner: Docs System
 - `boardAnnotations/students/{uid}` — writes from `useTacticsBoardInit.js`; `BoardAnnotationSync` listens in `TacticsLayout`. Admin and Play use the same student-scoped annotation channel.
 - `profiles/{uid}/puzzleStats` — `updateProfilePuzzleStats` (`useTacticsStats.js`, `firebase.js:716`); read at `useTacticsLifetimeSeed.js:62`.
 - `answerLocks/{uid}` — `listenAnswerLock` (`useTacticsAnswerLock.js:75`).
+
+## Recent Firebase paths
+
+- `users/{uid}/tacticsReview/{attemptId}` and `adminWatchIndex/tacticsReviews/{uid}/{attemptId}` hold compact expiring attempts and Admin selector summaries, submitted through `recordTacticsReviewCallable` (`src/services/playTrainingService.js`, `src/hooks/tactics/useTacticsStats.js`, `functions/src/tacticsReview.js`).
+- `boardControlsLocks/{uid}` is subscribed through `useTacticsBoardControlsLock` and the shared `useRealtimeBoardControlsLock` hook; Board Size stays accessible.
+- `liveBoards/{uid}` transient fields are cleared on unmount by `useTacticsUnmountCleanup.js`.
 
 ## Engine hooks
 

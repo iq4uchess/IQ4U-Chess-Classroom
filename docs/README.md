@@ -1,9 +1,9 @@
 Module: Root
 Document: README
 Version: 1.34
-Last Updated: 2026-11-29
-Last Verified: 2026-11-29
-Verified Against: 0e4d373fba933c20dce5884545addd0794260179
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Parent SHA (phase SVC4 baseline): 69b706a5b9d104f8edc28e543d4a38a1a566d639
 Lifecycle: Current
 Priority: 1
@@ -13,7 +13,8 @@ Owner: Docs System
 # IQ4U Chess Lessons — Documentation Index
 
 This is the single entry point for the project knowledge base. All human and AI
-assistants (Kilo, Claude, ChatGPT, Gemini, Continue) should start here, then follow
+assistants (Codex, Kilo, Claude, ChatGPT, Copilot, Gemini, Continue, Antigravity) should
+start here, then follow
 `AI/AI-WORKFLOW.md`.
 
 ## What this project is
@@ -91,6 +92,8 @@ documented in `ARCHITECTURE.md` (evidence: `package.json:18-25`, `src/App.jsx:5-
 | Plan or resume Play move scoring and mobile board gestures | `modules/play/AUTO-MOVE-SCORING-MOBILE-GESTURES-PLAN.md` |
 | AI task guardrails | `AI/AI-RULES.md` |
 | Set up the project | `GETTING-STARTED.md` |
+| Manage permanent, temporary and archived workspaces | `ops/WORKSPACE-MANAGEMENT.md` |
+| Review Phase 3 documentation reconciliation and GitHub preparation | `PHASE3-GITHUB-PREPARATION-REPORT.md` |
 | Find who owns a file | `CODE-OWNERSHIP.md` |
 | Look up a term | `GLOSSARY.md` |
 | Navigate by intent | `INDEX.md` |
@@ -112,3 +115,9 @@ Before modifying production code, an AI assistant MUST:
 - GLOSSARY.md
 - CODE-OWNERSHIP.md
 - GETTING-STARTED.md
+
+<!-- IQ4U-AI-MEMORY:START -->
+## AI continuity
+
+For shared tasks, checkpoints, handovers and recovery across assistants, see [`AI/CENTRALIZED-MEMORY.md`](AI/CENTRALIZED-MEMORY.md) and [`AI/AI-MEMORY-MIGRATION-REPORT.md`](AI/AI-MEMORY-MIGRATION-REPORT.md).
+<!-- IQ4U-AI-MEMORY:END -->

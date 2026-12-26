@@ -1,9 +1,9 @@
 Module: Admin
 Document: Data Flow
 Version: 2.3
-Last Updated: 2026-12-09
-Last Verified: 2026-12-09
-Verified Against: working-tree source
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Lifecycle: Current
 Priority: 3
 Related Documents: README.md, ARCHITECTURE.md, WIRING.md, STATE-OWNERSHIP.md, EVENT-FLOW.md, ../play/TRAINING.md, ../ARCHITECTURE.md, firebase/SCHEMA.md
@@ -29,6 +29,9 @@ Owner: Docs System
 - Archived/left Play games are read from `liveBoards/{uid}/savedPlayGames` (plus the latest
   `savedPlay` compatibility snapshot) and mirrored into the compact
   `adminWatchIndex/savedGames/{uid}/{gameId}` summaries (which now carry `email`/`label`).
+  The index carries `reviewExpiresAt`; `adminRealtime.js` filters finished/left reviews at
+  their 48-hour deadline. Compact v2 `moves`/`legalPlies` are reconstructed and normalized
+  by the history worker when a saved game is selected.
   `usePresenceState` prefers the index `email`/`label` for the offline selector label (email prefix,
   `Finished`/`Left` state) and only loads the authenticated account directory through
   `listAuthorizationAccounts` (platform-admin-only) when the index label is absent; it is not called
@@ -40,6 +43,14 @@ Owner: Docs System
   normalizes notation in the history worker. Late worker output is dropped unless the board's current
   FEN key still matches the record (`useAdminWatch.js`), so rapid switching cannot paint stale
   notation. The history worker is terminated on Admin unmount (`useEngineTeardown.js`).
+- Tactics attempts are written through `recordTacticsReviewCallable` to the expiring
+  `users/{uid}/tacticsReview/{attemptId}` record and compact
+  `adminWatchIndex/tacticsReviews/{uid}/{attemptId}` index. The selector exposes an
+  **Offline Tactics Reviews** group; `useAdminWatch` loads the selected review and `BoardCard`
+  renders its move replay. Permanent puzzle stats and lesson progress stay in their own paths.
+- Play training snapshots carry a `turnKey`; current-turn decision and score values are
+  mirrored together so a stale turn cannot be presented as the active decision
+  (`src/hooks/play/usePlayTraining.js`, `src/utils/adminWatchIndex.js`).
 
 ## Admin → Student (locks)
 

@@ -1,9 +1,9 @@
 Module: Root
 Document: Architecture
 Version: 1.5
-Last Updated: 2026-11-29
-Last Verified: 2026-11-29
-Verified Against: working-tree source
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Lifecycle: Current
 Priority: 1
 Related Documents: README.md, INDEX.md, modules/play/README.md, modules/admin/README.md, firebase/SCHEMA.md, engine/STOCKFISH.md, GLOSSARY.md, CODE-OWNERSHIP.md
@@ -67,6 +67,20 @@ Shared services:
   src/engine/maia/handlers/openingRules.js  (Play-only first-move pawn restriction)
   functions/src/matchLab.js  (authenticated Lichess proxy + encrypted token vault)
 ```
+
+## Phase 6 feature ownership map
+
+- Admin watch summaries and saved-game review: `src/services/adminRealtime.js`,
+  `src/hooks/useAdminWatch.js`, and `functions/src/adminWatchIndex.js`.
+- Tactics review records and Admin replay: `functions/src/tacticsReview.js`,
+  `src/services/playTrainingService.js`, and `src/components/admin/WatchSelector.jsx`.
+- Play training mirror and final saved-game scores: `src/hooks/play/usePlayTraining.js` and
+  `src/services/playTrainingService.js`.
+- Board Controls Lock subscriptions: `src/hooks/play/usePlayBoardControlsLock.js` and
+  `src/hooks/tactics/useTacticsBoardControlsLock.js`.
+
+Use `AI/PHASE6-REGRESSION-GUARDRAILS.md` and `tests/REGRESSION-REGISTRY.md` to map shared
+schema, callable, lock, retention and Admin-projection changes to their regression gates.
 
 ## Cross-cutting concerns
 

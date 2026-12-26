@@ -1,5 +1,10 @@
 # Codex to Kilo Code Handover
 
+> **Historical handover (2026-12-05 through 2026-12-25).** Its paths, test results,
+> deployment statements and pending actions describe dated work in preserved recovery
+> workspaces. The Phase 2 migration report and centralized current task are authoritative for
+> the permanent workspace and current status. Preserve this narrative as historical evidence.
+
 ## Latest approved release — Admin student sync (December 5, 2026)
 
 - The owner approved a targeted production Hosting deployment from `release-artifacts/full-app-candidate-20261205-clean`.
@@ -505,7 +510,7 @@ Unblocks `saveLessonProgress` / `getUserProgress` for owner-scoped access.
 
 ### Completed one-time production cleanup
 
-On December 5, 2026 at approximately 00:33 IST, the historical cleanup deleted 390 gameplay records and 46 references. All 436 paths were verified absent and permanent student data was preserved. Receipt: C:\Users\Arjun\AppData\Local\IQ4U\rtdb-game-cleanup-final-20261204T185955Z\apply-result.json. Do not repeat or replay this cleanup; its timestamp is not a future backfill prerequisite.
+On December 5, 2026 at approximately 00:33 IST, the historical cleanup deleted 390 gameplay records and 46 references. All 436 paths were verified absent and permanent student data was preserved. Receipt: %USERPROFILE%\AppData\Local\IQ4U\rtdb-game-cleanup-final-20261204T185955Z\apply-result.json. Do not repeat or replay this cleanup; its timestamp is not a future backfill prerequisite.
 
 ### Backfill/migration — DRY-RUN REPORT PRODUCED, SEPARATE APPROVAL REQUIRED
 

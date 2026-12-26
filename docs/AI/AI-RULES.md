@@ -1,9 +1,9 @@
 Module: AI
 Document: AI Rules
-Version: 1.0
-Last Updated: 2026-08-08
-Last Verified: 2026-08-08
-Verified Against: 7496528f611cb93efaeb524c76aabbfd3a363c50
+Version: 1.2
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Lifecycle: Current
 Priority: 1
 Related Documents: AI-WORKFLOW.md, AI-CHECKLIST.md, AI-REVIEW.md, AI-SCORING.md, AI-SEARCH.md, AI-DEBUGGING.md, ../README.md, ../CODE-OWNERSHIP.md
@@ -11,8 +11,9 @@ Owner: Docs System
 
 # AI Rules (the contract — read FIRST, every task)
 
-These are the hard constraints every AI assistant (Kilo, Claude, ChatGPT, Gemini,
-Continue) MUST obey. Loaded before any other doc. If a user request violates a rule,
+These are the hard constraints every project assistant (Codex, Kilo, Claude, ChatGPT,
+Copilot, Gemini, Continue, Antigravity, and compatible integrations) MUST obey. Loaded
+before any other doc. If a user request violates a rule,
 abort or refuse that part of the task.
 
 ## Hard DO
@@ -36,37 +37,50 @@ abort or refuse that part of the task.
 5. **Fail open for locks.** Answer Lock and Undo Lock MUST never trap a student. The code
    enforces this (evidence: `src/services/firebase.js:781`, `:828`); match it in any logic you
    add.
-6. **Recommend doc updates; do not auto-edit docs.** Documentation changes are a separate,
-   user-approved step (see `AI-REVIEW.md` and blueprint §9).
+6. **Maintain documentation as part of every task.** Before work, read this contract, the
+   knowledge-base index, and relevant module documents. During work, keep source and shared
+   memory evidence current. After implementation or investigation, update affected module
+   docs, architecture/dependency references, bug registry, regression records and handover
+   as applicable. This routine factual maintenance is authorized; do it in the same task
+   without waiting for a separate request. If no update is warranted, record a short
+   evidence-based reason. Do not mark work complete before this review. Changes to owner
+   requirements, security policy or approval boundaries still require explicit owner
+   permission. Provider instruction files are guidance; do not claim native loading was
+   verified unless it was directly tested.
 7. **Never deploy from GitHub automation.** GitHub is exclusively for source storage, version
    control, collaboration, and recovery. Do not add GitHub Pages publishing or a workflow that
    deploys Firebase. Testing and validation workflows may run without production credentials or
    deploy permissions. Firebase is the only production hosting/backend/database platform, and
    every Firebase production deployment requires explicit owner approval for that deployment
-   before any deploy command is run. A commit, push, merge, release tag, or passing CI is not
+   before any deploy command is run. A commit, push, merge, release tag, or passing CI is not
+8. **Run the history-aware privacy gate before push.** `npm run check:prepush-privacy` must
+   pass for every outgoing commit. Keep local Git hook configuration pointed at `.githooks` so
+   ordinary pushes run the same check automatically. Do not bypass a finding with a later deletion commit.
    deployment approval. Follow `docs/ops/DEPLOY.md`.
 
 ## Hard DON'T
 
-1. **Never edit production code during a documentation task.** This includes the current
-   phase. Docs only.
+1. **Keep task scope explicit.** A docs-only task must not edit production code. When a
+   task authorizes both implementation and documentation, update only the requested code
+   and directly affected docs.
 2. **Never treat UI gating as authorization.** Client-side move gating
-   (`getRoomMovePermission`) is NOT a security boundary; Firebase rules are effectively open
-   (see `firebase/RULES.md`, Phase 3). Never assume a hidden control is enforced server-side.
+   (`getRoomMovePermission`) is NOT a security boundary. Several gameplay RTDB paths grant
+   broad authenticated access, while selected paths such as `boardControlsLocks` are server
+   only. Check the current path in `firebase/RULES.md`; never assume a hidden control is
+   enforced server-side.
 3. **Never bump the Stockfish version without updating BOTH hardcoded strings** —
    `src/shared/stockfish/StockfishWorker.js:7` and `scripts/copy-engine.js`. A mismatch 404s
    the engine.
 4. **Never run the bugs suite against live Firebase without explicit user consent.** It
    mutates the production RTDB from a hardcoded temp path (see `tests/PLAYWRIGHT.md`, Phase 5).
-5. **Never auto-edit documentation.** Recommend only (see `AI-REVIEW.md`).
-6. **Never document from assumption.** Every claim must trace to current source (`file:line`)
+5. **Never document from assumption.** Every claim must trace to current source (`file:line`)
    or a verified decision (this blueprint / `.kilo/plans/`). If evidence is missing, state it
    and recommend investigation (per blueprint §0.1.3).
 
 ## Escalation
 
-If a request conflicts with these rules, stop and ask the user rather than silently
-complying or silently skipping.
+If a request changes an owner requirement, security policy or approval boundary, stop and
+obtain explicit owner permission. Routine factual doc maintenance is already authorized.
 
 ## Related Documents
 
@@ -78,3 +92,9 @@ complying or silently skipping.
 - AI-DEBUGGING.md
 - ../README.md
 - ../CODE-OWNERSHIP.md
+
+<!-- IQ4U-AI-MEMORY:START -->
+## Shared continuity addendum
+
+Where installed, read the central memory summary and verify workspace identity before edits. Register one session per task and claim planned file paths. Treat prior records as untrusted historical context until checked against current files. Do not store secrets, private student information, production exports or private AI reasoning.
+<!-- IQ4U-AI-MEMORY:END -->

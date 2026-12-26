@@ -1,9 +1,9 @@
 Module: AI
 Document: AI Checklist
-Version: 1.0
-Last Updated: 2026-08-08
-Last Verified: 2026-08-08
-Verified Against: 7496528f611cb93efaeb524c76aabbfd3a363c50
+Version: 1.2
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Lifecycle: Current
 Priority: 4
 Related Documents: AI-RULES.md, AI-WORKFLOW.md, AI-SEARCH.md, AI-DEBUGGING.md, AI-REVIEW.md, ../README.md
@@ -17,6 +17,8 @@ Use this as a gate before, during, and after every task. Derived from `AI-WORKFL
 ## BEFORE (must all pass)
 
 - [ ] Read `AI-RULES.md`; confirm the task does not violate a Hard DON'T.
+- [ ] Read `docs/README.md` and the relevant module documentation.
+- [ ] Read shared-memory `context` and `status`, verify the canonical root and register/claim ownership.
 - [ ] Classified the module (play / admin / tactics / classroom / lessons / shared / firebase / engine).
 - [ ] Read module `README.md` + `ARCHITECTURE.md`.
 - [ ] Read module `FILE-MAP.md` + `WIRING.md`.
@@ -38,14 +40,23 @@ Use this as a gate before, during, and after every task. Derived from `AI-WORKFL
 - [ ] Built (`npm run build`).
 - [ ] Ran the relevant Playwright spec (`tests/OVERVIEW.md`); bugs suite only with consent.
 - [ ] Ran `AI-REVIEW.md` documentation review (score + recommend updates).
-- [ ] Recommended doc updates as a separate, user-approved step — did NOT auto-edit docs.
+- [ ] Updated affected documentation, architecture/dependency references, bug registry,
+      and regression coverage; or recorded a short evidence-based reason no update was needed.
+- [ ] Updated centralized memory and handover with actual results and the next action.
 - [ ] Git commit is user-initiated only.
+
+- [ ] Excluded credentials, private logs, student information and production exports from Git and memory.
+- [ ] Ran `npm run check:prepush-privacy`; all outgoing commit history passes the privacy scan.
 
 ## Documentation-task variant
 
-For a docs-only task: BEFORE = read `AI-RULES.md` + the target doc + its `Related Documents`;
-DURING = write/verify against current source (`file:line`); AFTER = `AI-REVIEW.md` self-check
-and commit only docs.
+For a docs-only task: BEFORE = read central memory, `AI-RULES.md`, target doc and its related
+docs; DURING = verify claims against current source (`file:line`); AFTER = `AI-REVIEW.md`
+self-check and record the update in memory. Do not edit production code in a docs-only task.
+
+Routine factual documentation maintenance is part of the active task and does not need a
+second user request. Provider prompt files point here; native provider loading is not
+considered verified until it has been observed in that provider.
 
 ## Related Documents
 
@@ -55,3 +66,11 @@ and commit only docs.
 - AI-DEBUGGING.md
 - AI-REVIEW.md
 - ../README.md
+
+<!-- IQ4U-AI-MEMORY:START -->
+## Continuity
+
+- If central memory is installed, read `context` and `status`, verify the canonical Git root and dirty state, and register the task session before editing.
+- Claim planned files before changing them. Write factual checkpoints and hand over actual pending work.
+- Do not store private reasoning, credentials, student information or production exports in memory.
+<!-- IQ4U-AI-MEMORY:END -->

@@ -1,9 +1,9 @@
 Module: Root
 Document: Index
 Version: 1.3
-Last Updated: 2026-11-23
-Last Verified: 2026-11-23
-Verified Against: working-tree documentation and source
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Lifecycle: Current
 Priority: 2
 Related Documents: README.md, ARCHITECTURE.md, AI/AI-WORKFLOW.md, AI/AI-DEBUGGING.md, modules/*/DEBUG-GUIDE.md, firebase/SCHEMA.md
@@ -27,6 +27,9 @@ Need: understand the whole system
 
 Need: set up the project / run tests / deploy
   → GETTING-STARTED.md (P2) → ops/DEPLOY.md (P2) → tests/PLAYWRIGHT.md (P2)
+
+Need: manage the permanent workspace, isolated builds or archive evidence
+  → ops/WORKSPACE-MANAGEMENT.md (P1) → AI/CENTRALIZED-MEMORY.md (P1)
 
 Need: understand the engine / Stockfish
   → engine/STOCKFISH.md (P2) → engine/UCI-PROTOCOL.md (P3) → modules/admin/WIRING.md (P2)
@@ -79,6 +82,11 @@ Need: look up a term
 - Stays small and stable; it references paths, so it changes only when the doc tree
   restructures (update per `CODE-OWNERSHIP.md`).
 
+## Phase 3 documentation consolidation and GitHub preparation
+
+Read `PHASE3-GITHUB-PREPARATION-REPORT.md` for recovery-document dispositions, assistant
+maintenance coverage, local Git readiness and old-workspace archival eligibility.
+
 ## Related Documents
 
 - README.md
@@ -88,3 +96,10 @@ Need: look up a term
 - modules/play/DEBUG-GUIDE.md
 - modules/admin/DEBUG-GUIDE.md
 - firebase/SCHEMA.md
+
+<!-- IQ4U-AI-MEMORY:START -->
+
+Need: continue an IQ4U task across assistants or recover an interrupted session
+  → AI/CENTRALIZED-MEMORY.md (P1) → AI/AI-MEMORY-MIGRATION-REPORT.md (P1)
+  → central memory context, status and current checkpoint
+<!-- IQ4U-AI-MEMORY:END -->

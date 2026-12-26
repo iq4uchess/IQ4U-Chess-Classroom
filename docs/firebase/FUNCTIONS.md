@@ -1,9 +1,9 @@
-﻿Module: Firebase
+Module: Firebase
 Document: Functions
 Version: 1.4
-Last Updated: 2026-12-09
-Last Verified: 2026-12-09
-Verified Against: working-tree source
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Lifecycle: Current
 Priority: 2
 Related Documents: SCHEMA.md, RULES.md, ../ARCHITECTURE.md, ../CODE-OWNERSHIP.md, ../INDEX.md
@@ -116,13 +116,19 @@ ordinary Play challenge/invite flow.
 | Function | Trigger | Purpose |
 |---|---|---|
 | `setTeacherAssignmentCallable` | callable | Update a teacher/student assignment through the authorization service. |
-| `setTeacherControlCallable` | callable | Teacher/platform-admin request for undo, answer or board-controls lock; writes the legacy boolean projection and an idempotency receipt. |
+| `setTeacherControlCallable` | callable | Teacher/platform-admin request for Undo/Answer boolean projections or the server-owned session-scoped Board Controls Lock; records an idempotency receipt. |
+| `setTeacherWatchCallable` | callable | Enable or disable an authorized watch lease and synchronize its generation/expiry to an owned Board Controls Lock. |
+| `removeEmptyPresenceAfterDisconnect` | RTDB trigger | Remove an empty presence record and release server-owned Board Controls Locks for the disconnected admin. |
 | `claimTeachingSessionCallable`, `requestCoTeacherCallable`, `decideCoTeacherCallable`, `revokeSessionMemberCallable`, `endTeachingSessionCallable` | callable | Manage a student's teaching session, co-teacher membership and generation-scoped view access; ending a session clears locks, annotations and active live-board/watch-index projections. |
 | `onStudentLiveBoardWritten` | RTDB trigger | Reconcile the compact student watch index and publish current assigned teacher views. |
 | authorization history cleanup | scheduled management cleanup | Prune expired control/session receipts and audit history. |
+| `finalizePreviousPlayGameCallable` | callable | Enforce the local-game lifecycle and compact review contract, including the 30-ply LEFT rule. |
+| `saveFinalGameScoresCallable` | callable | Save delayed final Stockfish scores while rejecting deleted or fenced records. |
+| `recordTacticsReviewCallable` | callable | Store compact expiring Tactics reviews and their Admin index summaries. |
 
-These functions use Admin SDK writes to server-owned authorization/session paths. Student-facing
-lock nodes retain their existing RTDB rules (see `RULES.md`).
+These functions use Admin SDK writes to server-owned authorization/session paths. Board Controls
+Lock writes are denied to RTDB clients; legacy Undo/Answer lock nodes retain broader rules (see
+`RULES.md`).
 
 ## Server-side AI Match Lab Functions
 

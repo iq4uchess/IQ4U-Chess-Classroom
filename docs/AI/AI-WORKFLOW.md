@@ -1,9 +1,9 @@
 Module: AI
 Document: AI Workflow
-Version: 1.0
-Last Updated: 2026-08-08
-Last Verified: 2026-08-08
-Verified Against: 7496528f611cb93efaeb524c76aabbfd3a363c50
+Version: 1.2
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Lifecycle: Current
 Priority: 1
 Related Documents: AI-RULES.md, AI-CHECKLIST.md, AI-SEARCH.md, AI-DEBUGGING.md, AI-REVIEW.md, AI-SCORING.md, ../README.md, ../INDEX.md
@@ -11,8 +11,8 @@ Owner: Docs System
 
 # AI Workflow (end-to-end task flow)
 
-This is the canonical flow for Codex, Kilo, Copilot, Gemini, Antigravity, and other
-project assistants. It bakes in the blueprint's
+This is the canonical flow for Codex, Kilo, Claude, ChatGPT, Copilot, Gemini, Continue,
+Antigravity, and other project assistants. It bakes in the blueprint's
 "read docs first, then code" principle (blueprint §4).
 
 ```
@@ -44,11 +44,15 @@ Build                      (npm run build / vite)
   ↓
 Runtime Verification       (Playwright per tests/OVERVIEW.md; bugs suite ONLY w/ consent)
   ↓
-Documentation Review       (AI-REVIEW.md: score + recommend doc updates)
+Documentation Review       (AI-REVIEW.md: validate changed and dependent docs)
   ↓
-Update Requested Docs      (otherwise list evidence-based recommendations)
+Update Affected Docs       (routine factual maintenance is authorized)
+  ↓
+Update memory and handover (record evidence, failures and actual next action)
   ↓
 Git Commit                 (user-initiated only)
+  ↓
+Pre-push Privacy Check     (all outgoing commit history)
   ↓
 Finish
 ```
@@ -58,7 +62,10 @@ Finish
 - Explicit "Read AI-RULES first / abort if violated" gate.
 - "Classify module" gate so the right docs are loaded.
 - "Search before scan" — grep via `AI-SEARCH.md` before opening files.
-- "Update only requested docs" — otherwise list evidence-based recommendations.
+- Before: read AI-RULES.md, the knowledge-base index and the relevant module documents.
+- During: verify facts against source and maintain the shared task/checkpoint record.
+- After: update affected documentation, regression records and handover in the same task.
+- Routine factual updates are authorized. Record an evidence-based reason if no update is needed.
 
 ## Phase 6 permanent regression gate
 
@@ -75,7 +82,20 @@ Record actual PASS/FAIL/SKIPPED results and exit codes in the active permanent
 checkpoint. Never treat a dirty-tree release block as a reason to discard user
 changes. Never run the production Bugs suite as part of the isolated command.
 Post-deployment checks remain read-only Phase 7 work and require deployment
-authorization.
+authorization. Each production Firebase deployment requires fresh explicit owner approval
+before any deployment command.
+
+## Automatic documentation maintenance contract
+
+All project assistants must apply the same three-stage maintenance flow:
+
+1. **Before work:** verify the canonical Git root and read central memory context and status; read docs/AI/AI-RULES.md, docs/README.md, and the relevant module docs.
+2. **During work:** claim planned files where shared memory is installed, verify factual claims against source, and checkpoint meaningful changes or failures.
+3. **After work:** use AI-REVIEW.md; update affected docs, bug/regression records and handover; record actual verification evidence and the next action. Routine factual updates are part of the authorized task. Never include private logs, credentials, student information or production exports in repository or shared memory.
+
+Repository provider instruction files route assistants to this contract. Their presence does not prove a provider loaded the file; provider-native loading remains unverified unless tested in that provider.
+
+Before pushing, run `npm run check:prepush-privacy`. The `.githooks/pre-push` hook runs the same check against `origin/main`; it scans each outgoing commit for personal home paths, credential patterns, authentication state, private AI records and production data/export artifacts. The hook fails closed if its base ref cannot be inspected. Keep local hook configuration pointed at `.githooks` for automatic enforcement.
 
 ## Permanent deployment boundary
 
@@ -120,3 +140,9 @@ Cross-module work adds an upstream hop: before the module README, read `docs/REA
 - AI-SCORING.md
 - ../README.md
 - ../INDEX.md
+
+<!-- IQ4U-AI-MEMORY:START -->
+## Shared memory and session ownership
+
+When `F:\AI-WORKSPACE` is installed, read the central `context` and `status` summary, verify the registered Git root and dirty paths, and register a task session before editing. Claim each planned file with `claim-file`. Record actual milestones, test outcomes, blockers and handover next actions. Repository `docs/` remain authoritative for project rules. Imported records are historical until reconciled with the working tree.
+<!-- IQ4U-AI-MEMORY:END -->

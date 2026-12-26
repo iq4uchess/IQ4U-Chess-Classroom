@@ -1,9 +1,9 @@
 Module: AI
 Document: Phase 6 Regression Guardrails
-Version: 1.0
-Last Updated: 2026-12-24
-Last Verified: working-tree source
-Verified Against: Phase 1 implementation plan, current source, and registered tests
+Version: 1.1
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 2 working-tree changes and relevant regression checks
 Lifecycle: Current
 Priority: 1
 Related Documents: AI-RULES.md, AI-WORKFLOW.md, AI-CHECKLIST.md, ../PHASE1-IMPLEMENTATION-PLAN.md, ../ARCHITECTURE.md, ../firebase/SCHEMA.md, ../tests/REGRESSION-REGISTRY.md
@@ -30,8 +30,10 @@ tests, disables scheduled retention deletion, and writes the build to a temporar
 directory. It does not deploy or write production data. It runs client/Functions
 unit tests, the Auth+RTDB+Functions matrix, authenticated Student/Admin browser
 Training/history browser tests, annotation sync and clear tests in fresh
-emulator sessions, the integrity gate, and a Vite production build under the
-ignored `.phase6-regression-tmp/` directory on the workspace volume. Separate
+emulator sessions, the integrity gate, and a Vite production build under a
+unique `F:\IQ4U-Temporary\runs\phase6-*` directory. The run metadata records
+purpose, task attribution, source commit, start time and cleanup eligibility.
+Temporary run records are not automatically deleted. Separate
 browser sessions prevent cross-suite account and asynchronous mirror state from
 leaking between Training and annotation scenarios. Admin Reset BUG-06 is
 reported **SKIPPED / OPEN / DEFERRED**. The runner prints

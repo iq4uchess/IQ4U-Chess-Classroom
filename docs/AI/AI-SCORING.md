@@ -1,9 +1,9 @@
 Module: AI
 Document: AI Scoring
-Version: 1.0
-Last Updated: 2026-08-08
-Last Verified: 2026-08-08
-Verified Against: 7496528f611cb93efaeb524c76aabbfd3a363c50
+Version: 1.1
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 2 working-tree changes and relevant regression checks
 Lifecycle: Current
 Priority: 4
 Related Documents: AI-REVIEW.md, AI-RULES.md, AI-WORKFLOW.md, ../README.md, ../ARCHITECTURE.md
@@ -12,7 +12,7 @@ Owner: Docs System
 # AI Scoring (documentation quality system)
 
 After every task, score the doc set 0–100 per dimension and report the lowest. This drives
-the "recommend doc updates" step in `AI-WORKFLOW.md` and the lifecycle transitions in
+the documentation maintenance step in `AI-WORKFLOW.md` and the lifecycle transitions in
 blueprint §16.
 
 ## Metrics

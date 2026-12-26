@@ -1,15 +1,20 @@
 Module: Tests
 Document: OVERVIEW
 Version: 1.1
-Last Updated: 2026-11-23
-Last Verified: 2026-11-23
-Verified Against: working-tree source
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Lifecycle: Current
 Priority: 4
 Related Documents: PLAYWRIGHT.md, LOCAL-TOOLS.md, ../README.md, ../INDEX.md, ../AI/AI-DEBUGGING.md, ../engine/STOCKFISH.md
 Owner: Docs System
 
 # Tests — Overview
+
+For the permanent regression suite and change-impact mapping, run
+`npm run test:regressions:phase6` and consult `REGRESSION-REGISTRY.md`. The isolated
+command uses Auth, RTDB, and Functions emulators and excludes the production `tests/bugs/`
+suite.
 
 ## Inventory (35 spec files)
 

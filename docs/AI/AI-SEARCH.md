@@ -1,9 +1,9 @@
 Module: AI
 Document: AI Search
 Version: 1.1
-Last Updated: 2026-11-25
-Last Verified: 2026-11-25
-Verified Against: 7496528f611cb93efaeb524c76aabbfd3a363c50
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 2 working-tree changes and relevant regression checks
 Lifecycle: Current
 Priority: 2
 Related Documents: AI-WORKFLOW.md, AI-DEBUGGING.md, ../README.md, ../INDEX.md, ../CODE-OWNERSHIP.md, firebase/SCHEMA.md
@@ -67,3 +67,9 @@ grep -rn "id: \"lesson-<n>\"" src/lessons
 - ../INDEX.md
 - ../CODE-OWNERSHIP.md
 - firebase/SCHEMA.md
+
+<!-- IQ4U-AI-MEMORY:START -->
+## Shared memory and recovery
+
+For cross-assistant task ownership, checkpoints, handovers, file claims and recovery, read [`CENTRALIZED-MEMORY.md`](CENTRALIZED-MEMORY.md) and [`AI-MEMORY-MIGRATION-REPORT.md`](AI-MEMORY-MIGRATION-REPORT.md). The PowerShell implementation and isolated fixture verifier live in `scripts/ai-memory/`.
+<!-- IQ4U-AI-MEMORY:END -->

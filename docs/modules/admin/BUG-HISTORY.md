@@ -1,9 +1,9 @@
 Module: Admin
 Document: Bug History
-Version: 1.1
-Last Updated: 2026-08-08
-Last Verified: 2026-08-08
-Verified Against: 57a2e9c7f5e06bdd3be92d62abdecf46ef96b5ba
+Version: 1.2
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 2 Admin source and regression checks
 Lifecycle: Current
 Priority: 4
 Related Documents: README.md, DEBUG-GUIDE.md, CHANGE-IMPACT.md, ../ARCHITECTURE.md, ../INDEX.md, ../../tests/multipv.spec.js, ../../tests/bugs/admin-analysis-regressions.spec.js
@@ -18,6 +18,17 @@ anchors below point at the refactored hooks under `src/hooks/` and were re-verif
 `57a2e9c`. A repo-wide grep confirms the behaviors still exist in the new code.
 
 ## Confirmed Bugs
+
+### Resolved - offline saved-game selection ReferenceError (2026-12-26)
+- **Symptom:** Opening an offline saved game on Admin could throw
+  `savedGameMatchesLiveSession is not defined` during render and leave the page blank.
+- **Cause:** The training-color fallback referenced the live-session match flag without a
+  declaration in the board render path.
+- **Fix:** `BoardCard.jsx:107-109` derives the flag from the selected saved-game ID and the
+  live session's `gameId`; the live session's training color is used only when both IDs match.
+- **Regression coverage:** `tests/phase6-regression-contract.test.js:43-46` protects the
+  declaration and guarded fallback. The Phase 6 browser and build groups passed on 2026-12-26.
+- **Status:** Resolved in the new permanent workspace; no production deployment was run.
 
 ### A2 — Engine created without `isready` handshake
 - **Date:** 2026-07-10 (QA_REPORT §1 Bug 2)

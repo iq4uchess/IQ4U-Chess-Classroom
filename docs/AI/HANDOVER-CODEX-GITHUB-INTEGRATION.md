@@ -1,5 +1,7 @@
 # Codex GitHub Integration Handover
 
+> Historical handover - 2026-12-25. This records the former integration workspace and its Git history. The permanent development root is now F:\VS Code\IQ4U-Chess-Classroom; do not use this handover as current workspace state.
+
 Last updated: 2026-12-25
 
 ## Authoritative source and branch
@@ -112,6 +114,6 @@ Admin Reset BUG-06 remain deferred.
 
 - PR #3 (`codex/github-integration-phase6-20261225` ? `main`) merged normally at `d09d0483c93b82a5a4de9ad925d23e3112d9b425`. Its merge commit parents are remote `main` `90b9de1ee3b907ce074430d71549265ab6475a8d` and source branch `0c873165aaa1b555d82b6d195c4da8a06c581f5e`; both histories remain intact.
 - The complete GitHub main tree has 891 entries and includes app, Functions, Rules, lockfiles, Stockfish worker/WASM assets and checksum manifest, and Maia model/checksum assets. `.github/workflows/deploy-pages.yml` is absent.
-- Post-merge investigation found GitHub Pages had still been configured in legacy mode at `main` root. Its internal dynamic `pages-build-deployment` run succeeded for the merge at `2026-12-25T13:37:25Z`ñ`13:38:25Z`. This was an automatic GitHub Pages publication; it must not be reported as ìno deployment occurred.î
+- Post-merge investigation found GitHub Pages had still been configured in legacy mode at `main` root. Its internal dynamic `pages-build-deployment` run succeeded for the merge at `2026-12-25T13:37:25Z`‚Äì`13:38:25Z`. This was an automatic GitHub Pages publication; it must not be reported as ‚Äúno deployment occurred.‚Äù
 - Disabled the GitHub Pages site through the repository API (HTTP 204). The Pages API and public Pages URL now return 404. No Firebase deployment or Firebase configuration operation occurred. GitHub's internal dynamic workflow record remains listed; disabling that record through the workflow API returned HTTP 422, but no Pages site is configured and no Pages publishing workflow file exists in source.
 - GitGuardian reported one generic-password match in the emulator Playwright runner. Review confirmed the string is generated from a random UUID at runtime for temporary Auth Emulator accounts only, not a production or static credential. The finding is documented in PR #3.

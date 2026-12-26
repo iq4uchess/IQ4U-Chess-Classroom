@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -12,10 +12,23 @@ if (process.env.GCLOUD_PROJECT && process.env.GCLOUD_PROJECT !== PROJECT) {
   throw new Error(`Refusing Phase 6 emulator regression run with GCLOUD_PROJECT=${process.env.GCLOUD_PROJECT}.`);
 }
 
-const logDir = path.join(root, ".phase6-regression-tmp");
+const temporaryRoot = path.resolve(process.env.IQ4U_TEMP_ROOT || "F:/IQ4U-Temporary");
+const runId = `phase6-${new Date().toISOString().replaceAll(":", "-")}-${process.pid}`;
+const logDir = path.join(temporaryRoot, "runs", runId);
+if (!logDir.startsWith(`${temporaryRoot}${path.sep}`)) throw new Error("Refusing a Phase 6 run path outside IQ4U_TEMP_ROOT.");
 mkdirSync(logDir, { recursive: true });
 const runtimeTemp = path.join(logDir, "runtime-temp");
 mkdirSync(runtimeTemp, { recursive: true });
+writeFileSync(path.join(logDir, "run.json"), `${JSON.stringify({
+  runId,
+  purpose: "Isolated Phase 6 regression suites and production build",
+  ownerTask: process.env.IQ4U_TASK_ID || "unattributed",
+  sourceRoot: root,
+  sourceCommit: process.env.IQ4U_SOURCE_COMMIT || "unrecorded",
+  startedAt: new Date().toISOString(),
+  temporaryRoot,
+  cleanupEligibility: "Task-owned run artifacts; eligible for later cleanup after the result is recorded and no process is using them. No automatic deletion."
+}, null, 2)}\n`, "utf8");
 const safeEnv = {
   ...process.env,
   TEMP: runtimeTemp,
@@ -23,6 +36,9 @@ const safeEnv = {
   GCLOUD_PROJECT: PROJECT,
   RTDB_EMULATOR_NAMESPACE: `${PROJECT}-default-rtdb`
 };
+safeEnv.IQ4U_TEMP_ROOT = temporaryRoot;
+safeEnv.IQ4U_RUN_DIR = logDir;
+safeEnv.E2E_ARTIFACT_DIR = path.join(logDir, "playwright-artifacts");
 safeEnv.RTDB_RETENTION_DELETE_ENABLED = "false";
 safeEnv.RETENTION_EMULATORS = "auth,database,functions";
 delete safeEnv.E2E_GREP;
@@ -46,7 +62,7 @@ function run(name, command, args, { cwd = root, env = safeEnv, timeout = 900_000
 }
 
 console.log(`Phase 6 regression runner Node ${process.versions.node} (${process.execPath})`);
-console.log(`Isolated project: ${PROJECT}; log directory: ${logDir}`);
+console.log(`Isolated project: ${PROJECT}; artifact directory: ${logDir}`);
 
 const clientTests = [
   "tests/adminWatchIndex-parity.test.js",
@@ -166,5 +182,14 @@ console.log("SKIPPED Phase 1 pillar 12 deployed Cloud Logging audit: Phase 7 onl
 console.log("SKIPPED Phase 1 pillar 13 deployed Functions/Hosting hash comparison: Phase 7 only; no deployment was requested or run.");
 console.log("Admin Reset BUG-06: OPEN / DEFERRED; not tested or changed by Phase 6.");
 console.log("Production deployment and production database writes: NOT RUN.");
-process.exit(totals.fail || pillarFailures ? 1 : 0);
+const exitCode = totals.fail || pillarFailures ? 1 : 0;
+const runMetadataPath = path.join(logDir, "run.json");
+const runMetadata = JSON.parse(readFileSync(runMetadataPath, "utf8"));
+runMetadata.finishedAt = new Date().toISOString();
+runMetadata.exitCode = exitCode;
+runMetadata.groups = Object.fromEntries(outcomes);
+runMetadata.groupTotals = totals;
+runMetadata.pillars = { pass: requirements.length - pillarFailures, fail: pillarFailures, total: requirements.length };
+writeFileSync(runMetadataPath, `${JSON.stringify(runMetadata, null, 2)}\n`, "utf8");
+process.exit(exitCode);
 

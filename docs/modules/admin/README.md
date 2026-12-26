@@ -1,9 +1,9 @@
 Module: Admin
 Document: README
 Version: 1.4
-Last Updated: 2026-12-03
-Last Verified: 2026-12-03
-Verified Against: working-tree source
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 2 working-tree changes and relevant regression checks
 Lifecycle: Current
 Priority: 1
 Related Documents: ARCHITECTURE.md, FILE-MAP.md, WIRING.md, DEBUG-GUIDE.md, DATA-FLOW.md, STATE-OWNERSHIP.md, REF-OWNERSHIP.md, EVENT-FLOW.md, RENDER-TREE.md, CHANGE-IMPACT.md, BUG-HISTORY.md, GLOSSARY.md, ../README.md, ../ARCHITECTURE.md, ../INDEX.md
@@ -45,6 +45,9 @@ and 3 presentational components. All substantial behavior lives in the hooks und
 - Each Watch selector is capped to its board’s current size and the available parent width (`BoardCard.jsx:69`; `WatchSelector.jsx:1-9`).
 - Offline game records are selected from `liveBoards/{uid}/savedPlayGames` and labeled by email
   prefix rather than UID for platform admins (`usePresenceState.js`; `WatchSelector.jsx`).
+- Saved-game training-color fallback uses the live training session only when its `gameId`
+  matches the selected saved-game ID (`BoardCard.jsx`); otherwise it derives the color from
+  the saved-game scores, avoiding attribution from an unrelated active game.
 - `Game Analysis` accepts PGN or SAN, runs only after Submit, and presents per-side and per-move
   metrics. Its worker and results are transient to the current Admin page session.
 

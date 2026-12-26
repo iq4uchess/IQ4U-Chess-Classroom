@@ -1,9 +1,11 @@
-﻿npm run build
+npm run build
+# Production Firebase deploy commands require fresh explicit owner approval for the exact source and scope.
 firebase deploy
 npm run deploy:hosting
 npm run dev
 
 npm run build
+# Production Firebase deploy commands require fresh explicit owner approval for the exact source and scope.
 firebase deploy --only hosting
 npm.cmd run deploy:hosting
 npx playwright test
@@ -11,7 +13,9 @@ npx playwright test
 
 
 BUGS List
-
+play pani mudichi new game panurapo admin la finished game varala
+left game ku lam notation varala and 1 or 2 moves lam list aaguthu
+tactic trainer list aaguthu
  
  admin reset not wrking
  
@@ -22,10 +26,10 @@ ________________________________________________________________________________
 
 ### 1. Source project-ஐ push folder-க்கு copy செய்யுங்கள்
 
-`PS C:\Users\Arjun>`-லிருந்தே இயக்கலாம்:
+`PS %USERPROFILE%>`-லிருந்தே இயக்கலாம்:
 
 ```powershell
-robocopy "F:\VS Code\IQ4U-Chess-Lessons" "F:\VS Code\IQ4U-Chess-Classroom-upload" /E /IS /R:2 /W:2 /XD ".git" "node_modules" "dist" "tmp" ".kilo" ".refact" ".firebase" "benchmarks" "playwright\.auth" "test-results" "test-results-preserved" "scripts\__pycache__" /XF ".env" ".env.*" "*.pem" "*serviceAccount*.json" "debug.log"
+robocopy "F:\VS Code\IQ4U-Chess-Classroom" "F:\VS Code\IQ4U-Chess-Classroom-upload" /E /IS /R:2 /W:2 /XD ".git" "node_modules" "dist" "tmp" ".kilo" ".refact" ".firebase" "benchmarks" "playwright\.auth" "test-results" "test-results-preserved" "scripts\__pycache__" /XF ".env" ".env.*" "*.pem" "*serviceAccount*.json" "debug.log"
 ```
 
 முடிவில் `FAILED 0` இருக்கிறதா பாருங்கள்.
@@ -87,6 +91,7 @@ ________________________________________________________________________________
 
 âœ… firebase.js service
 âœ… database.rules.json
+> Production Firebase deployment commands require fresh explicit owner approval before execution.
 âœ… firebase deploy --only database
 âœ… Runtime verify (write succeeds, no PERMISSION_DENIED)
 

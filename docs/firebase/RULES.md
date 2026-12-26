@@ -1,9 +1,9 @@
 Module: Firebase
 Document: Rules
 Version: 1.6
-Last Updated: 2026-12-09
-Last Verified: 2026-12-09
-Verified Against: working-tree source
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Lifecycle: Current
 Priority: 2
 Related Documents: SCHEMA.md, FUNCTIONS.md, ../CODE-OWNERSHIP.md, ../ARCHITECTURE.md, ../INDEX.md
@@ -31,14 +31,19 @@ authentication and role checks.
   newData.child('meta').child('createdBy').val() === auth.uid` (line 34).
 - **`gameConfig`** is the most restrictive: write requires the creator, `!data.exists()`, and
   `newData.locked === true` (line 49).
-- **Locks are validated** as booleans: `undoLocks/$uid`, `answerLocks/$uid` and
-  `boardControlsLocks/$uid` use `.validate: newData.isBoolean()` (lines 115, 124,
-  `boardControlsLocks` block).
+- **Legacy Answer/Undo locks** remain boolean projections with broad authenticated client
+  writes. **Board Controls Lock is server-only:** `boardControlsLocks` has `.write: false`;
+  scoped reads let the owning student and authorized teacher/platform admin observe the
+  structured session/generation/lease projection. Writes and conditional release go through
+  trusted Functions such as `setTeacherControlCallable` and teaching-session cleanup.
+- **Tactics reviews** at `users/$uid/tacticsReview/$attemptId` can be read by the owner,
+  assigned teacher or platform admin and cannot be written by clients. The compact
+  `adminWatchIndex/tacticsReviews/$uid` is authenticated-readable and client-write denied;
+  `recordTacticsReviewCallable` writes both via Admin SDK.
 - Teacher/student assignment, teaching-session state, teacher-view projections, and operation
   receipts have no client-write grant beneath the root deny; trusted writes use Cloud Functions
-  Admin SDK. `setTeacherControlCallable` projects an authorized request into a lock node, but the
-  existing lock rules still permit any authenticated client to write those boolean nodes directly.
-  Do not treat the callable as enforcement against a modified client until lock-node rules tighten.
+  Admin SDK. `setTeacherControlCallable` validates the session and watch scope before it writes
+  the server-owned Board Controls Lock. Legacy Answer/Undo locks still have broad writes.
 
 ## Critical caveat — rules are effectively OPEN
 
@@ -55,7 +60,7 @@ gameplay nodes. Concrete examples:
   double claims, but any authenticated modified client can still alter them.
 - `liveBoards/$uid` write is `"$uid === auth.uid || auth != null"` (line 106) — also
   effectively any authenticated user.
-- `serverSecrets` is intentionally excluded from that client access: its explicit false rules and
+- `boardControlsLocks` and review records have their own narrower server-write rules; `serverSecrets` is intentionally excluded from that client access: its explicit false rules and
   the root deny prevent clients from reading or writing credential records.
 
 **Implication for AI assistants (per `AI-RULES.md` Hard DON'T #2):** client-side move

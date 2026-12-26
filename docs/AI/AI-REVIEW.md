@@ -1,9 +1,9 @@
 Module: AI
 Document: AI Review
-Version: 1.0
-Last Updated: 2026-08-08
-Last Verified: 2026-08-08
-Verified Against: 7496528f611cb93efaeb524c76aabbfd3a363c50
+Version: 1.2
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Lifecycle: Current
 Priority: 4
 Related Documents: AI-SCORING.md, AI-CHECKLIST.md, AI-RULES.md, ../README.md, ../ARCHITECTURE.md
@@ -11,23 +11,27 @@ Owner: Docs System
 
 # AI Review (post-task documentation review)
 
-Run this after every task. Its job: decide which docs are now stale/missing and produce
-recommendations — WITHOUT editing documentation (blueprint §9: "AI recommends, never
-auto-edits docs").
+Run this after every task. Identify stale or missing docs, validate claims against current
+source and update affected documentation as part of the authorized task. Changes to owner
+requirements, security policies or approval boundaries need explicit owner permission.
 
 ## Steps
 
 1. **Score** the relevant doc set with `AI-SCORING.md` (7 metrics + Health).
 2. **Detect stale docs:** any doc whose content contradicts the code you just touched.
-   Cite the conflicting `file:line` as evidence. Set its `Lifecycle:` to `Needs Update`
-   ONLY if you are the one editing docs (otherwise recommend it).
+   Cite the conflicting `file:line` as evidence and update the factual description.
 3. **Detect missing docs:** any source area you touched that has no doc entry.
 4. **Verify headers:** confirm every in-scope doc has the §0.1.1 header and a
    `## Related Documents` block. Flag missing/blank `Verified Against` (Confidence cap 50,
    blueprint A-2).
-5. **Produce recommendations** in the format below.
+5. **Update factual docs** and record each affected document. If none need changes, record
+   a short reason with evidence. Preserve owner and security boundaries.
 
-## Recommendation format
+## Unresolved issue format
+
+Use this format only when a factual difference cannot be resolved from current source, or
+an owner/security/approval change needs explicit owner permission. Routine factual doc edits
+do not wait for a separate approval step.
 
 ```
 DOC-UPDATE: <path>
@@ -46,13 +50,6 @@ Evidence: src/pages/play.jsx:2074 (requestBestMove now also writes clockState)
 Action: Add `rooms/{id}/clockState` to "Firebase Paths Used".
 Priority: 2
 ```
-
-## Filing without editing
-
-- List recommendations in your task report; do NOT modify the docs.
-- Documentation edits are a separate, user-approved step (see `AI-CHECKLIST.md` AFTER).
-- If a doc is `Needs Update`, recommend the owner re-verify and bump `Version` + `Last
-  Verified` + `Verified Against` (blueprint §16 transition).
 
 ## Related Documents
 

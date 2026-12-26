@@ -1,9 +1,9 @@
 Module: Tactics
 Document: Architecture
 Version: 1.1
-Last Updated: 2026-08-12
-Last Verified: 2026-08-12
-Verified Against: 0e4d373fba933c20dce5884545addd0794260179
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
 Lifecycle: Current
 Priority: 1
 Related Documents: README.md, FILE-MAP.md, WIRING.md, DATA-FLOW.md, STATE-OWNERSHIP.md, EVENT-FLOW.md, DEBUG-GUIDE.md, GLOSSARY.md, ../ARCHITECTURE.md, firebase/SCHEMA.md, engine/UCI-PROTOCOL.md
@@ -33,6 +33,12 @@ Same pattern as Play: `chessRef` (`useTacticsBoard.js`), `groundRef` (`useTactic
 ## Cross-module dependencies
 
 - Writes `liveBoards/{uid}` so Admin can watch (`useTacticsLiveBoardPush.js:72`).
+- Submits compact, expiring attempt reviews through `recordTacticsReviewCallable` to
+  `users/{uid}/tacticsReview/{attemptId}` and the Admin selector index. Permanent puzzle
+  statistics and lesson progress remain separate (`src/hooks/tactics/useTacticsStats.js`,
+  `src/hooks/tactics/useTacticsQueue.js`).
+- Subscribes to `boardControlsLocks/{uid}` through `useTacticsBoardControlsLock`; Board Size
+  remains available while the lock is active (`src/pages/tactics.jsx`, `TacticsBoard.jsx`).
 - Uses shared engine factory (`engine/UCI-PROTOCOL.md`, Tactics section).
 - Puzzle stats persist to `profiles/{uid}/puzzleStats` (`useTacticsStats.js`, `firebase.js:734`).
 
