@@ -10,6 +10,7 @@
     "prebuild": "node scripts/copy-engine.js && node scripts/generate-lesson-manifest.mjs",
     "preview": "vite preview",
     "test:regressions:phase6": "node scripts/run-phase6-regressions.mjs",
+    "check:prepush-privacy": "node scripts/check-prepush-privacy.mjs origin/main",
     "predeploy": "npm run build",
     "predeploy:hosting": "npm run build",
     "deploy": "firebase deploy",

@@ -5,6 +5,8 @@ dist/
 .env*
 functions/.env*
 *.log
+*.jsonl
+/logs/
 
 tests/*-results.json
 test-results/
@@ -16,6 +18,16 @@ playwright-report/
 /baseline-functions/
 /.codex-pages-push/
 /tmp/
+/temp/
+/coverage/
+/.vite/
+/build/
+/playwright-report/
+/test-results/
+/trace/
+*.trace
+*.tmp
+*.temp
 /benchmarks/
 .kilo/tmp_plan.txt
 
@@ -26,6 +38,24 @@ liveBoards*.json
 page-*.json
 presence*.json
 users*.json
+/*student-data*/
+/*student-export*/
+/*user-export*/
+/*production-export*/
+/private-logs/
+/checkpoints/
+/sessions/
+/.ai-memory/
+/.codex/sessions/
+/.continue/sessions/
+/.gemini/sessions/
+/.antigravity/sessions/
+service-account*.json
+firebase-adminsdk*.json
+credentials*.json
+*.pem
+*.p12
+*.key
 scripts/debug/
 scripts/pw_report_*.json
 scripts/sim_*.json

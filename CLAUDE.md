@@ -1,0 +1,3 @@
+# IQ4U Chess Classroom assistant instructions
+
+Use the same project contract as the other assistants: verify the canonical root, read central memory `context` and `status`, then read `docs/AI/AI-RULES.md`, `docs/README.md`, and the relevant module documents before work. During work, verify source claims and maintain the shared checkpoint. After work, review and update affected documentation, regression records, and handover in the same task. Routine factual updates are authorized; no second request is needed. Keep private logs, credentials, student information, production exports, build output, and temporary artifacts out of Git and memory. Provider-native loading is unverified unless directly tested.
