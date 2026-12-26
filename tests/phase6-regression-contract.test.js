@@ -40,6 +40,12 @@ test("candidate and scoring publication failures remain visible to the Student",
   assert.match(training, /Admin mirror write failed[\s\S]*?Could not sync Training with Admin/);
 });
 
+test("Admin saved-game session matching is defined before color fallback", () => {
+  const boardCard = read("src/components/admin/BoardCard.jsx");
+  assert.match(boardCard, /const savedGameMatchesLiveSession = Boolean\([\s\S]*?liveTrainingSession\?\.gameId === selectedSavedGameId/);
+  assert.match(boardCard, /savedGameMatchesLiveSession \? liveTrainingSession\?\.trainingColor : null/);
+});
+
 test("Phase 6 contracts protect the existing retention boundary and Stockfish depth", () => {
   const retention = read("functions/src/retentionLifecycle.js");
   const shared = read("functions/src/shared.js");

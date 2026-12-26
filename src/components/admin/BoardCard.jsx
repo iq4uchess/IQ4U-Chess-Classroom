@@ -104,6 +104,9 @@ function BoardCard({
     : null;
   const hasBoardSnapshot = Boolean(isTacticsReviewTarget ? (selectedTacticsReview?.startingFen || boardFen) : isSavedPlayTarget ? selectedSavedGame?.fen : liveBoardsMap?.[selectedUid]?.fen);
   const liveTrainingSession = liveStudentBoard?.playTraining?.session || null;
+  const savedGameMatchesLiveSession = Boolean(
+    selectedSavedGameId && liveTrainingSession?.gameId === selectedSavedGameId
+  );
   const notationMoves = moveHistories[boardIndex] || [];
   const scoreSource = isSavedPlayTarget
     ? selectedSavedGame?.scoresByPly || {}
