@@ -136,3 +136,9 @@ private and exclude them from Git/archive bundles unless reviewed and sanitized.
 - `AI/AI-MEMORY-MIGRATION-REPORT.md`
 - `ops/WORKSPACE-MANAGEMENT.md`
 - `tests/REGRESSION-REGISTRY.md`
+
+## Phase 4 privacy gate
+
+The permanent outgoing-history check is `scripts/check-prepush-privacy.mjs`, exposed as `npm run check:prepush-privacy`. It examines each commit after the verified `origin/main` base, so removing an item in a later commit cannot hide its earlier introduction. It rejects personal home paths, credential patterns, private-key material, authentication-state payloads and sensitive data or private-record paths. Findings report categories and filenames without printing matched values. The versioned `.githooks/pre-push` hook invokes the check; the canonical local clone keeps `core.hooksPath` set to `.githooks`. The check fails closed if the base commit cannot be inspected.
+
+This section records the gate design. The final synchronization result is maintained in centralized task memory and the task completion report.
