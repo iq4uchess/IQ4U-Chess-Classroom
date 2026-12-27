@@ -1,8 +1,8 @@
 Module: Tests
 Document: Permanent Regression Registry
-Version: 1.2
+Version: 1.3
 Last Updated: 2026-12-27
-Last Verified: 2026-12-27 (Node v22.23.4 full Phase 6 run phase6-2026-12-27T06-20-27.893Z-8624: 7 pass, 0 fail, 1 skipped; 15/15 pillars pass)
+Last Verified: 2026-12-27 (Node v22.23.4 full Phase 6 run phase6-2026-12-27T06-20-27.893Z-8624 — 7 groups green, 0 failed, 1 skipped; 15/15 pillars green; focused A/B/C E2E — 3/3 green in 42.1s)
 Verified Against: Phase 6 runner, authenticated browser E2E, isolated Auth/RTDB/Functions emulators, and current tests
 Lifecycle: Current
 Priority: 1
@@ -20,7 +20,7 @@ by the command or be explicitly reported **SKIPPED** with the reason.
 | # | Acceptance area | Primary tests | Required runtime |
 |---:|---|---|---|
 | 1 | Shared client/server schema consistency | `tests/adminWatchIndex-parity.test.js`, Functions `adminWatchIndex.test.js`, retention schema tests | Node 22 |
-| 2 | Admin Watch Index projection parity and saved-game review selection | `tests/adminWatchIndex-parity.test.js`, Functions `adminWatchIndex.test.js`, no-refresh finished-game selector and LEFT boundary browser E2E, Admin Tactics reader boundary | Node 22 + isolated emulator/browser |
+| 2 | Admin Watch Index projection parity and saved-game review selection | `tests/adminWatchIndex-parity.test.js`, Functions `adminWatchIndex.test.js`, no-refresh finished-game selector, delayed/mismatched summary FEN, rapid saved-game switching (no cross-game contamination), LEFT boundary browser E2E, live Tactics `puzzleStats` isolation, and Admin Tactics reader boundary | Node 22 + isolated emulator/browser |
 | 3 | Teacher View field preservation | `functions/test/teacherViews.emulator.test.js`, Admin browser projection assertions | Node 22 + isolated emulator |
 | 4 | Teaching session ownership and recovery | `teachingSessions.emulator.test.js`, `localGameSessions.emulator.test.js`, authorization consistency suite | Node 22 + Auth/RTDB/Functions emulator |
 | 5 | Board Lock default/automatic release | `tests/board-controls-lock.regression.test.js`, `boardControlsLock.emulator.test.js`, emulator E2E Board Lock test | Node 22 + isolated emulator/browser |

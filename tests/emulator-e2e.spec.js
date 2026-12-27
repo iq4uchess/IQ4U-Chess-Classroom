@@ -1625,3 +1625,257 @@ test("Phase 5 Be3 to h3 cross-turn scoring stays attached to each White ply", as
   }
 });
 
+test("Admin loads saved-game notation and scores despite delayed/mismatched summary FEN", async ({ browser }) => {
+  await clearStudentRtdbState();
+  const teacherContext = await browser.newContext();
+  const teacherPage = await teacherContext.newPage();
+  const now = Date.now();
+  const gameId = `ltg_delayed_fen_${now}`;
+  const chess = new Chess();
+  const startFen = chess.fen();
+  chess.move("f3");
+  const delayedSummaryFen = chess.fen();
+  chess.move("e5");
+  chess.move("g4");
+  chess.move("Qh4#");
+  const finalFen = chess.fen();
+  const expiresAt = now + 48 * 60 * 60 * 1000;
+
+  try {
+    await adminDb.ref(`liveBoards/${STUDENT_UID}/savedPlayGames/${gameId}`).set({
+      gameId,
+      fen: finalFen,
+      startingFen: startFen,
+      moves: "f3 e5 g4 Qh4#",
+      moveCount: 4,
+      legalPlies: 4,
+      finished: true,
+      status: "finished",
+      result: "0-1",
+      retentionSchemaVersion: 2,
+      startedAt: now - 60_000,
+      updatedAt: now - 5_000,
+      completedAt: now - 5_000,
+      expiresAt,
+      scoresByPly: {
+        "0": { winningAccuracyCpl: 25, qualityTag: "good", studentColor: "white", completedAt: now - 4_000 }
+      }
+    });
+    // Wait for the real Functions index projection, then force an older/mismatched summary FEN.
+    await waitForValue(
+      async () => (await adminDb.ref(`adminWatchIndex/savedGames/${STUDENT_UID}/${gameId}`).get()).val(),
+      (val) => val && val.finished === true && Number(val.reviewExpiresAt) > Date.now(),
+      15_000
+    ).catch(() => null);
+    await adminDb.ref(`adminWatchIndex/savedGames/${STUDENT_UID}/${gameId}`).update({
+      gameId,
+      fen: delayedSummaryFen,
+      moveCount: 4,
+      finished: true,
+      status: "finished",
+      startedAt: now - 60_000,
+      updatedAt: now - 5_000,
+      reviewExpiresAt: expiresAt,
+      label: "Delayed Fen Student"
+    });
+
+    await loginViaEmulator(teacherPage, TEACHER_EMAIL, TEACHER_PASSWORD);
+    await teacherPage.goto("/#/admin", { waitUntil: "domcontentloaded" });
+    await selectWatchOption(teacherPage, `saved:${STUDENT_UID}:${gameId}`);
+
+    await expect(teacherPage.getByRole("button", { name: "f3" })).toBeVisible({ timeout: 15_000 });
+    await expect(teacherPage.getByRole("button", { name: "e5" })).toBeVisible({ timeout: 15_000 });
+    await expect(teacherPage.getByRole("button", { name: "g4" })).toBeVisible({ timeout: 15_000 });
+    await expect(teacherPage.getByRole("button", { name: "Qh4#" })).toBeVisible({ timeout: 15_000 });
+
+    const expectedPct = Math.round(100 * Math.exp(-25 / 250));
+    const firstPlyToken = teacherPage.locator(".move-notation__token").filter({ has: teacherPage.getByRole("button", { name: "f3" }) });
+    await expect(firstPlyToken.locator(".move-notation__score")).toContainText(new RegExp(`^${expectedPct}%$`), { timeout: 10_000 });
+    await teacherPage.getByRole("button", { name: "f3" }).click();
+    await expect(teacherPage.getByRole("button", { name: "f3" })).toHaveClass(/is-selected/);
+  } finally {
+    await teacherContext.close();
+    await clearStudentRtdbState();
+  }
+});
+
+test("Admin rapid saved-game switching ignores late prior response with no cross-game contamination", async ({ browser }) => {
+  await clearStudentRtdbState();
+  const teacherContext = await browser.newContext();
+  const teacherPage = await teacherContext.newPage();
+  const now = Date.now();
+  const gameA = `ltg_rapid_a_${now}`;
+  const gameB = `ltg_rapid_b_${now}`;
+  const expiresAt = now + 48 * 60 * 60 * 1000;
+
+  const chessA = new Chess();
+  const startFenA = chessA.fen();
+  for (const san of ["f3", "e5", "g4", "Qh4#"]) chessA.move(san);
+  const chessB = new Chess();
+  const startFenB = chessB.fen();
+  for (const san of ["e4", "e5", "Nf3", "Nc6"]) chessB.move(san);
+
+  try {
+    await Promise.all([
+      adminDb.ref(`liveBoards/${STUDENT_UID}/savedPlayGames/${gameA}`).set({
+        gameId: gameA, fen: chessA.fen(), startingFen: startFenA, moves: "f3 e5 g4 Qh4#",
+        moveCount: 4, legalPlies: 4, finished: true, status: "finished", result: "0-1",
+        retentionSchemaVersion: 2, startedAt: now - 120_000, updatedAt: now - 20_000, completedAt: now - 20_000, expiresAt,
+        scoresByPly: { "0": { winningAccuracyCpl: 125, qualityTag: "inaccuracy", studentColor: "white", completedAt: now - 19_000 } }
+      }),
+      adminDb.ref(`liveBoards/${STUDENT_UID}/savedPlayGames/${gameB}`).set({
+        gameId: gameB, fen: chessB.fen(), startingFen: startFenB, moves: "e4 e5 Nf3 Nc6",
+        moveCount: 4, legalPlies: 4, finished: true, status: "finished", result: "*",
+        retentionSchemaVersion: 2, startedAt: now - 60_000, updatedAt: now - 10_000, completedAt: now - 10_000, expiresAt,
+        scoresByPly: { "0": { winningAccuracyCpl: 0, qualityTag: "best", studentColor: "white", completedAt: now - 9_000 } }
+      })
+    ]);
+    await waitForValue(
+      async () => (await adminDb.ref(`adminWatchIndex/savedGames/${STUDENT_UID}`).get()).val(),
+      (val) => Boolean(val?.[gameA] && val?.[gameB]),
+      15_000
+    ).catch(() => null);
+    await Promise.all([
+      adminDb.ref(`adminWatchIndex/savedGames/${STUDENT_UID}/${gameA}`).update({
+        gameId: gameA, fen: chessA.fen(), moveCount: 4, finished: true, status: "finished",
+        startedAt: now - 120_000, updatedAt: now - 20_000, reviewExpiresAt: expiresAt, label: "Rapid Game A"
+      }),
+      adminDb.ref(`adminWatchIndex/savedGames/${STUDENT_UID}/${gameB}`).update({
+        gameId: gameB, fen: chessB.fen(), moveCount: 4, finished: true, status: "finished",
+        startedAt: now - 60_000, updatedAt: now - 10_000, reviewExpiresAt: expiresAt, label: "Rapid Game B"
+      })
+    ]);
+
+    // Test-only artificial delay on getSavedPlayGame for gameA so it resolves after gameB.
+    await teacherPage.route("**/src/services/firebase.js*", async (route) => {
+      const response = await route.fetch();
+      let body = await response.text();
+      if (body.includes("export async function getSavedPlayGame")) {
+        body = body.replace(
+          "export async function getSavedPlayGame",
+          "async function __origGetSavedPlayGame"
+        ) + `\nexport async function getSavedPlayGame(uid, gameId) {
+  const delayMs = window.__e2eSavedGameDelays?.[gameId] || 0;
+  const result = await __origGetSavedPlayGame(uid, gameId);
+  if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+  return result;
+}\n`;
+      }
+      await route.fulfill({ response, body });
+    });
+
+    await teacherPage.addInitScript(({ delayedId }) => {
+      window.__e2eSavedGameDelays = { [delayedId]: 1200 };
+    }, { delayedId: gameA });
+
+    await loginViaEmulator(teacherPage, TEACHER_EMAIL, TEACHER_PASSWORD);
+    await teacherPage.goto("/#/admin", { waitUntil: "domcontentloaded" });
+    await expect(teacherPage.getByTestId("watch-select")).toBeVisible({ timeout: 20_000 });
+
+    // Select gameA (delayed 1200ms), then immediately switch to gameB (no delay).
+    await selectWatchOption(teacherPage, `saved:${STUDENT_UID}:${gameA}`);
+    await selectWatchOption(teacherPage, `saved:${STUDENT_UID}:${gameB}`);
+
+    await expect(teacherPage.getByRole("button", { name: "e4" })).toBeVisible({ timeout: 15_000 });
+    await expect(teacherPage.getByRole("button", { name: "Nf3" })).toBeVisible({ timeout: 15_000 });
+    await expect(teacherPage.getByRole("button", { name: "Nc6" })).toBeVisible({ timeout: 15_000 });
+    const gameBFirstPly = teacherPage.locator(".move-notation__token").filter({ has: teacherPage.getByRole("button", { name: "e4" }) });
+    await expect(gameBFirstPly.locator(".move-notation__score")).toContainText(/^100%$/, { timeout: 10_000 });
+
+    // Wait well past gameA's late response window and verify no cross-game contamination occurred.
+    await teacherPage.waitForTimeout(2000);
+    await expect(teacherPage.getByRole("button", { name: "e4" })).toBeVisible();
+    await expect(teacherPage.getByRole("button", { name: "Nf3" })).toBeVisible();
+    await expect(teacherPage.getByRole("button", { name: "Nc6" })).toBeVisible();
+    await expect(teacherPage.getByRole("button", { name: "Qh4#" })).toHaveCount(0);
+    await expect(teacherPage.getByRole("button", { name: "g4" })).toHaveCount(0);
+    await expect(gameBFirstPly.locator(".move-notation__score")).toContainText(/^100%$/);
+  } finally {
+    await teacherContext.close();
+    await clearStudentRtdbState();
+  }
+});
+
+test("Admin renders live Tactics student puzzleStats without offline Tactics group or cross-student contamination", async ({ browser }) => {
+  await clearStudentRtdbState();
+  const secondEmail = `tactics-live-${Date.now()}@example.test`;
+  const secondUser = await adminApp.auth().createUser({ email: secondEmail, displayName: "Tactics Live B" });
+  const secondUid = secondUser.uid;
+  const teacherContext = await browser.newContext();
+  const teacherPage = await teacherContext.newPage();
+  const now = Date.now();
+  const expiresAt = now + 48 * 60 * 60 * 1000;
+  const startFen = new Chess().fen();
+
+  try {
+    await Promise.all([
+      adminDb.ref(`authorization/users/${secondUid}`).set({ accountStatus: "active", roles: { student: true }, lessonPermissions: {}, lessonPermissionRevision: 0, revokedAfterAuthTimeSeconds: 0 }),
+      adminDb.ref(`authorization/teacherStudentPairs/${TEACHER_UID}/${secondUid}`).set({ assignment: { active: true, createdAt: now }, watch: { enabled: false, leaseUntil: null } }),
+      adminDb.ref(`authorization/studentTeacherIndex/${secondUid}/${TEACHER_UID}`).set({ active: true }),
+      adminDb.ref(`profiles/${STUDENT_UID}`).set({ displayName: "Tactics Live A" }),
+      adminDb.ref(`profiles/${secondUid}`).set({ displayName: "Tactics Live B" }),
+      adminDb.ref(`liveBoards/${STUDENT_UID}`).set({
+        fen: startFen, page: "tactics", updatedAt: now,
+        puzzlesCount: 7, incorrectCount: 3, rating: 1450, balance: 12
+      }),
+      adminDb.ref(`adminWatchIndex/students/${STUDENT_UID}`).set({
+        fen: startFen, page: "tactics", updatedAt: now,
+        puzzlesCount: 7, incorrectCount: 3, rating: 1450, balance: 12
+      }),
+      adminDb.ref(`liveBoards/${secondUid}`).set({
+        fen: startFen, page: "tactics", updatedAt: now,
+        puzzlesCount: 2, incorrectCount: 8, rating: 1120, balance: 4
+      }),
+      adminDb.ref(`adminWatchIndex/students/${secondUid}`).set({
+        fen: startFen, page: "tactics", updatedAt: now,
+        puzzlesCount: 2, incorrectCount: 8, rating: 1120, balance: 4
+      }),
+      adminDb.ref(`adminWatchIndex/tacticsReviews/${STUDENT_UID}/offline_attempt_a`).set({
+        attemptId: "offline_attempt_a", puzzleId: "pzA", rating: 1400, result: "solved", accuracy: 100, completedAt: now, reviewExpiresAt: expiresAt
+      }),
+      adminDb.ref(`adminWatchIndex/tacticsReviews/${secondUid}/offline_attempt_b`).set({
+        attemptId: "offline_attempt_b", puzzleId: "pzB", rating: 1100, result: "solved", accuracy: 50, completedAt: now, reviewExpiresAt: expiresAt
+      })
+    ]);
+
+    await loginViaEmulator(teacherPage, TEACHER_EMAIL, TEACHER_PASSWORD);
+    await teacherPage.goto("/#/admin", { waitUntil: "domcontentloaded" });
+    await teacherPage.getByTestId("watch-select").click();
+    await expect(teacherPage.getByText("Offline Tactics Reviews", { exact: false })).toHaveCount(0);
+    await expect(teacherPage.locator('[data-watch-value^="tactics:"]')).toHaveCount(0);
+
+    // Watch Student A and confirm live Puzzle Stats render accurately without offline review card.
+    await teacherPage.locator(`#watch-options-0 [data-watch-value="student:${STUDENT_UID}"]`).click();
+    await expect(teacherPage.getByText("Puzzle Stats", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(teacherPage.getByText("Puzzles solved: 7")).toBeVisible();
+    await expect(teacherPage.getByText("Incorrect: 3")).toBeVisible();
+    await expect(teacherPage.getByText("Accuracy: 70%")).toBeVisible();
+    await expect(teacherPage.getByText("Rating: 1450")).toBeVisible();
+    await expect(teacherPage.getByText("Remaining: 12")).toBeVisible();
+    await expect(teacherPage.getByTestId("tactics-review-card-0")).toHaveCount(0);
+
+    // Switch to Student B and verify zero cross-student contamination.
+    await selectWatchOption(teacherPage, `student:${secondUid}`);
+    await expect(teacherPage.getByText("Puzzles solved: 2")).toBeVisible({ timeout: 15_000 });
+    await expect(teacherPage.getByText("Incorrect: 8")).toBeVisible();
+    await expect(teacherPage.getByText("Accuracy: 20%")).toBeVisible();
+    await expect(teacherPage.getByText("Rating: 1120")).toBeVisible();
+    await expect(teacherPage.getByText("Remaining: 4")).toBeVisible();
+    await expect(teacherPage.getByText("Rating: 1450")).toHaveCount(0);
+    await expect(teacherPage.getByText("Accuracy: 70%")).toHaveCount(0);
+  } finally {
+    await teacherContext.close();
+    await Promise.all([
+      clearStudentRtdbState(),
+      adminDb.ref(`liveBoards/${secondUid}`).remove(),
+      adminDb.ref(`profiles/${secondUid}`).remove(),
+      adminDb.ref(`adminWatchIndex/students/${secondUid}`).remove(),
+      adminDb.ref(`adminWatchIndex/tacticsReviews/${secondUid}`).remove(),
+      adminDb.ref(`authorization/users/${secondUid}`).remove(),
+      adminDb.ref(`authorization/teacherStudentPairs/${TEACHER_UID}/${secondUid}`).remove(),
+      adminDb.ref(`authorization/studentTeacherIndex/${secondUid}/${TEACHER_UID}`).remove(),
+      adminApp.auth().deleteUser(secondUid).catch(() => {})
+    ]);
+  }
+});
+
