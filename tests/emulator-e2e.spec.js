@@ -360,6 +360,10 @@ test("Play workflow: refresh resume, New Game replacement, 29-ply LEFT delete vs
       });
     }, game30Id);
 
+    // Keep an authenticated Admin selector subscribed before the finished game exists.
+    await teacherPage.goto("/#/admin", { waitUntil: "domcontentloaded" });
+    await teacherPage.getByTestId("watch-select").click();
+
     // Third game: completed checkmate <30 plies (4 plies Fool's Mate) + attach score + compact review
     for (const uci of FOOLS_MATE_UCIS) {
       await dragChessMove(studentPage, uci);
@@ -397,11 +401,9 @@ test("Play workflow: refresh resume, New Game replacement, 29-ply LEFT delete vs
     expect(compactedComp.scoresByPly["0"].studentColor).toBe("white");
     expect(compactedComp.scoresByPly["3"].studentColor).toBe("black");
 
-    // Teacher Admin UI: 29-ply deleted game absent, 30-ply LEFT and 4-ply Completed game reviewable with notation replay & scores
-    await teacherPage.goto("/#/admin", { waitUntil: "domcontentloaded" });
+    // The already-open selector receives the completed game without a refresh.
     const scoreAtAdminOpen = await adminDb.ref(`liveBoards/${STUDENT_UID}/savedPlayGames/${compGameId}/scoresByPly`).get();
     console.log(`Phase 5 historical score before watch: ${JSON.stringify(scoreAtAdminOpen.val())}`);
-    await teacherPage.getByTestId("watch-select").click();
     await expect(teacherPage.locator(`#watch-options-0 [data-watch-value="saved:${STUDENT_UID}:${compGameId}"]`)).toBeVisible({ timeout: 20_000 });
     await expect(teacherPage.locator(`#watch-options-0 [data-watch-value="saved:${STUDENT_UID}:${game30Id}"]`)).toBeVisible({ timeout: 20_000 });
     await expect(teacherPage.locator(`#watch-options-0 [data-watch-value="saved:${STUDENT_UID}:${game29Id}"]`)).toHaveCount(0);
@@ -721,7 +723,7 @@ test("Phase 5 online room training candidate reaches Admin and persists with the
   }
 });
 
-test("Tactics Trainer historical review in Admin UI + immediate hiding on 48h expiry", async ({ browser }) => {
+test("Tactics Trainer student review remains saved while Admin omits offline review group", async ({ browser }) => {
   await clearStudentRtdbState();
   const backrankRows = fs.readFileSync(path.join(process.cwd(), "src", "assets", "tactics", "backrankmate.csv"), "utf8")
     .trim().split(/\r?\n/).slice(1).map((line) => {
@@ -773,7 +775,7 @@ test("Tactics Trainer historical review in Admin UI + immediate hiding on 48h ex
       }
     }
 
-    // Verify historical Tactics attempt written with 100% accuracy and indexed for Admin
+    // Student Tactics still records the solved attempt and scores after the Admin review feed was removed.
     const tacticsIndex = await waitForValue(
       async () => (await adminDb.ref(`adminWatchIndex/tacticsReviews/${STUDENT_UID}`).get()).val(),
       (val) => val && Object.keys(val).length > 0,
@@ -783,37 +785,12 @@ test("Tactics Trainer historical review in Admin UI + immediate hiding on 48h ex
     expect(tacticsIndex[attemptId]?.result).toBe("solved");
     expect(tacticsIndex[attemptId]?.accuracy).toBe(100);
 
-    // Teacher opens Admin UI and selects Historical Tactics attempt from Offline Tactics Reviews
+    // Admin must not offer offline Tactics review entries or render an offline review card.
     await teacherPage.goto("/#/admin", { waitUntil: "domcontentloaded" });
-    await selectWatchOption(teacherPage, `tactics:${STUDENT_UID}:${attemptId}`);
-
-    const card = teacherPage.getByTestId("tactics-review-card-0");
-    await expect(card).toBeVisible({ timeout: 15_000 });
-    await expect(card).toContainText(/Puzzle:/);
-    if (matchedPuzzle.rating) {
-      await expect(card).toContainText(String(matchedPuzzle.rating));
-    }
-    await expect(card).toContainText("100%");
-    await expect(card).toContainText("solved");
-
-    // Step through notation on Tactics attempt replay
-    const firstPlySan = new Chess(matchedPuzzle.fen).move({
-      from: matchedPuzzle.moves[0].slice(0, 2),
-      to: matchedPuzzle.moves[0].slice(2, 4)
-    })?.san;
-    if (firstPlySan) {
-      const moveBtn = teacherPage.getByRole("button", { name: firstPlySan, exact: true });
-      await expect(moveBtn).toBeVisible({ timeout: 10_000 });
-      await moveBtn.click();
-      await expect(moveBtn).toHaveClass(/is-selected/);
-    }
-
-    // Verify immediate UI disappearance on expiry (without waiting 48 hours or physical cleanup)
-    await adminDb.ref(`adminWatchIndex/tacticsReviews/${STUDENT_UID}/${attemptId}/reviewExpiresAt`)
-      .set(Date.now() - 1000);
-    await clearWatchSelection(teacherPage);
     await teacherPage.getByTestId("watch-select").click();
-    await expect(teacherPage.locator(`#watch-options-0 [data-watch-value="tactics:${STUDENT_UID}:${attemptId}"]`)).toHaveCount(0, { timeout: 10_000 });
+    await expect(teacherPage.locator(`#watch-options-0 [data-watch-value^="tactics:"]`)).toHaveCount(0);
+    await expect(teacherPage.getByTestId("tactics-review-card-0")).toHaveCount(0);
+    expect(tacticsIndex[attemptId]?.result).toBe("solved", "student Tactics history remains available in storage");
   } finally {
     await studentCtx.close();
     await teacherCtx.close();
@@ -889,7 +866,7 @@ test("Phase 5 history persists 13/14/15/29/30/31/54/100 plies through refresh, r
       && state.record.activeSessions?.[state.record.sync.gameOwnerSessionId]?.trainingOwnerSessionId === state.record.sync.trainingOwnerSessionId, 15_000);
     expect(initialOwner.index.currentLocalGameId).toBe(initialGameId);
     let gameId = null;
-    const checkpoints = new Set([13, 14, 15, 29, 30, 31, 54, 100]);
+    const checkpoints = new Set([12, 13, 14, 15, 29, 30, 31, 54, 100]);
     for (let i = 0; i < uciLine.length; i += 1) {
       await clickChessMove(page, uciLine[i]);
       if (uciLine[i].length > 4) await page.getByRole("button", { name: "Queen", exact: true }).click();
@@ -930,6 +907,89 @@ test("Phase 5 history persists 13/14/15/29/30/31/54/100 plies through refresh, r
       (value) => value?.retentionSchemaVersion === 2 && value?.legalPlies === 100, 20_000);
     expect(compact.moves.trim().split(/\s+/)).toEqual(uciLine);
     expect(compact.status).toBe("left");
+  } finally {
+    await context.close().catch(() => {});
+    await clearStudentRtdbState();
+  }
+});
+
+test("Play New Game retention boundary is verified from browser gameplay and canonical RTDB records", async ({ browser }) => {
+  test.setTimeout(600_000);
+  await clearStudentRtdbState();
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const targets = [12, 13, 14, 15, 29, 30, 31, 54, 100];
+  const chess = new Chess();
+  const uciLine = [];
+  const seen = new Set([chess.fen().split(" ").slice(0, 4).join(" ")]);
+  let state = 5317;
+  const random = () => { state = (state * 48271) % 2147483647; return state / 2147483647; };
+  while (uciLine.length < 100) {
+    const candidates = chess.moves({ verbose: true }).sort(() => random() - 0.5);
+    let selected = null;
+    for (const candidate of candidates) {
+      const probe = new Chess(chess.fen());
+      const moved = probe.move(candidate);
+      const key = probe.fen().split(" ").slice(0, 4).join(" ");
+      if (moved && !probe.isGameOver() && !seen.has(key)) { selected = candidate; seen.add(key); break; }
+    }
+    if (!selected) throw new Error(`Could not build a legal boundary line at ply ${uciLine.length + 1}`);
+    chess.move(selected);
+    uciLine.push(`${selected.from}${selected.to}${selected.promotion || ""}`);
+  }
+
+  try {
+    await loginViaEmulator(page, STUDENT_EMAIL, STUDENT_PASSWORD);
+    await page.goto("/#/play", { waitUntil: "domcontentloaded" });
+    await expect(page.locator(".cg-wrap")).toBeVisible({ timeout: 20_000 });
+    for (const target of targets) {
+      const gameId = await page.evaluate((uid) => localStorage.getItem(`iq4u_play_saved_game_id_${uid}`), STUDENT_UID);
+      expect(gameId).toMatch(/^ltg_[A-Za-z0-9_]+$/);
+      for (let ply = 0; ply < target; ply += 1) {
+        await clickChessMove(page, uciLine[ply]);
+        if (uciLine[ply].length > 4) await page.getByRole("button", { name: "Queen", exact: true }).click();
+      }
+      const active = await waitForValue(async () => (await adminDb.ref(`liveBoards/${STUDENT_UID}/savedPlayGames/${gameId}`).get()).val(),
+        (record) => Array.isArray(record?.moveHistory) && record.moveHistory.length === target, 20_000);
+      const expectedChess = new Chess();
+      for (let ply = 0; ply < target; ply += 1) {
+        const move = uciLine[ply];
+        expectedChess.move({ from: move.slice(0, 2), to: move.slice(2, 4), ...(move[4] ? { promotion: move[4] } : {}) });
+      }
+      expect(active.fen).toBe(expectedChess.fen());
+      const finishedGameId = gameId;
+      await page.getByTestId("play-new-game").click();
+      const nextGameId = await waitForValue(async () => (await adminDb.ref(`users/${STUDENT_UID}/playTraining/index/currentLocalGameId`).get()).val(),
+        (id) => typeof id === "string" && id !== finishedGameId, 20_000);
+      expect(nextGameId).not.toBe(finishedGameId);
+
+      const savedPath = `liveBoards/${STUDENT_UID}/savedPlayGames/${finishedGameId}`;
+      const localPath = `users/${STUDENT_UID}/playTraining/localGames/${finishedGameId}`;
+      const indexPath = `adminWatchIndex/savedGames/${STUDENT_UID}/${finishedGameId}`;
+      if (target < 30) {
+        const deletion = await waitForValue(async () => ({
+          saved: (await adminDb.ref(savedPath).get()).exists(),
+          local: (await adminDb.ref(localPath).get()).exists(),
+          index: (await adminDb.ref(indexPath).get()).exists(),
+          fence: (await adminDb.ref(`retentionFences/savedPlayGames/${STUDENT_UID}/${finishedGameId}/status`).get()).val()
+        }), (value) => !value.saved && !value.local && !value.index && value.fence === "deleted", 20_000);
+        expect(deletion).toEqual({ saved: false, local: false, index: false, fence: "deleted" });
+      } else {
+        const retained = await waitForValue(async () => (await adminDb.ref(savedPath).get()).val(),
+          (record) => record?.status === "left" && record?.retentionSchemaVersion === 2 && record?.legalPlies === target, 20_000);
+        expect(retained.moveHistory).toBeUndefined();
+        expect(retained.moves.trim().split(/\s+/)).toHaveLength(target);
+        expect(retained.expiresAt).toBeGreaterThanOrEqual(Date.now() + 47 * 60 * 60 * 1000);
+        expect((await adminDb.ref(localPath).get()).exists()).toBe(false);
+        expect((await adminDb.ref(indexPath).get()).val()?.finished).toBe(false);
+        const queue = (await adminDb.ref("expiryQueue").get()).val() || {};
+        expect(Object.values(queue).some((entry) => entry?.category === "savedPlayGames" && entry.identity === finishedGameId
+          && entry.expiresAt === retained.expiresAt), `expiry queue includes retained ${target}-ply LEFT game`).toBe(true);
+      }
+      expect((await adminDb.ref(`users/${STUDENT_UID}/playTraining/index/currentLocalGameId`).get()).val()).toBe(nextGameId);
+      expect((await adminDb.ref(`users/${STUDENT_UID}/playTraining/localGames/${nextGameId}/meta/status`).get()).val()).toBe("active");
+      console.log(`Browser LEFT ${target} plies: ${target < 30 ? "saved record + local record + Admin index removed and fenced" : "v2 compact record + 48h queue retained; local resumable record removed"}`);
+    }
   } finally {
     await context.close().catch(() => {});
     await clearStudentRtdbState();

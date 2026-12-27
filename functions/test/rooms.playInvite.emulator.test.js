@@ -115,6 +115,51 @@ testOrSkip("retired invitation ID cannot be recreated by a stale create retry", 
   assert.equal((await db.ref(`playInvites/${inviteId}`).get()).exists(), false);
 });
 
+testOrSkip("Play Online resignation and mutually accepted draw persist terminal RTDB results", {}, async () => {
+  const white = await createStudent("terminal_result_white");
+  const black = await createStudent("terminal_result_black");
+  const resignRoomId = `r_${randomUUID().replaceAll("-", "").slice(0, 28)}`;
+  const drawRoomId = `r_${randomUUID().replaceAll("-", "").slice(0, 28)}`;
+  const resignPath = `rooms/${resignRoomId}`;
+  const drawPath = `rooms/${drawRoomId}`;
+  const resignOperationId = randomUUID();
+  const drawOperationId = randomUUID();
+  const resignReceiptPath = `authorization/roomOperations/${white.uid}/${sha256(resignOperationId)}`;
+  const drawReceiptPath = `authorization/roomOperations/${white.uid}/${sha256(drawOperationId)}`;
+  const participants = { [white.uid]: { role: "player" }, [black.uid]: { role: "player" } };
+  const gameConfig = { whiteUid: white.uid, blackUid: black.uid };
+  try {
+    await Promise.all([
+      db.ref(resignPath).set({ roomId: resignRoomId, roomType: "playInvite", status: "active", participants, gameConfig, meta: {},
+        clockState: { status: "running", startedAt: Date.now(), revision: 0 }, requests: {} }),
+      db.ref(drawPath).set({ roomId: drawRoomId, roomType: "playInvite", status: "active", participants, gameConfig, meta: {},
+        clockState: { status: "running", startedAt: Date.now(), revision: 0 },
+        requests: { draw: { by: white.uid, ts: Date.now(), approvals: { [white.uid]: true, [black.uid]: true } } } })
+    ]);
+
+    await finishPlayRoomAction(white.request({ roomId: resignRoomId, action: "resign", operationId: resignOperationId }));
+    const resigned = (await db.ref(resignPath).get()).val();
+    assert.equal(resigned.status, "ended");
+    assert.equal(resigned.result.type, "resign");
+    assert.equal(resigned.result.resignedColor, "white");
+    assert.equal(resigned.result.winnerColor, "black");
+    assert.equal(resigned.meta.retentionEndedAt > 0, true);
+
+    await finishPlayRoomAction(black.request({ roomId: drawRoomId, action: "draw", operationId: drawOperationId }));
+    const drawn = (await db.ref(drawPath).get()).val();
+    assert.equal(drawn.status, "ended");
+    assert.equal(drawn.result.type, "draw");
+    assert.equal(drawn.result.winnerColor, undefined);
+    assert.equal(drawn.meta.retentionEndedAt > 0, true);
+  } finally {
+    await Promise.all([
+      db.ref(resignPath).remove(), db.ref(drawPath).remove(),
+      db.ref(resignReceiptPath).remove(), db.ref(drawReceiptPath).remove(),
+      db.ref(`userRooms/${white.uid}`).remove(), db.ref(`userRooms/${black.uid}`).remove()
+    ]);
+  }
+});
+
 testOrSkip("a stale close request cannot mutate an invitation after its permanent retention fence", {}, async () => {
   const sender = await createStudent("retention_fenced_close_sender");
   const target = await createStudent("retention_fenced_close_target");

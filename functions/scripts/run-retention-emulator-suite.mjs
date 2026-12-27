@@ -65,7 +65,7 @@ const javaHomes = [process.env.JAVA_HOME, "C:\\Program Files\\Eclipse Adoptium\\
 const javaHome = javaHomes.find((candidate) => existsSync(path.join(candidate, "bin", "java.exe")));
 if (!javaHome) throw new Error("Java runtime not found. Set JAVA_HOME to the installed JDK before running Firebase emulators.");
 env.JAVA_HOME = javaHome;
-env.PATH = `${path.join(javaHome, "bin")};${env.PATH || ""}`;
+env.PATH = `${path.dirname(process.execPath)};${path.join(javaHome, "bin")};${env.PATH || ""}`;
 delete env.GOOGLE_APPLICATION_CREDENTIALS;
 delete env.GOOGLE_CLOUD_PROJECT;
 delete env.FIREBASE_TOKEN;
