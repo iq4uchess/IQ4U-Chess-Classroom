@@ -20,10 +20,8 @@ function BoardCard({
   onlineTeachers,
   onlineUsers,
   savedPlayGames,
-  tacticsReviews = [],
   savedGamesMap,
   selectedSavedGame: selectedSavedGameDetail,
-  selectedTacticsReview = null,
   liveGames,
   liveBoardsMap,
   resolveStudentName,
@@ -79,8 +77,7 @@ function BoardCard({
   };
   const watchedTarget = String(watches[boardIndex] || "");
   const isSavedPlayTarget = watchedTarget.startsWith("saved:");
-  const isTacticsReviewTarget = watchedTarget.startsWith("tactics:");
-  const selectedUid = watchedTarget.startsWith("student:") ? watchedTarget.slice(8) : (isSavedPlayTarget || isTacticsReviewTarget) ? watchedTarget.split(":")[1] : null;
+  const selectedUid = watchedTarget.startsWith("student:") ? watchedTarget.slice(8) : isSavedPlayTarget ? watchedTarget.split(":")[1] : null;
   const liveStudentBoard = selectedUid ? liveBoardsMap?.[selectedUid] : null;
   const activeStudentRoomId = watchedTarget.startsWith("student:") && liveStudentBoard?.page === "play"
     ? liveStudentBoard?.roomId || null
@@ -97,12 +94,12 @@ function BoardCard({
     ? [...(onlineUsers || []), ...(onlineTeachers || [])].find((peer) => peer.uid === selectedUid)
     : null;
   const selectedPage = selectedPeer?.page || "";
-  const boardUnavailable = !isSavedPlayTarget && !isTacticsReviewTarget && selectedPage === "/admin";
-  const boardIsStale = Boolean(!isSavedPlayTarget && !isTacticsReviewTarget && selectedUid && !boardUnavailable && selectedPage !== "/play" && selectedPage !== "/tactics");
+  const boardUnavailable = !isSavedPlayTarget && selectedPage === "/admin";
+  const boardIsStale = Boolean(!isSavedPlayTarget && selectedUid && !boardUnavailable && selectedPage !== "/play" && selectedPage !== "/tactics");
   const selectedSavedGame = selectedSavedGameId
     ? selectedSavedGameDetail || savedGamesMap?.[selectedUid]?.[selectedSavedGameId] || null
     : null;
-  const hasBoardSnapshot = Boolean(isTacticsReviewTarget ? (selectedTacticsReview?.startingFen || boardFen) : isSavedPlayTarget ? selectedSavedGame?.fen : liveBoardsMap?.[selectedUid]?.fen);
+  const hasBoardSnapshot = Boolean(isSavedPlayTarget ? selectedSavedGame?.fen : liveBoardsMap?.[selectedUid]?.fen);
   const liveTrainingSession = liveStudentBoard?.playTraining?.session || null;
   const savedGameMatchesLiveSession = Boolean(
     selectedSavedGameId && liveTrainingSession?.gameId === selectedSavedGameId
@@ -134,7 +131,6 @@ function BoardCard({
         watchableStudents={watchableStudents}
         onlineTeachers={onlineTeachers}
         savedPlayGames={savedPlayGames}
-        tacticsReviews={tacticsReviews}
         liveGames={liveGames}
         liveBoardsMap={liveBoardsMap}
         resolveStudentName={resolveStudentName}
@@ -225,24 +221,11 @@ function BoardCard({
             onNext={() => selectNotationMove(boardIndex, notationSelectedRef.current[boardIndex] + 1)}
             onLast={() => selectNotationMove(boardIndex, getMoveHistory(boardIndex).length - 1)}
             scoresByPly={notationScoresByPly}
-            startingFen={selectedTacticsReview?.startingFen || selectedSavedGame?.startingFen || null}
-            result={selectedTacticsReview?.result || selectedSavedGame?.result || null}
+            startingFen={selectedSavedGame?.startingFen || null}
+            result={selectedSavedGame?.result || null}
           />
         ) : null}
       </div>
-
-      {isTacticsReviewTarget && selectedTacticsReview && (
-        <div data-testid={`tactics-review-card-${boardIndex}`} style={{ width: "100%", marginTop: 12, padding: "10px 12px", borderRadius: 8, background: "#f8fafc", border: "1px solid #cbd5e1", fontSize: 13 }}>
-          <div style={{ fontWeight: 700, marginBottom: 6 }}>Tactics Attempt Review</div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-            <span>Puzzle: <strong>#{selectedTacticsReview.puzzleId || "—"}</strong></span>
-            <span>Rating: <strong>{selectedTacticsReview.rating ?? "—"}</strong></span>
-            <span>Result: <strong>{selectedTacticsReview.result || "—"}</strong></span>
-            <span>Score / Accuracy: <strong>{Number.isFinite(Number(selectedTacticsReview.score?.accuracy ?? selectedTacticsReview.accuracy)) ? `${selectedTacticsReview.score?.accuracy ?? selectedTacticsReview.accuracy}%` : "—"}</strong></span>
-            <span>Incorrect tries: <strong>{Number(selectedTacticsReview.score?.incorrectAttempts ?? selectedTacticsReview.incorrectAttempts ?? 0)}</strong></span>
-          </div>
-        </div>
-      )}
 
       <PuzzleStats
         visible={studentPage[boardIndex] === "tactics"}

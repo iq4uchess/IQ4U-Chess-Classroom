@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { PRESENCE_ONLINE_FRESH_MS } from "../constants/adminConstants.js";
+import { LEFT_GAME_REVIEW_MIN_PLIES, PRESENCE_ONLINE_FRESH_MS } from "../constants/adminConstants.js";
 import { toMillis } from "../utils/presenceUtils.js";
 import { listAuthorizationAccounts } from "../services/authorizationClient.js";
 import {
@@ -16,12 +16,11 @@ export function usePresenceState({ user, roles }) {
   const [accountDirectory, setAccountDirectory] = useState({});
   const [liveBoardsMap, setLiveBoardsMap] = useState({});
   const [savedGamesMap, setSavedGamesMap] = useState({});
-  const [tacticsReviewsMap, setTacticsReviewsMap] = useState({});
   const [liveGames, setLiveGames] = useState([]); // [{roomId, participants: []}]
 
   useEffect(() => {
     let active = true;
-    const hasDirectoryNeed = Object.keys(savedGamesMap || {}).length > 0 || Object.keys(tacticsReviewsMap || {}).length > 0;
+    const hasDirectoryNeed = Object.keys(savedGamesMap || {}).length > 0;
     if (!user?.uid || roles?.platformAdmin !== true || !hasDirectoryNeed) {
       setAccountDirectory({});
       return () => { active = false; };
@@ -39,7 +38,7 @@ export function usePresenceState({ user, roles }) {
       }
     });
     return () => { active = false; };
-  }, [user?.uid, roles?.platformAdmin, Object.keys(savedGamesMap || {}).length > 0 || Object.keys(tacticsReviewsMap || {}).length > 0]);
+  }, [user?.uid, roles?.platformAdmin, Object.keys(savedGamesMap || {}).length > 0]);
 
   const getStudentLabel = (uid, boardEmail, presenceEmail) =>
     getStudentLabelPure(uid, boardEmail, presenceEmail, profileMap, liveBoardsMap);
@@ -97,6 +96,8 @@ export function usePresenceState({ user, roles }) {
       return archivedGames
         .filter((game) => {
           if (!game?.fen || Number(game?.moveCount || 0) === 0) return false;
+          const finished = game.finished === true || game.status === "finished";
+          if (!finished && Number(game.moveCount || 0) < LEFT_GAME_REVIEW_MIN_PLIES) return false;
           if (game.roomId && roomIds.has(game.roomId)) return false;
           const exp = Number(game.reviewExpiresAt);
           if (Number.isFinite(exp) && exp > 0 && Date.now() >= exp) return false;
@@ -128,50 +129,6 @@ export function usePresenceState({ user, roles }) {
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }, [liveGames, savedGamesMap, liveBoardsMap, user?.uid, onlineUsers, profileMap, accountDirectory]);
 
-  const tacticsReviews = useMemo(() => {
-    const peersByUid = new Map((onlineUsers || []).map((peer) => [peer.uid, peer]));
-    const now = Date.now();
-    return Object.entries(tacticsReviewsMap || {}).flatMap(([uid, items]) => {
-      if (!uid || uid === user?.uid) return [];
-      const board = liveBoardsMap?.[uid] || {};
-      const peer = peersByUid.get(uid);
-      const profileEntry = profileMap?.[uid];
-      const account = accountDirectory?.[uid];
-      return Object.entries(items || {})
-        .map(([attemptId, item]) => ({ ...item, attemptId }))
-        .filter((item) => {
-          const exp = Number(item?.reviewExpiresAt);
-          return Number.isFinite(exp) && exp > now;
-        })
-        .map((item) => {
-          const indexEmail = typeof item.email === "string" ? item.email : "";
-          const emailCandidate = indexEmail
-            || account?.email
-            || (typeof profileEntry === "string" && profileEntry.includes("@") ? profileEntry : profileEntry?.email)
-            || board?.email
-            || peer?.email
-            || "";
-          const resolvedEmail = typeof emailCandidate === "string" ? emailCandidate : "";
-          const studentName = item.label
-            || (resolvedEmail.includes("@") ? emailToName(resolvedEmail) : account?.displayName || getStudentLabel(uid, "", ""));
-          return {
-            uid,
-            attemptId: item.attemptId,
-            puzzleId: item.puzzleId || item.attemptId,
-            rating: item.rating ?? null,
-            result: item.result || "solved",
-            accuracy: Number.isFinite(Number(item.accuracy)) ? Number(item.accuracy) : 0,
-            incorrectAttempts: Number(item.incorrectAttempts || 0),
-            moveCount: Number(item.moveCount || 0),
-            completedAt: Number(item.completedAt || 0),
-            reviewExpiresAt: Number(item.reviewExpiresAt || 0),
-            label: studentName,
-            email: resolvedEmail
-          };
-        });
-    }).sort((a, b) => b.completedAt - a.completedAt);
-  }, [tacticsReviewsMap, liveBoardsMap, user?.uid, onlineUsers, profileMap, accountDirectory]);
-
   const teacherName = emailToName(user?.email || "");
 
   const resolveStudentName = (uid) =>
@@ -188,9 +145,6 @@ export function usePresenceState({ user, roles }) {
     setLiveBoardsMap,
     savedGamesMap,
     setSavedGamesMap,
-    tacticsReviewsMap,
-    setTacticsReviewsMap,
-    tacticsReviews,
     liveGames,
     setLiveGames,
     watchableStudents,

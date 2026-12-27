@@ -194,9 +194,6 @@ export default function Admin() {
     setLiveBoardsMap,
     savedGamesMap,
     setSavedGamesMap,
-    tacticsReviewsMap,
-    setTacticsReviewsMap,
-    tacticsReviews,
     liveGames,
     setLiveGames,
     watchableStudents,
@@ -224,7 +221,6 @@ export default function Admin() {
     lastFensRef,
     lastMovesRef,
     selectedSavedGames,
-    selectedTacticsReviews,
     setLastMoveHighlight,
     subscribeToRoom,
     subscribeToStudent,
@@ -248,7 +244,6 @@ export default function Admin() {
     user,
     liveBoardsMap,
     savedGamesMap,
-    tacticsReviewsMap,
     profileMap
   });
 
@@ -337,8 +332,7 @@ export default function Admin() {
     setLiveGames,
     setProfileMap,
     setLiveBoardsMap,
-    setSavedGamesMap,
-    setTacticsReviewsMap
+    setSavedGamesMap
   });
 
   // E4 slot.
@@ -644,10 +638,8 @@ export default function Admin() {
             onlineTeachers={onlineTeachers}
             onlineUsers={onlineUsers}
             savedPlayGames={savedPlayGames}
-            tacticsReviews={tacticsReviews}
             savedGamesMap={savedGamesMap}
             selectedSavedGame={selectedSavedGames[i]}
-            selectedTacticsReview={selectedTacticsReviews[i]}
             liveGames={liveGames}
             liveBoardsMap={liveBoardsMap}
             resolveStudentName={resolveStudentName}

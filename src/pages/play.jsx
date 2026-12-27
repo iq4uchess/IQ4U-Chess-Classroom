@@ -714,6 +714,7 @@ export default function Play() {
     roomGameConfigRef,
     roomGameConfigLoadedRef,
     gameEndedRef,
+    finalizeCurrentLocalGame: boardCore.finalizeCurrentLocalGame,
     groundRef,
     isParticipantRef,
     spectatingRef,

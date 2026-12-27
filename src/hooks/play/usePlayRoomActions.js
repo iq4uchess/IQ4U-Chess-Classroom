@@ -96,6 +96,14 @@ export function usePlayRoomActions(deps) {
   const handleReset = async () => {
     if (deps.boardControlsLockedRef.current) return;
     const roomId = deps.currentRoomRef.current || deps.currentRoom;
+    const wasGameEnded = !!deps.gameEndedRef.current;
+    if (!roomId && typeof deps.finalizeCurrentLocalGame === "function") {
+      try {
+        await deps.finalizeCurrentLocalGame({ finished: wasGameEnded });
+      } catch (error) {
+        console.warn("[play game] Reset finalization failed; preserving the saved game for recovery", error?.code || error?.message || error);
+      }
+    }
     const inviteClosed = await cancelOutgoingInvite();
 
     // Close/detach the Firebase room before clearing local state so the
@@ -147,7 +155,7 @@ export function usePlayRoomActions(deps) {
     if (deps.groundRef.current) {
       deps.groundRef.current.set({ drawable: { shapes: [] }, lastMove: [] });
     }
-    deps.pushLive(chess?.fen() || DEFAULT_FEN);
+    deps.pushLive(chess?.fen() || DEFAULT_FEN, false, { startNewGame: true });
     deps.stopAi();
     deps.setAiMode("none");
 

@@ -6,7 +6,7 @@ function normalizeText(value) {
   return String(value || "").toLocaleLowerCase();
 }
 
-function WatchSelector({ boardIndex, boardSize = 520, value, watchableStudents = [], onlineTeachers = [], savedPlayGames = [], tacticsReviews = [], liveGames = [], liveBoardsMap = {}, resolveStudentName, onChange }) {
+function WatchSelector({ boardIndex, boardSize = 520, value, watchableStudents = [], onlineTeachers = [], savedPlayGames = [], liveGames = [], liveBoardsMap = {}, resolveStudentName, onChange }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(INITIAL_OPTIONS);
@@ -31,15 +31,6 @@ function WatchSelector({ boardIndex, boardSize = 520, value, watchableStudents =
       label: `${(game.email?.includes("@") ? game.email.split("@")[0] : "") || game.label || resolveStudentName?.(game.uid) || game.uid} · Offline · ${game.finished ? "Finished" : "Left"}`,
       search: `${game.uid} ${game.gameId} ${game.email || ""} ${game.label || ""} offline ${game.finished ? "finished" : "left"}`
     }));
-    const tacticsOptions = tacticsReviews.map((item) => {
-      const studentLabel = (item.email?.includes("@") ? item.email.split("@")[0] : "") || item.label || resolveStudentName?.(item.uid) || item.uid;
-      const resultText = item.result === "solved" ? "Solved" : item.result === "resigned" ? "Resigned" : "Failed";
-      return {
-        value: `tactics:${item.uid}:${item.attemptId}`,
-        label: `${studentLabel} · Tactics #${item.puzzleId} · ${resultText} · ${item.accuracy}%`,
-        search: `${item.uid} ${item.attemptId} ${item.puzzleId} ${item.email || ""} ${studentLabel} tactics ${resultText}`
-      };
-    });
     const roomOptions = liveGames.map((game) => {
       const participants = (game.participants || []).map((participant) => typeof participant === "string" ? participant : participant?.uid).filter(Boolean);
       const names = participants.map((uid) => studentsByUid.get(uid)?.label || resolveStudentName?.(uid) || uid);
@@ -54,10 +45,9 @@ function WatchSelector({ boardIndex, boardSize = 520, value, watchableStudents =
       { label: "Online Students", empty: "No students online", options: studentOptions },
       { label: `Online Teachers & Platform Admins (${onlineTeachers.length})`, empty: "No teachers online", options: teacherOptions },
       { label: "Offline Student Games", empty: "No offline student games", options: savedOptions },
-      { label: "Offline Tactics Reviews", empty: "No tactics reviews", options: tacticsOptions },
       { label: "Live Games", empty: "No live games", options: roomOptions }
     ];
-  }, [watchableStudents, onlineTeachers, savedPlayGames, tacticsReviews, liveGames, resolveStudentName]);
+  }, [watchableStudents, onlineTeachers, savedPlayGames, liveGames, resolveStudentName]);
 
   const filteredGroups = useMemo(() => {
     const normalizedQuery = normalizeText(query).trim();

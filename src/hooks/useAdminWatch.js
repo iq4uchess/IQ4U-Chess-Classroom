@@ -5,13 +5,12 @@ import {
   getLegacyLiveBoardSummary,
   getSavedPlayGame,
   listenSavedPlayGameScores,
-  getTacticsReviewAttempt,
   normalizeFen
 } from "../services/firebase.js";
 import { getAdminRoomBoardSnapshot } from "../services/adminRealtime.js";
 import { claimTeachingSession, setTeacherWatch } from "../services/authorizationClient.js";
 import { normalizeAdminHistory } from "../services/adminHistoryNormalization.js";
-import { inferLastMove, fenPositionKey } from "../utils/fenUtils.js";
+import { inferLastMove } from "../utils/fenUtils.js";
 import { ADMIN_MAX_BOARDS } from "../constants/adminConstants.js";
 
 // WATCH MODE (READ-ONLY) container (P27a + P27b).
@@ -48,7 +47,6 @@ export function useAdminWatch({
   user,
   liveBoardsMap,
   savedGamesMap,
-  tacticsReviewsMap,
   profileMap
 }) {
   const [watches, setWatches] = useState(
@@ -100,7 +98,6 @@ export function useAdminWatch({
     return task;
   };
   const [selectedSavedGames, setSelectedSavedGames] = useState(Array.from({ length: ADMIN_MAX_BOARDS }, () => null));
-  const [selectedTacticsReviews, setSelectedTacticsReviews] = useState(Array.from({ length: ADMIN_MAX_BOARDS }, () => null));
 
   const cancelScheduledHistory = (i) => {
     const scheduled = historySchedulesRef.current[i];
@@ -132,53 +129,6 @@ export function useAdminWatch({
       next[i] = game;
       return next;
     });
-  };
-
-  const setTacticsReviewForBoard = (i, review) => {
-    setSelectedTacticsReviews((previous) => {
-      const next = [...previous];
-      next[i] = review;
-      return next;
-    });
-  };
-
-  const subscribeToTacticsReview = (i, uid, attemptId, summary) => {
-    watchTargets.current[i] = { type: "tactics", id: `${uid}:${attemptId}` };
-    studentPageRef.current[i] = null;
-    setStudentPage((previous) => {
-      if (previous[i] == null) return previous;
-      const next = [...previous];
-      next[i] = null;
-      return next;
-    });
-    setSavedGameForBoard(i, null);
-    setTacticsReviewForBoard(i, summary ? { ...summary, attemptId, uid } : null);
-    let cancelled = false;
-    (async () => {
-      try {
-        const detail = await getTacticsReviewAttempt(uid, attemptId);
-        if (cancelled || watchTargets.current[i]?.id !== `${uid}:${attemptId}`) return;
-        const expiresAt = Number(detail?.expiresAt || summary?.reviewExpiresAt || 0);
-        if (!detail || (expiresAt > 0 && expiresAt <= Date.now())) {
-          setTacticsReviewForBoard(i, null);
-          return;
-        }
-        setTacticsReviewForBoard(i, { ...detail, attemptId, uid });
-        const moves = await normalizeAdminHistory({
-          moves: detail.moves || "",
-          startingFen: detail.startingFen || null
-        });
-        if (cancelled || watchTargets.current[i]?.id !== `${uid}:${attemptId}`) return;
-        const targetFen = moves.length ? moves[moves.length - 1].fen : detail.startingFen;
-        const lastMove = moves.length ? [moves[moves.length - 1].from, moves[moves.length - 1].to] : [];
-        if (targetFen) applyWatchedBoard(i, { fen: targetFen, lastMove });
-        setMoveHistory(i, moves, moves.length - 1, { clearRedo: true });
-      } catch (error) {
-        console.warn("[admin] Selected tactics review could not be loaded", error?.code || error?.message || error);
-      }
-    })();
-    watchUnsubs.current[i] = () => { cancelled = true; };
-    try { localStorage.setItem(`admin_watch_board_${i}`, `tactics:${uid}:${attemptId}`); } catch {}
   };
 
   const setLastMoveHighlight = (i, prevFen, nextFen, boardLastMove) => {
@@ -259,7 +209,6 @@ export function useAdminWatch({
     watchTargets.current[i] = { type: "student", id: uid, gameId: initialBoard?.gameId || null };
     if (!user?.uid) return;
     setSavedGameForBoard(i, null);
-    setTacticsReviewForBoard(i, null);
     ensureStudentWatchSession(uid);
     const leaseRenewTimer = setInterval(() => {
       if (watchTargets.current[i]?.type === "student" && watchTargets.current[i]?.id === uid) {
@@ -378,12 +327,10 @@ export function useAdminWatch({
             : (detail.moveHistory || []);
           const moves = await normalizeAdminHistory(rawHistory);
           if (watchTargets.current[i]?.id !== `${uid}:${gameId}`) return;
-          // Stale-notation guard: drop the result if the board has since moved to
-          // a different position (e.g. the teacher navigated notation or the live
-          // FEN changed) so late worker output cannot paint against the wrong FEN.
-          const currentFenKey = fenPositionKey(games.current[i]?.fen?.() || "");
-          const detailFenKey = fenPositionKey(detail.fen || summary?.fen || "");
-          if (currentFenKey && detailFenKey && currentFenKey !== detailFenKey) return;
+          // Saved-game selection owns this board until the target ID changes.
+          // Do not reject its notation while the board is still applying the
+          // selected record's final FEN; the target identity checks above/below
+          // already reject responses for a different selected game.
           setMoveHistory(i, moves, moves.length - 1, { clearRedo: true });
         } catch (error) {
           console.warn("[admin] Selected game notation could not be loaded", error?.code || error?.message || error);
@@ -435,7 +382,6 @@ export function useAdminWatch({
 
     unsubscribeMoveHistory(i);
     setSavedGameForBoard(i, null);
-    setTacticsReviewForBoard(i, null);
 
     if (!preserveSelection) {
       try {
@@ -478,10 +424,6 @@ export function useAdminWatch({
       return;
     }
 
-    if (value.startsWith("tactics:")) {
-      const [, uid, attemptId] = value.split(":");
-      subscribeToTacticsReview(i, uid, attemptId, tacticsReviewsMap?.[uid]?.[attemptId]);
-    }
   };
 
   // Cleanup any lingering Firebase listeners on unmount — E2.
@@ -531,7 +473,6 @@ export function useAdminWatch({
     lastFensRef,
     lastMovesRef,
     selectedSavedGames,
-    selectedTacticsReviews,
     setLastMoveHighlight,
     subscribeToRoom,
     subscribeToStudent,

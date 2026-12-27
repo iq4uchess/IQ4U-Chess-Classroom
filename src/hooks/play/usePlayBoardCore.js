@@ -35,6 +35,7 @@ const MAX_SAVED_PLAY_GAME_ARCHIVE_BYTES = 400 * 1024;
 export function usePlayBoardCore(triggerAiMoveSoon, deps) {
   const legalDestsRef = useRef(null);
   const savedGamePersistTimersRef = useRef(new Map());
+  const savedGamePersistWritesRef = useRef(new Map());
 
   const notifyTrainingMoveCommitted = ({ originalFen, ply, move, isRoom = false } = {}) => {
     try {
@@ -177,7 +178,7 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     } catch {}
   };
 
-  const pushLive = (fen, finished = false) => {
+  const pushLive = (fen, finished = false, { startNewGame = false } = {}) => {
     if (finished) deps.redoRef.current = [];
     // Chessground's move callback is bound once at board mount, often before
     // Firebase auth has finished loading. Read the live UID from its mirrored
@@ -191,14 +192,16 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     let isNewSavedGame = false;
     let savedStartedAt = 0;
     let priorFinishedGameId = null;
+    let priorGameFinished = false;
     try {
       const gameIdKey = `iq4u_play_saved_game_id_${uid}`;
       const previousPlyKey = `iq4u_play_saved_game_ply_${uid}`;
       const startedAtKey = `iq4u_play_saved_game_started_${uid}`;
       const endedKey = `iq4u_play_saved_game_ended_${uid}`;
       const priorEnded = localStorage.getItem(endedKey) === "1";
+      priorGameFinished = priorEnded;
       savedGameId = localStorage.getItem(gameIdKey);
-      if (priorEnded && historySnapshot.length > 0 && !finished) {
+      if ((priorEnded || startNewGame) && savedGameId) {
         priorFinishedGameId = savedGameId;
         savedGameId = null;
       }
@@ -217,7 +220,8 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
       if (finished) localStorage.setItem(endedKey, "1");
     } catch {}
       if (priorFinishedGameId && priorFinishedGameId !== savedGameId) {
-      finalizePreviousPlayGameCall({ gameId: priorFinishedGameId, reason: "completed" });
+      finalizePreviousPlayGameCall({ gameId: priorFinishedGameId, reason: priorGameFinished ? "completed" : "left" })
+        .catch((error) => console.warn("[play game] Previous local game finalization failed", error?.code || error?.message || error));
     }
     const lastMove = historySnapshot[historySnapshot.length - 1] || null;
     const lastMoveArr = lastMove?.from && lastMove?.to ? [lastMove.from, lastMove.to] : [];
@@ -277,7 +281,7 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
       const startingFen = deps.gameStartFenRef.current || fen;
       const drawings = deps.drawingsRef.current || [];
       const redo = finished ? [] : (deps.redoRef.current || []);
-      const timer = setTimeout(() => {
+      const persistArchive = () => {
         timers.delete(persistKey);
         const currentHistory = historySnapshot.map((move, index) => ({
           ...move,
@@ -309,13 +313,69 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
         };
         const recordBytes = new TextEncoder().encode(JSON.stringify({ ...gameArchive, retentionBytes: 0 })).length;
         if (recordBytes <= MAX_SAVED_PLAY_GAME_ARCHIVE_BYTES) {
-          update(ref(db, `liveBoards/${uid}/savedPlayGames/${savedGameId}`), gameArchive);
+          const archiveWrite = update(ref(db, `liveBoards/${uid}/savedPlayGames/${savedGameId}`), gameArchive);
+          savedGamePersistWritesRef.current.set(persistKey, archiveWrite);
+          archiveWrite.then(
+            () => { if (savedGamePersistWritesRef.current.get(persistKey) === archiveWrite) savedGamePersistWritesRef.current.delete(persistKey); },
+            () => { if (savedGamePersistWritesRef.current.get(persistKey) === archiveWrite) savedGamePersistWritesRef.current.delete(persistKey); }
+          );
+          if (finished) {
+            archiveWrite
+              .then(() => finalizePreviousPlayGameCall({ gameId: savedGameId, reason: "completed" }))
+              .catch((error) => console.warn("[play game] Finished game archival failed", error?.code || error?.message || error));
+          }
         } else if (import.meta.env.DEV) {
           console.warn("[play game] Canonical game exceeded its 400 KiB bound and was not saved.", { savedGameId, recordBytes });
         }
-      }, 50);
-      timers.set(persistKey, timer);
+      };
+      if (finished) persistArchive();
+      else {
+        const timer = setTimeout(persistArchive, 50);
+        timers.set(persistKey, timer);
+      }
     }
+  };
+
+  const finalizeCurrentLocalGame = async ({ finished = false } = {}) => {
+    const uid = deps.userUidRef.current;
+    if (!uid || deps.currentRoomRef.current) return { ok: false, action: "not-local-game" };
+    let gameId = null;
+    try { gameId = localStorage.getItem(`iq4u_play_saved_game_id_${uid}`); } catch {}
+    const chess = deps.chessRef.current;
+    const moveHistory = Array.isArray(deps.moveHistoryRef.current) ? deps.moveHistoryRef.current : [];
+    if (!gameId || !chess || moveHistory.length === 0) return { ok: false, action: "no-active-local-game" };
+    const gameFinished = finished || !!deps.gameEndedRef.current || isAutomaticGameOver(chess);
+    const persistKey = `${uid}:${gameId}`;
+    const pendingTimer = savedGamePersistTimersRef.current.get(persistKey);
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      savedGamePersistTimersRef.current.delete(persistKey);
+    }
+    const pendingWrite = savedGamePersistWritesRef.current.get(persistKey);
+    if (pendingWrite) {
+      try { await pendingWrite; } catch {}
+    }
+    const now = Date.now();
+    const result = await finalizePreviousPlayGameCall({
+      gameId,
+      reason: gameFinished ? "completed" : "left",
+      fallbackGame: {
+        gameId,
+        startingFen: deps.gameStartFenRef.current || null,
+        fen: chess.fen(),
+        moveHistory: [...moveHistory],
+        status: gameFinished ? "finished" : "left",
+        finished: gameFinished,
+        ...(gameFinished ? { completedAt: now } : { leftAt: now }),
+        updatedAt: now,
+        source: "student",
+        page: "play"
+      }
+    });
+    if (result?.ok) {
+      try { localStorage.setItem(`iq4u_play_saved_game_ended_${uid}`, "1"); } catch {}
+    }
+    return result;
   };
 
   const resetPositionPlayState = () => {
@@ -826,6 +886,7 @@ export function usePlayBoardCore(triggerAiMoveSoon, deps) {
     restoreLocalMoveHistory,
     syncChessFromGround,
     pushLive,
+    finalizeCurrentLocalGame,
     resetPositionPlayState,
     updateGround,
     applyMove,
