@@ -74,7 +74,7 @@ not run due to a documented phase/environment boundary; the runner never convert
 a failed command into SKIPPED. The source gate may pass by correctly reporting
 release readiness blocked; that does not authorize deployment.
 
-Admin Reset BUG-06 is explicitly deferred and is absent from the required suite.
+Admin Reset BUG-06 is RESOLVED — Owner-verified in production; permanent automated regression test added (tests/admin-reset-bug06.spec.js).
 The production Firebase Bugs suite is never included.
 
 ## Related Documents

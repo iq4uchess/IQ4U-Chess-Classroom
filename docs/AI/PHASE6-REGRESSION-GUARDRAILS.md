@@ -36,7 +36,7 @@ purpose, task attribution, source commit, start time and cleanup eligibility.
 Temporary run records are not automatically deleted. Separate
 browser sessions prevent cross-suite account and asynchronous mirror state from
 leaking between Training and annotation scenarios. Admin Reset BUG-06 is
-reported **SKIPPED / OPEN / DEFERRED**. The runner prints
+reported **RESOLVED — Owner-verified in production**. The runner prints
 **PASS/FAIL/SKIPPED** group and pillar totals.
 
 The runner's release-readiness result is separate from regression success. A
@@ -165,8 +165,8 @@ unaffected suites.
   writes, or cleanup can delete an active/protected record.
 - Required post-deployment runtime evidence is absent for a proposed deployment.
 
-**Admin Reset BUG-06 remains OPEN / DEFERRED.** Phase 6 neither implements it nor
-counts its behavior as covered. Phase 7 has not started.
+**Admin Reset BUG-06 is RESOLVED — Owner-verified in production.** Permanent automated regression test added (tests/admin-reset-bug06.spec.js). Manual verification distinguished from automated regression evidence.
+Permanent automated regression test added (tests/admin-reset-bug06.spec.js). Manual verification distinguished from automated regression evidence.
 
 ## Related Documents
 
