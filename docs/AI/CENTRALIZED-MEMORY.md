@@ -3,7 +3,7 @@ Document: Centralized Memory and Continuity
 Version: 1.1
 Last Updated: 2026-12-26
 Last Verified: 2026-12-26
-Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus working-tree scripts/ai-memory and isolated fixtures
+Verified Against: canonical HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5C/5D validation
 Lifecycle: Current
 Priority: 1
 Related Documents: AI-RULES.md, AI-WORKFLOW.md, AI-CHECKLIST.md, AI-MEMORY-MIGRATION-REPORT.md, ../README.md
@@ -11,7 +11,7 @@ Owner: Shared AI Workflow
 
 # Centralized AI Memory and Continuity
 
-The runtime store is `F:\AI-WORKSPACE`. It is local-only and outside the repository, so generated records are not committed or sent to Firebase Hosting. The permanent project root is `F:\VS Code\IQ4U-Chess-Classroom`. The former `F:\VS Code\IQ4U-GitHub-Integration-20261225` and `F:\VS Code\IQ4U-Chess-Lessons` roots are preserved recovery sources. Assistants may inspect them read-only but must not edit or claim work there. The CLI allows read-only context/status on a mismatched root and blocks edit-capable commands.
+The runtime store is `F:\AI-WORKSPACE`. It is local-only and outside the repository, so generated records are not committed or sent to Firebase Hosting. The permanent project root is `F:\VS Code\IQ4U-Chess-Classroom`. The old Lessons root remains because registered worktrees and the nested takeover-lifecycle store depend on its Git data. Phase 7, Phase 6, ProdBaseline, GitHub Integration, Kilo massive-origami, and the independent nested Pages repository are archived under `F:\Project-Archives\IQ4U-Chess-Classroom`. Assistants must use the Phase 5C/5D/5E inventory before accessing any historical path and must never treat an archive or recovery tree as an active project root.
 
 ## Start a session
 
@@ -23,6 +23,10 @@ $cli = @('-NoProfile','-ExecutionPolicy','Bypass','-File',$m)
 & powershell.exe @cli context -ProjectId IQ4U-Chess-Classroom -ProjectRoot (Get-Location)
 & powershell.exe @cli status -ProjectId IQ4U-Chess-Classroom -ProjectRoot (Get-Location)
 ```
+
+The CLI resolves an omitted `-ProjectRoot` from the selected project's central `project.json` `canonicalWorkingRoot`. It never infers a project root from the installed script location or current directory. When no registration exists, supply `-ProjectRoot` explicitly. Supplying a recovery or other noncanonical root permits context/status inspection, while every edit-capable command checks the registered canonical root and refuses the mismatch.
+
+The root-resolution regression is covered by `scripts/ai-memory/Verify-AIMemory.ps1`. On 2026-12-26, the permanent Windows PowerShell 5.1 fixture verifier passed 19 scenarios, including omitted-root resolution, wrong-root mutation blocking, task/session ownership, file claims, checkpoint recovery across simulated Codex/Kilo sessions, handover continuity, monitor/watchdog configuration, and project isolation. This is CLI and fixture evidence; it does not verify native provider extension loading. The installed monitor was Running with a fresh monitor-session heartbeat; its watchdog was Ready with exit result 0 and a scheduled next run.
 
 Before editing, create a task if needed, register the session, then claim each planned file. The assistant label should identify the product when known. A file claim blocks another session from claiming the same path, even when it belongs to a different task.
 
@@ -94,7 +98,7 @@ This removes only the identified IQ4U scheduled task. The CLI `stop` command dis
 
 ## Recovery and limitations
 
-On restart, compare the registered working root with the open Git root, branch, HEAD and dirty paths. `F:\VS Code\IQ4U-Chess-Classroom` is the permanent workspace; the two prior workspaces remain preserved recovery sources. Reconcile checkpoints against the actual tree before resuming.
+On restart, compare the registered working root with the open Git root, branch, HEAD and dirty paths. `F:\VS Code\IQ4U-Chess-Classroom` is the only permanent active IQ4U development workspace. `F:\AI-WORKSPACE` remains the centralized memory system. Temporary worktrees belong under `F:\IQ4U-Temporary\<task-id>\worktrees` with owner, base commit, purpose, creation time, expiry or review date and cleanup eligibility metadata. Historical items belong under `F:\Project-Archives\IQ4U-Chess-Classroom` only when their category, dependencies and integrity are recorded. Reconcile checkpoints against the actual tree before resuming.
 
 Native chat capture is not implemented. Copilot, Codex, Kilo, Continue, Gemini Code Assist and Antigravity instructions identify the canonical root and request startup commands, but prompts do not guarantee compliance. Monitor events are attributed only when a fresh file claim, active session and matching task lock agree; otherwise assistant and task remain Unknown. Automatic monitor checkpoints are written separately from the latest meaningful manual checkpoint, and taskless monitor shutdown does not create a competing project checkpoint. The monitor cannot capture private assistant reasoning, infer task summaries, or observe test/build commands not run through `ai-memory.ps1 run`.
 
@@ -123,4 +127,9 @@ These files guide assistants. They do not prove that an extension loaded or foll
 - AI-WORKFLOW.md
 - AI-CHECKLIST.md
 - AI-MEMORY-MIGRATION-REPORT.md
+- ../PHASE5C-5D-FINAL-VALIDATION-AND-ARCHIVAL.md
 - ../README.md
+
+## Phase 5B historical source record
+
+For verified historical source differences, superseded implementation references and archive sequencing, use `docs/PHASE5B-SOURCE-RECONCILIATION.md`. For the current post-validation workspace and archive inventory, use `docs/PHASE5C-5D-FINAL-VALIDATION-AND-ARCHIVAL.md`. Preserve their classifications and blockers when another assistant resumes this work. No historical task is reactivated by those reports.

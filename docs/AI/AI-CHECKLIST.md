@@ -1,9 +1,9 @@
 Module: AI
 Document: AI Checklist
-Version: 1.2
+Version: 1.3
 Last Updated: 2026-12-26
 Last Verified: 2026-12-26
-Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
+Verified Against: 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5 workspace inventory
 Lifecycle: Current
 Priority: 4
 Related Documents: AI-RULES.md, AI-WORKFLOW.md, AI-SEARCH.md, AI-DEBUGGING.md, AI-REVIEW.md, ../README.md
@@ -18,6 +18,7 @@ Use this as a gate before, during, and after every task. Derived from `AI-WORKFL
 
 - [ ] Read `AI-RULES.md`; confirm the task does not violate a Hard DON'T.
 - [ ] Read `docs/README.md` and the relevant module documentation.
+- [ ] Read `docs/ops/WORKSPACE-MANAGEMENT.md` before creating a worktree, project copy, archive, or log location.
 - [ ] Read shared-memory `context` and `status`, verify the canonical root and register/claim ownership.
 - [ ] Classified the module (play / admin / tactics / classroom / lessons / shared / firebase / engine).
 - [ ] Read module `README.md` + `ARCHITECTURE.md`.
@@ -47,6 +48,7 @@ Use this as a gate before, during, and after every task. Derived from `AI-WORKFL
 
 - [ ] Excluded credentials, private logs, student information and production exports from Git and memory.
 - [ ] Ran `npm run check:prepush-privacy`; all outgoing commit history passes the privacy scan.
+- [ ] Used the canonical root; kept task logs and reports outside the repository root.
 
 ## Documentation-task variant
 

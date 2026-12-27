@@ -1,9 +1,9 @@
 Module: Admin
 Document: File Map
 Version: 1.2
-Last Updated: 2026-11-25
-Last Verified: 2026-11-25
-Verified Against: working-tree source
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: canonical working tree HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5B read-only reconciliation
 Lifecycle: Current
 Priority: 2
 Related Documents: README.md, ARCHITECTURE.md, WIRING.md, DEBUG-GUIDE.md, ../README.md, ../INDEX.md
@@ -16,7 +16,8 @@ Owner: Docs System
 | `src/pages/admin.jsx` | 503 | Thin orchestration component (`:69`); wires hooks + 3 components; JSX at `:411` |
 | `src/hooks/useAdminEngine.js` | 588 | Engine lifecycle + analysis pipeline (E1) â€” 4 workers |
 | `src/hooks/useAdminWatch.js` | â€” | Watch student `liveBoards/{uid}` |
-| `src/hooks/useAnalysisArrows.js` | â€” | Arrow/shapes state |
+| `src/hooks/useAdminEngineArrows.js` | ? | Local MultiPV engine arrows via Chessground `autoShapes` |
+| `src/utils/engineArrows.js` | ? | Builds engine arrow shapes from current PV/FEN data |
 | `src/hooks/useChessgroundBoards.js` | â€” | Board/ground/game refs |
 | `src/hooks/useMoveHistories.js` | â€” | Move history |
 | `src/hooks/usePresenceState.js` / `usePresenceSubscriptions.js` | â€” | Presence |

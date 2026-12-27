@@ -46,7 +46,18 @@ if ([string]::IsNullOrWhiteSpace($script:WorkspaceRoot)) {
     }
 }
 if ([string]::IsNullOrWhiteSpace($script:ProjectRoot)) {
-    $script:ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+    $registeredProjectPath = Join-Path (Join-Path (Join-Path $script:WorkspaceRoot 'PROJECTS') $script:ProjectId) 'project.json'
+    if (Test-Path -LiteralPath $registeredProjectPath -PathType Leaf) {
+        $registration = Get-Content -Encoding UTF8 -LiteralPath $registeredProjectPath -Raw | ConvertFrom-Json
+        if ([string]::IsNullOrWhiteSpace([string]$registration.canonicalWorkingRoot)) {
+            throw "Project registration has no canonicalWorkingRoot: $registeredProjectPath"
+        }
+        $script:ProjectRoot = [string]$registration.canonicalWorkingRoot
+    } elseif (-not [string]::IsNullOrWhiteSpace($env:AI_PROJECT_ROOT)) {
+        $script:ProjectRoot = $env:AI_PROJECT_ROOT
+    } else {
+        throw "No project root was supplied and no project registration exists at '$registeredProjectPath'. Pass -ProjectRoot explicitly; the CLI will not infer a project root from its installation directory or current directory."
+    }
 } else {
     $script:ProjectRoot = [IO.Path]::GetFullPath($script:ProjectRoot)
 }

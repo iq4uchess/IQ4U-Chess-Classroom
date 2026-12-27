@@ -1,9 +1,9 @@
 Module: AI
 Document: AI Rules
-Version: 1.2
+Version: 1.3
 Last Updated: 2026-12-26
 Last Verified: 2026-12-26
-Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
+Verified Against: 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5 workspace inventory
 Lifecycle: Current
 Priority: 1
 Related Documents: AI-WORKFLOW.md, AI-CHECKLIST.md, AI-REVIEW.md, AI-SCORING.md, AI-SEARCH.md, AI-DEBUGGING.md, ../README.md, ../CODE-OWNERSHIP.md
@@ -53,10 +53,10 @@ abort or refuse that part of the task.
    deploy permissions. Firebase is the only production hosting/backend/database platform, and
    every Firebase production deployment requires explicit owner approval for that deployment
    before any deploy command is run. A commit, push, merge, release tag, or passing CI is not
+   deployment approval. Follow `docs/ops/DEPLOY.md`.
 8. **Run the history-aware privacy gate before push.** `npm run check:prepush-privacy` must
    pass for every outgoing commit. Keep local Git hook configuration pointed at `.githooks` so
    ordinary pushes run the same check automatically. Do not bypass a finding with a later deletion commit.
-   deployment approval. Follow `docs/ops/DEPLOY.md`.
 
 ## Hard DON'T
 
@@ -77,6 +77,15 @@ abort or refuse that part of the task.
    or a verified decision (this blueprint / `.kilo/plans/`). If evidence is missing, state it
    and recommend investigation (per blueprint §0.1.3).
 
+6. **Use one permanent project workspace.** The canonical root is
+   `F:\VS Code\IQ4U-Chess-Classroom`. Do not create another permanent clone, project copy,
+   backup checkout, or Git worktree under `F:\VS Code` or another general workspace folder.
+   For parallel or disposable work, use a task-named worktree under `F:\IQ4U-Temporary` and
+   record its owner, base commit, purpose, creation time, expiry or review date, and cleanup
+   eligibility. Follow the Git-aware safe cleanup procedure in
+   `docs/ops/WORKSPACE-MANAGEMENT.md`.
+   Keep routine logs and reports out of the repository root; use the task's temporary folder.
+
 ## Escalation
 
 If a request changes an owner requirement, security policy or approval boundary, stop and
@@ -92,6 +101,7 @@ obtain explicit owner permission. Routine factual doc maintenance is already aut
 - AI-DEBUGGING.md
 - ../README.md
 - ../CODE-OWNERSHIP.md
+- ../ops/WORKSPACE-MANAGEMENT.md
 
 <!-- IQ4U-AI-MEMORY:START -->
 ## Shared continuity addendum

@@ -1,9 +1,9 @@
 Module: Play
 Document: README
 Version: 1.38
-Last Updated: 2026-11-29
-Last Verified: 2026-11-29
-Verified Against: current working-tree source
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: canonical working tree HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5B documentation reconciliation
 Parent SHA (phase SVC5 baseline): 5903768f50287ec7fd22e3ec5e759359f4808c39
 Lifecycle: Current
 Priority: 1
@@ -12,10 +12,11 @@ Owner: Docs System
 
 # Play Module
 
-> **Refactor in progress.** `src/pages/play.jsx` is being restructured per
-> `.kilo/plans/play-refactor-plan.md` (structural only; zero runtime behavior change).
-> All 13 Play docs use **`file` + `symbol` anchors** (no `:line` numbers) for the duration
-> of the refactor; precise `file:line` anchors are restored at phase F2.
+> **Historical phase ledger below.** The status text in this document predates the completed
+> Play extraction and contains stale line counts and phase progress. Current Play architecture
+> and completed-stage status are summarized in the root [`README.md`](../../README.md); use the
+> current source and test registry for behavior. The historical plan remains provenance only and
+> does not reactivate pending checklist items. Phase 5B records this documentation conflict.
 
 ## Overview
 

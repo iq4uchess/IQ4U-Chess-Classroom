@@ -1,9 +1,9 @@
 Module: Admin
 Document: Ref Ownership
 Version: 1.0
-Last Updated: 2026-08-08
-Last Verified: 2026-08-08
-Verified Against: 0e8f75aa307fe38c5b6ac90a4a9d74c8133cacfe
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: canonical working tree HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5B read-only reconciliation
 Lifecycle: Current
 Priority: 3
 Related Documents: README.md, ARCHITECTURE.md, STATE-OWNERSHIP.md, EVENT-FLOW.md, DEBUG-GUIDE.md, ../ARCHITECTURE.md
@@ -25,7 +25,8 @@ the hooks.
   `analyzeInFlightRef`, `engineOnRef`, `analyzeSeqRef`, `activeRunRef`, … (full list in
   `useAdminEngine.js:46-57`).
 - `useChessgroundBoards`: `boardRefs`, `grounds`, `games`, `sizesRef`.
-- `useAnalysisArrows`: `remoteShapesRef`, `engineShapesRef`, `engineShapesBySideRef`.
+- `useAdminEngineArrows`: local engine `autoShapes` synchronization; Firebase user annotations
+  remain owned by the annotation sync path.
 
 ## Rule
 

@@ -3,7 +3,7 @@ Document: Index
 Version: 1.3
 Last Updated: 2026-12-26
 Last Verified: 2026-12-26
-Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
+Verified Against: canonical HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5C/5D validation
 Lifecycle: Current
 Priority: 2
 Related Documents: README.md, ARCHITECTURE.md, AI/AI-WORKFLOW.md, AI/AI-DEBUGGING.md, modules/*/DEBUG-GUIDE.md, firebase/SCHEMA.md
@@ -19,6 +19,12 @@ per `docs/README.md`).
 ## Intent → docs
 
 ```
+Need: reconcile historical source or prepare workspace archives
+  ? PHASE5B-SOURCE-RECONCILIATION.md (P1) ? PHASE5-WORKSPACE-CLEANUP-PLAN.md (P1)
+
+Need: review final Phase 5 validation or archive inventory
+  -> PHASE5C-5D-FINAL-VALIDATION-AND-ARCHIVAL.md (P1) -> ops/WORKSPACE-MANAGEMENT.md (P1)
+
 Need: AI task guardrails
   → AI/AI-RULES.md (P1) → AI/AI-WORKFLOW.md (P1) → AI/AI-CHECKLIST.md (P4)
 

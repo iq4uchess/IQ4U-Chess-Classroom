@@ -3,7 +3,7 @@ Document: Phase 3 Documentation Consolidation and GitHub Preparation
 Version: 1.0
 Last Updated: 2026-12-26
 Last Verified: 2026-12-26
-Verified Against: canonical workspace source e67697205e0b14f23a0258ec781750fc6085d980, current RTDB rules, and read-only recovery-workspace inventory
+Verified Against: canonical working tree HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5B read-only reconciliation
 Lifecycle: Current
 Priority: 1
 Related Documents: README.md, INDEX.md, AI/AI-RULES.md, AI/AI-WORKFLOW.md, AI/AI-CHECKLIST.md, AI/AI-REVIEW.md, AI/AI-MEMORY-MIGRATION-REPORT.md, ops/WORKSPACE-MANAGEMENT.md, tests/REGRESSION-REGISTRY.md
@@ -106,6 +106,9 @@ Archival and cleanup remain unperformed. The following are candidates only; reta
 trees and user changes until a later authorized archive review. Values are recursive byte totals of
 rebuildable/generated directories only, not the old workspaces' source or Git history.
 
+This was a Phase 3 snapshot. Its byte and Git-history values are superseded by the read-only
+Phase 5 inventory in [`PHASE5-WORKSPACE-CLEANUP-PLAN.md`](PHASE5-WORKSPACE-CLEANUP-PLAN.md).
+
 | Workspace | Dependencies (`node_modules` + Functions) | Build `dist` | Phase 6 temp output | Other measured output | Candidate total |
 |---|---:|---:|---:|---:|---:|
 | `IQ4U-GitHub-Integration-20261225` | 578,108,782 B | 156,724,734 B | 129,314,293 B | 45 B test output | 864,147,854 B (0.805 GiB) |
@@ -128,6 +131,15 @@ for later scope/source review. The old tree also contains emulator/provisioning 
 Stockfish 17.1 assets, generated liveBoards/presence/game JSON, deployment outputs, and an obsolete
 Pages workflow; these were not copied. Treat suspected Firebase exports and generated logs as
 private and exclude them from Git/archive bundles unless reviewed and sanitized.
+
+## Phase 5B correction to lesson comparison
+
+The Phase 3 inventory described lesson and translation differences from raw file comparisons.
+Phase 5B compared the relevant recovery copies with line endings and trailing whitespace
+normalized: all 120 old Lessons tracked lesson JS/JSX paths and all 121 upload paths compared
+match canonical content; the reviewed Tamil lesson translation also matches. Treat the earlier
+raw-difference counts as formatting noise, not missing lesson functionality. See
+[`PHASE5B-SOURCE-RECONCILIATION.md`](PHASE5B-SOURCE-RECONCILIATION.md) for method and scope.
 
 ## Related Documents
 

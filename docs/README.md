@@ -1,9 +1,9 @@
 Module: Root
 Document: README
-Version: 1.34
+Version: 1.35
 Last Updated: 2026-12-26
 Last Verified: 2026-12-26
-Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
+Verified Against: canonical HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5C/5D validation
 Parent SHA (phase SVC4 baseline): 69b706a5b9d104f8edc28e543d4a38a1a566d639
 Lifecycle: Current
 Priority: 1
@@ -18,6 +18,9 @@ start here, then follow
 `AI/AI-WORKFLOW.md`.
 
 ## What this project is
+
+For the historical source reconciliation and archive decision record, see [`PHASE5B-SOURCE-RECONCILIATION.md`](PHASE5B-SOURCE-RECONCILIATION.md).
+
 
 IQ4U Chess Lessons is a React 19 SPA chess teaching platform. Stack and routing are
 documented in `ARCHITECTURE.md` (evidence: `package.json:18-25`, `src/App.jsx:5-12`, `src/App.jsx:19-31`).
@@ -93,6 +96,8 @@ documented in `ARCHITECTURE.md` (evidence: `package.json:18-25`, `src/App.jsx:5-
 | AI task guardrails | `AI/AI-RULES.md` |
 | Set up the project | `GETTING-STARTED.md` |
 | Manage permanent, temporary and archived workspaces | `ops/WORKSPACE-MANAGEMENT.md` |
+| Prepare safe cleanup of legacy workspaces | `PHASE5-WORKSPACE-CLEANUP-PLAN.md` |
+| Review final validation and historical archive status | `PHASE5C-5D-FINAL-VALIDATION-AND-ARCHIVAL.md` |
 | Review Phase 3 documentation reconciliation and GitHub preparation | `PHASE3-GITHUB-PREPARATION-REPORT.md` |
 | Find who owns a file | `CODE-OWNERSHIP.md` |
 | Look up a term | `GLOSSARY.md` |

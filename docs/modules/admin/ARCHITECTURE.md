@@ -3,7 +3,7 @@ Document: Architecture
 Version: 1.5
 Last Updated: 2026-12-26
 Last Verified: 2026-12-26
-Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 2 working-tree changes and relevant regression checks
+Verified Against: canonical working tree HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5B read-only reconciliation
 Lifecycle: Current
 Priority: 1
 Related Documents: README.md, FILE-MAP.md, WIRING.md, DATA-FLOW.md, STATE-OWNERSHIP.md, EVENT-FLOW.md, DEBUG-GUIDE.md, GLOSSARY.md, ../ARCHITECTURE.md, engine/UCI-PROTOCOL.md
@@ -22,7 +22,7 @@ logic).
 |---|---|
 | `useMoveHistories` | per-board move history; subscribes via `listenMoveHistory` |
 | `useChessgroundBoards` | board refs, grounds, games, sizes, flip, resize |
-| `useAnalysisArrows` | arrow/shapes state, `setBoardShapes`, `combinedEngineShapesFor` |
+| `useAdminEngineArrows` | local MultiPV `autoShapes`, separate from user annotation shapes |
 | `usePresenceState` | online-presence list |
 | `useAdminPuzzleStats` | puzzle stats display |
 | `useUndoLock` | admin-side undo lock state |

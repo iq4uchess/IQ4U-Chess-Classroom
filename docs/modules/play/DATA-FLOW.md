@@ -1,9 +1,9 @@
 Module: Play
 Document: Data Flow
-Version: 1.14
-Last Updated: 2026-11-29
-Last Verified: 2026-11-29
-Verified Against: current working-tree source
+Version: 1.15
+Last Updated: 2026-12-26
+Last Verified: Phase 6 Node 22 emulator/browser runtime
+Verified Against: isolated Auth/RTDB/Functions emulators and authenticated Student/Admin Playwright sessions
 Lifecycle: Current
 Priority: 3
 Related Documents: README.md, ARCHITECTURE.md, WIRING.md, STATE-OWNERSHIP.md, EVENT-FLOW.md, TRAINING.md, ../ARCHITECTURE.md, firebase/SCHEMA.md
@@ -21,6 +21,18 @@ Owner: Docs System
   (via `updateLiveBoard`), including canonical `moveHistory` and a durable `savedPlay`
   snapshot. Local session storage also keeps the starting FEN and move sequence so replay can
   restore `chess.js` history after a FEN-only reload.
+- A normally completed local game writes its final saved-game archive immediately, then calls
+  `finalizePreviousPlayGameCallable` so the compact Admin selector index is ready before Reset.
+  Reset finalizes an unfinished local game as LEFT with an in-memory history fallback before it
+  clears the board. LEFT games below 30 verified legal plies (15 full moves) are deleted by the
+  existing lifecycle; games at or above that boundary retain compact replay notation. Reset
+  starts a fresh local game ID so the old finished/left archive cannot be overwritten by the
+  starting position of the next game (`usePlayBoardCore.js`, `usePlayRoomActions.js`).
+- Runtime acceptance verified 12/13/14/15/29-ply LEFT games are removed from canonical saved
+  history, the local resumable record, and Admin index, and receive a permanent deleted fence.
+  LEFT games at 30/31/54/100 plies retain compact notation, a 48-hour expiry queue entry, and
+  no local resumable record. The active next game keeps a new identity. Refresh/reconnect and
+  stale-tab lifecycle probes preserve the current owner and cannot resurrect retired games.
 - Room move → `syncRoomMove` → `applyRoomMove` (`firebase.js:394`, a client-initiated RTDB
   transaction) → also mirrors the current board to every participant's `liveBoards/{uid}`.
   Its transaction prevents stale concurrent board overwrites; current RTDB rules do not make

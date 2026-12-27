@@ -1,9 +1,9 @@
 Module: Shared
 Document: ARCHITECTURE
 Version: 1.9
-Last Updated: 2026-08-11
-Last Verified: 2026-08-11
-Verified Against: 7a41472c20ee9fe94d65bd5bbdf57bf793ed4948
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: canonical working tree HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5B read-only reconciliation
 Lifecycle: Current
 Priority: 2
 Related Documents: README.md, FILE-MAP.md, WIRING.md, DEBUG-GUIDE.md, ../engine/STOCKFISH.md, ../firebase/SCHEMA.md, ../admin/ARCHITECTURE.md
@@ -20,7 +20,7 @@ Owner: Docs System
 - **Firebase service** — `src/services/firebase.js` (46 exports). See `../firebase/`.
 - **Admin hook library** — `src/hooks/*` (~15 hooks). See `../admin/`.
 - **Auth** — `src/auth/AuthProvider.jsx`, `src/auth/authService.js`.
-- **Utilities** — `src/utils/*` (`alLogger`, `analysisArrows`, `engineStatus`, `fenUtils`,
+- **Utilities** — `src/utils/*` (`alLogger`, `engineArrows`, `engineStatus`, `fenUtils`,
   `lockTargets`, `presenceUtils`, `pvSan`, `studentLabels`). Play-specific, flat-prefixed
   utilities are being added here by the Play refactor and are **not** shared:
   `playEngineLog` (`appendEngineLog` + `window.__engineLogs`, phase C2), `playChess`

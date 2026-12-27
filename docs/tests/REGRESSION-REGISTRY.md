@@ -1,9 +1,9 @@
 Module: Tests
 Document: Permanent Regression Registry
-Version: 1.0
-Last Updated: 2026-12-24
-Last Verified: working-tree source
-Verified Against: Phase 6 runner, current tests, and isolated emulator configuration
+Version: 1.2
+Last Updated: 2026-12-27
+Last Verified: 2026-12-27 (Node v22.23.4 full Phase 6 run phase6-2026-12-27T06-20-27.893Z-8624: 7 pass, 0 fail, 1 skipped; 15/15 pillars pass)
+Verified Against: Phase 6 runner, authenticated browser E2E, isolated Auth/RTDB/Functions emulators, and current tests
 Lifecycle: Current
 Priority: 1
 Related Documents: OVERVIEW.md, PLAYWRIGHT.md, ../AI/PHASE6-REGRESSION-GUARDRAILS.md, ../AI/AI-WORKFLOW.md, ../firebase/SCHEMA.md
@@ -20,7 +20,7 @@ by the command or be explicitly reported **SKIPPED** with the reason.
 | # | Acceptance area | Primary tests | Required runtime |
 |---:|---|---|---|
 | 1 | Shared client/server schema consistency | `tests/adminWatchIndex-parity.test.js`, Functions `adminWatchIndex.test.js`, retention schema tests | Node 22 |
-| 2 | Admin Watch Index projection parity | `tests/adminWatchIndex-parity.test.js`, Functions `adminWatchIndex.test.js` | Node 22 |
+| 2 | Admin Watch Index projection parity and saved-game review selection | `tests/adminWatchIndex-parity.test.js`, Functions `adminWatchIndex.test.js`, no-refresh finished-game selector and LEFT boundary browser E2E, Admin Tactics reader boundary | Node 22 + isolated emulator/browser |
 | 3 | Teacher View field preservation | `functions/test/teacherViews.emulator.test.js`, Admin browser projection assertions | Node 22 + isolated emulator |
 | 4 | Teaching session ownership and recovery | `teachingSessions.emulator.test.js`, `localGameSessions.emulator.test.js`, authorization consistency suite | Node 22 + Auth/RTDB/Functions emulator |
 | 5 | Board Lock default/automatic release | `tests/board-controls-lock.regression.test.js`, `boardControlsLock.emulator.test.js`, emulator E2E Board Lock test | Node 22 + isolated emulator/browser |
@@ -29,8 +29,8 @@ by the command or be explicitly reported **SKIPPED** with the reason.
 | 8 | Opportunity Detection ON/OFF isolation | candidate and online-room tests in `emulator-e2e.spec.js` | Auth/RTDB/Functions emulator + browser |
 | 9 | Student Decision and notation score alignment | exact-best, Black perspective, Be3→h3, Finished/LEFT E2E; score annotation/unit tests | Node 22 + browser emulator |
 | 10 | Local/online scoring consistency | local exact-best and online-room score E2E; score mirror/decision unit tests | Node 22 + browser emulator |
-| 11 | History persistence through 100 plies | `emulator-e2e.spec.js` test covering 13,14,15,29,30,31,54,100 | Auth/RTDB/Functions emulator + browser |
-| 12 | Retention lifecycle/deletion safeguards | all `rtdbRetention`, `rtdbManagement`, `localGameSessions`, and `retentionRedesign` emulator tests; >25-owner finished-review coverage; orphan queue cleanup; scheduled/immediate emergency switch; authenticated cleanup-concurrency E2E | Node 22 + RTDB/Functions emulator + authenticated browser |
+| 11 | History persistence through 100 plies | `emulator-e2e.spec.js` history test covers 12,13,14,15,29,30,31,54,100 and refresh/reconnect/resume; browser LEFT lifecycle repeats every requested threshold | Auth/RTDB/Functions emulator + browser |
+| 12 | Retention lifecycle/deletion safeguards | all `rtdbRetention`, `rtdbManagement`, `localGameSessions`, and `retentionRedesign` emulator tests; browser LEFT at 12/13/14/15/29/30/31/54/100 with canonical record, index, fence, ownership and expiry-queue checks; resign/draw room results; >25-owner finished-review, orphan queue, emergency switch, and cleanup-concurrency coverage | Node 22 + Auth/RTDB/Functions emulator + authenticated browser |
 | 13 | Authorization and RTDB Rules | authorization, authorization consistency, lesson permission, Board Lock, room, annotation and `.rules` emulator tests | Node 22 + Auth/RTDB/Functions emulator |
 | 14 | Release candidate/source integrity | `scripts/check-phase6-integrity.mjs`; temporary production build | Node 22; clean pinned candidate required for release |
 | 15 | Cross-feature dependency/change-impact checks | registry contract test, full Phase 6 runner, architecture/schema maps | Node 22 |

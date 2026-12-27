@@ -16,11 +16,23 @@ BUGS List
 play pani mudichi new game panurapo admin la finished game varala
 left game ku lam notation varala and 1 or 2 moves lam list aaguthu
 tactic trainer list aaguthu
- 
+ student vs sstudent play ku piragu reset fail aaguthu reset click pana current room current game , ai or player pair nu disconnect aagi board starting position ku varanum
  admin reset not wrking
  
 
-________________________________________________________________________________________
+__________________________________________________________
+ai change pani work continue pana intha prompt
+
+Resume the previous authorized task using centralized
+AI memory. Read the latest meaningful checkpoint,
+current task, pending work and handover.
+
+Follow all project rules, recover ownership safely,
+continue pending work and update centralized memory
+automatically.
+
+If no active task exists, summarize the latest completed
+work and wait for my instructions.______________________________
 
  **project-ல் உள்ள எல்லா மாற்றங்களையும் ஒரே முறையில் stage** செய்யும் flow இதோ. PowerShell-ல் ஒவ்வொரு command-ஐயும் தனித்தனியாக இயக்குங்கள்.
 

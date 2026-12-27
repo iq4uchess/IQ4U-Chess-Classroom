@@ -1,9 +1,9 @@
 Module: Shared
 Document: FILE-MAP
 Version: 1.10
-Last Updated: 2026-11-23
-Last Verified: 2026-11-23
-Verified Against: working-tree source
+Last Updated: 2026-12-26
+Last Verified: 2026-12-26
+Verified Against: canonical working tree HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5B read-only reconciliation
 Lifecycle: Current
 Priority: 2
 Related Documents: README.md, ARCHITECTURE.md, WIRING.md, DEBUG-GUIDE.md
@@ -24,7 +24,7 @@ Owner: Docs System
 | `src/models/EngineSettings.js` | centralized engine settings model |
 | `src/services/firebase.js` | RTDB service (see `../firebase/FUNCTIONS.md`) |
 | `src/services/adminRealtime.js` | admin realtime helpers |
-| `src/services/engineSuggestionsService.js` | engine suggestion persistence |
+| `src/hooks/useAdminEngineArrows.js` / `src/utils/engineArrows.js` | local Admin MultiPV `autoShapes`; no Firebase suggestion persistence |
 | `src/services/matchRoomService.js` | match-room helpers |
 | `src/services/stockfishUci.js` | UCI command helpers |
 | `src/hooks/*.js` | ~15 admin/shared hooks |

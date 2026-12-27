@@ -1,9 +1,9 @@
 Module: Admin
 Document: Data Flow
-Version: 2.3
+Version: 2.4
 Last Updated: 2026-12-26
 Last Verified: 2026-12-26
-Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
+Verified Against: canonical working tree HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 6 isolated authenticated browser E2E
 Lifecycle: Current
 Priority: 3
 Related Documents: README.md, ARCHITECTURE.md, WIRING.md, STATE-OWNERSHIP.md, EVENT-FLOW.md, ../play/TRAINING.md, ../ARCHITECTURE.md, firebase/SCHEMA.md
@@ -31,7 +31,10 @@ Owner: Docs System
   `adminWatchIndex/savedGames/{uid}/{gameId}` summaries (which now carry `email`/`label`).
   The index carries `reviewExpiresAt`; `adminRealtime.js` filters finished/left reviews at
   their 48-hour deadline. Compact v2 `moves`/`legalPlies` are reconstructed and normalized
-  by the history worker when a saved game is selected.
+  by the history worker when a saved game is selected. The selector shows finished games and
+  LEFT games only at or above 30 verified legal plies (15 full moves); nonfinished short games
+  stay out even if a stale/active index record remains. Saved-game notation is accepted by the
+  selected target ID, so an asynchronous final-FEN board update cannot suppress its move list.
   `usePresenceState` prefers the index `email`/`label` for the offline selector label (email prefix,
   `Finished`/`Left` state) and only loads the authenticated account directory through
   `listAuthorizationAccounts` (platform-admin-only) when the index label is absent; it is not called
@@ -40,14 +43,18 @@ Owner: Docs System
   ~50 ms fallback publish (`adminRealtime.js`) so a reconnect burst does not rebuild the online list
   per event.
 - Selecting a saved game seeds Chessground from the summary FEN, then loads the full record and
-  normalizes notation in the history worker. Late worker output is dropped unless the board's current
-  FEN key still matches the record (`useAdminWatch.js`), so rapid switching cannot paint stale
-  notation. The history worker is terminated on Admin unmount (`useEngineTeardown.js`).
-- Tactics attempts are written through `recordTacticsReviewCallable` to the expiring
-  `users/{uid}/tacticsReview/{attemptId}` record and compact
-  `adminWatchIndex/tacticsReviews/{uid}/{attemptId}` index. The selector exposes an
-  **Offline Tactics Reviews** group; `useAdminWatch` loads the selected review and `BoardCard`
-  renders its move replay. Permanent puzzle stats and lesson progress stay in their own paths.
+  normalizes notation in the history worker. A response is applied only while its saved-game ID
+  remains selected, preventing rapid switching from painting stale notation. The history worker
+  is terminated on Admin unmount (`useAdminWatch.js`, `useEngineTeardown.js`).
+- Admin does not subscribe to `adminWatchIndex/tacticsReviews`, offer offline tactic attempts in
+  the selector, or fetch their replay records. Live Tactic Trainer presence and puzzle stats
+  remain available through the student board view.
+- Runtime acceptance kept the Admin selector open before a student finished a short checkmate;
+  the finished game appeared without a page refresh. Finished short games and retained LEFT
+  history rendered move notation and per-ply scores from their selected saved-game identity,
+  even while the live board FEN differed. Student switching and stale selection guards remained
+  active. The Student Tactics attempt still saved while its offline Admin review entry stayed
+  absent.
 - Play training snapshots carry a `turnKey`; current-turn decision and score values are
   mirrored together so a stale turn cannot be presented as the active decision
   (`src/hooks/play/usePlayTraining.js`, `src/utils/adminWatchIndex.js`).
@@ -74,7 +81,11 @@ retries recoverable; old receipts are pruned by the authorization-history cleanu
 ## Engine → UI
 
 - `useAdminEngine.runMultipv` → `setEngineShapesForSide` (arrows) + `setBestMoves`.
-- `publishEngineSuggestions` (`:124`) writes engine suggestions to a student's live board.
+- Engine PV arrows stay local to the Admin board: `useAdminEngine` supplies analysis and
+  `useAdminEngineArrows` builds Chessground `autoShapes`. User annotations use the separate
+  board-annotation sync path. The former Firebase `engineSuggestions` publisher is historical
+  and is not part of the current flow; see `../../PHASE5B-SOURCE-RECONCILIATION.md` for the
+  unresolved cross-board feature decision.
 
 ## Play training scores → Admin
 

@@ -1,12 +1,12 @@
 Module: AI
 Document: AI Workflow
-Version: 1.2
+Version: 1.3
 Last Updated: 2026-12-26
 Last Verified: 2026-12-26
-Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 3 source and RTDB rule review
+Verified Against: 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5 workspace inventory
 Lifecycle: Current
 Priority: 1
-Related Documents: AI-RULES.md, AI-CHECKLIST.md, AI-SEARCH.md, AI-DEBUGGING.md, AI-REVIEW.md, AI-SCORING.md, ../README.md, ../INDEX.md
+Related Documents: AI-RULES.md, AI-CHECKLIST.md, AI-SEARCH.md, AI-DEBUGGING.md, AI-REVIEW.md, AI-SCORING.md, ../ops/WORKSPACE-MANAGEMENT.md, ../README.md, ../INDEX.md
 Owner: Docs System
 
 # AI Workflow (end-to-end task flow)
@@ -94,6 +94,10 @@ All project assistants must apply the same three-stage maintenance flow:
 3. **After work:** use AI-REVIEW.md; update affected docs, bug/regression records and handover; record actual verification evidence and the next action. Routine factual updates are part of the authorized task. Never include private logs, credentials, student information or production exports in repository or shared memory.
 
 Repository provider instruction files route assistants to this contract. Their presence does not prove a provider loaded the file; provider-native loading remains unverified unless tested in that provider.
+
+## One permanent project workspace
+
+Before creating or moving a worktree, clone, project copy, archive, or log location, read `docs/ops/WORKSPACE-MANAGEMENT.md`. Use `F:\VS Code\IQ4U-Chess-Classroom` as the only permanent active root. Never create permanent duplicate project folders under `F:\VS Code`. Keep parallel worktrees under `F:\IQ4U-Temporary` with task, owner, purpose, base commit, creation time, expiry or review date, and cleanup eligibility metadata. Use the documented Git-aware cleanup procedure. Keep routine logs and reports out of the repository root. Existing recovery workspaces stay read-only until a task explicitly authorizes a specific operation there.
 
 Before pushing, run `npm run check:prepush-privacy`. The `.githooks/pre-push` hook runs the same check against `origin/main`; it scans each outgoing commit for personal home paths, credential patterns, authentication state, private AI records and production data/export artifacts. The hook fails closed if its base ref cannot be inspected. Keep local hook configuration pointed at `.githooks` for automatic enforcement.
 

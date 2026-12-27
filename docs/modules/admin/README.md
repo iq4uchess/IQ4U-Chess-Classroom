@@ -3,7 +3,7 @@ Document: README
 Version: 1.4
 Last Updated: 2026-12-26
 Last Verified: 2026-12-26
-Verified Against: e67697205e0b14f23a0258ec781750fc6085d980 plus Phase 2 working-tree changes and relevant regression checks
+Verified Against: canonical working tree HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5B read-only reconciliation
 Lifecycle: Current
 Priority: 1
 Related Documents: ARCHITECTURE.md, FILE-MAP.md, WIRING.md, DEBUG-GUIDE.md, DATA-FLOW.md, STATE-OWNERSHIP.md, REF-OWNERSHIP.md, EVENT-FLOW.md, RENDER-TREE.md, CHANGE-IMPACT.md, BUG-HISTORY.md, GLOSSARY.md, ../README.md, ../ARCHITECTURE.md, ../INDEX.md
@@ -28,6 +28,9 @@ and 3 presentational components. All substantial behavior lives in the hooks und
   `email`/`label` carried by the compact saved-game index (`adminWatchIndex/savedGames/{uid}`) and
   fall back to the student's email prefix from the platform-admin account directory only when the
   index label is absent.
+- The Offline Student Games selector includes finished games and LEFT games with at least 30
+  verified legal plies (15 full moves). Admin does not load offline Tactic Trainer review records;
+  live student puzzle stats remain available while watching a student.
 - Analyze pasted PGN/SAN game notation on demand with Stockfish Lite; analysis results are
   session-only and are not persisted.
 - Match setup includes a clock duration in minutes (1–180, default 10). Generating a match
@@ -54,7 +57,7 @@ and 3 presentational components. All substantial behavior lives in the hooks und
 ## Public API
 
 - The component returns JSX; real logic is in hooks (`useAdminEngine`, `useAdminWatch`,
-  `useAnalysisArrows`, …). See `FILE-MAP.md`.
+  `useAdminEngineArrows`, …). See `FILE-MAP.md`.
 
 ## Related Documents
 

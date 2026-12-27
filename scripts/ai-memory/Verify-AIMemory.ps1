@@ -28,6 +28,21 @@ function Invoke-Memory([string]$Verb,[string[]]$Arguments) {
     return [pscustomobject]@{ ExitCode=$code; Output=($output -join [Environment]::NewLine) }
 }
 
+function Invoke-MemoryUsingRegisteredRoot([string]$Verb) {
+    $savedRoot = $env:AI_WORKSPACE_ROOT
+    $env:AI_WORKSPACE_ROOT = $memoryRoot
+    try {
+        $savedPreference = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try { $output = @(& $powershell -NoProfile -ExecutionPolicy Bypass -File $scriptPath $Verb 2>&1) }
+        finally { $ErrorActionPreference = $savedPreference }
+        return [pscustomobject]@{ ExitCode=$LASTEXITCODE; Output=($output -join [Environment]::NewLine) }
+    } finally {
+        if ($null -eq $savedRoot) { Remove-Item Env:AI_WORKSPACE_ROOT -ErrorAction SilentlyContinue }
+        else { $env:AI_WORKSPACE_ROOT = $savedRoot }
+    }
+}
+
 function Assert-Scenario([string]$Name,[scriptblock]$Action) {
     try {
         & $Action
@@ -77,6 +92,13 @@ try {
         Assert-True (Test-Path (Join-Path $memoryRoot 'PROJECTS/IQ4U-Chess-Classroom/project.json')) 'IQ4U project record missing.'
         Assert-True (Test-Path (Join-Path $memoryRoot 'PROJECTS/FutureProject/project.json')) 'Second project record missing.'
         Assert-True (-not (Test-Path (Join-Path $projectRoot 'activity-logs'))) 'Runtime records leaked into the repository.'
+    }
+
+    Assert-Scenario 'Omitted project root resolves from central canonical registration' {
+        $r = Invoke-MemoryUsingRegisteredRoot 'status'
+        Assert-True ($r.ExitCode -eq 0 -and $r.Output.Contains("Registered root: $projectRoot") -and $r.Output.Contains("Opened root: $projectRoot")) "Default root did not come from project.json: $($r.Output)"
+        $r = Invoke-Memory 'status' @('-WorkspaceRoot',$memoryRoot,'-ProjectId','FutureProject','-ProjectRoot',$otherProjectRoot)
+        Assert-True ($r.ExitCode -eq 0 -and $r.Output.Contains("Registered root: $otherProjectRoot")) 'Explicit alternate registered project was not resolved independently.'
     }
 
     Assert-Scenario 'Install local rules without overwriting owner instructions' {
