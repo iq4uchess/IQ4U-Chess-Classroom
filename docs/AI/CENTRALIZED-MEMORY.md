@@ -1,8 +1,8 @@
 Module: AI
 Document: Centralized Memory and Continuity
-Version: 1.1
-Last Updated: 2026-12-26
-Last Verified: 2026-12-26
+Version: 1.2
+Last Updated: 2026-12-28
+Last Verified: 2026-12-28
 Verified Against: canonical HEAD 5b5f27b3dfc9339e869c8af761cd197a7ed89770 plus Phase 5C/5D validation
 Lifecycle: Current
 Priority: 1
@@ -74,7 +74,7 @@ Use the real state. `VERIFIED` requires the relevant verification, `DEPLOYED` re
 
 ## What the monitor observes
 
-Two user-level Windows scheduled tasks manage the monitor: the primary hidden PowerShell monitor starts at sign-in, and a short-lived watchdog checks every two minutes and starts the primary only when it is not running. The primary also retries failed starts; `IgnoreNew` plus the monitor's exclusive mutex prevents duplicate monitor processes. Both tasks start when a scheduled time was missed and do not stop for idle or battery transitions. A `FileSystemWatcher` records file create/change/rename/delete metadata and skips common generated directories and sensitive-looking paths. Every 30 seconds it refreshes its heartbeat and atomically writes a small checkpoint when it has observed attributed file changes. It records only paths and event types; it never opens changed file contents. Git branch and HEAD are sampled cheaply for events. A full `git status` path inventory is captured only for explicit status/checkpoint commands, not on a timer.
+Two user-level Windows scheduled tasks manage the monitor: the primary monitor starts at sign-in, and a short-lived watchdog checks every two minutes and starts the primary only when it is not running. Both tasks launch via GUI-subsystem `wscript.exe //B //NoLogo` executing `F:\AI-WORKSPACE\SYSTEM\scripts\Run-HiddenPowerShell.vbs` (source: `scripts/ai-memory/Run-HiddenPowerShell.vbs`), which invokes PowerShell using `WScript.Shell.Run(cmd, 0, True)` (`SW_HIDE`) and propagates exit codes. This prevents Windows Task Scheduler from allocating and flashing a visible console window before PowerShell parses `-WindowStyle Hidden`. Both tasks also set `-Hidden` in task settings. On 2026-12-28, the owner manually confirmed on the desktop that recurring PowerShell popups have stopped; three consecutive watchdog cycles (including recovery from a stopped monitor and a natural two-minute trigger) returned exit result `0` with a fresh monitor heartbeat. The primary retries failed starts; `IgnoreNew` plus the monitor's exclusive mutex prevents duplicate monitor processes. Both tasks start when a scheduled time was missed and do not stop for idle or battery transitions. A `FileSystemWatcher` records file create/change/rename/delete metadata and skips common generated directories and sensitive-looking paths. Every 30 seconds it refreshes its heartbeat and atomically writes a small checkpoint when it has observed attributed file changes. It records only paths and event types; it never opens changed file contents. Git branch and HEAD are sampled cheaply for events. A full `git status` path inventory is captured only for explicit status/checkpoint commands, not on a timer.
 
 Task ownership uses per-task records and an exclusive file guard, separate from Git's index lock. A fresh owner blocks a second claim. A heartbeat older than three minutes is marked interrupted and retained for review; a new assistant can then claim the task. The system never rolls back source changes.
 

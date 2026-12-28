@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$ProjectRoot,
     [string]$LegacyProjectRoot = 'F:\VS Code\IQ4U-Chess-Lessons',
@@ -15,6 +15,8 @@ $LegacyProjectRoot = [IO.Path]::GetFullPath($LegacyProjectRoot)
 $WorkspaceRoot = [IO.Path]::GetFullPath($WorkspaceRoot)
 $sourceScript = Join-Path $PSScriptRoot 'ai-memory.ps1'
 $sourceImporter = Join-Path $PSScriptRoot 'Import-IQ4UHistory.ps1'
+$sourceWatchdog = Join-Path $PSScriptRoot 'Restart-AIMemoryMonitor.ps1'
+$sourceLauncher = Join-Path $PSScriptRoot 'Run-HiddenPowerShell.vbs'
 $systemScripts = Join-Path $WorkspaceRoot 'SYSTEM/scripts'
 $installedScript = Join-Path $systemScripts 'ai-memory.ps1'
 if (-not (Test-Path -LiteralPath $ProjectRoot -PathType Container)) { throw "Project root does not exist: $ProjectRoot" }
@@ -43,6 +45,26 @@ if (-not (Test-Path -LiteralPath $installedImporter -PathType Leaf) -or (Get-Fil
         Copy-Item -LiteralPath $installedImporter -Destination (Join-Path $archiveDir "Import-IQ4UHistory-$((Get-Date).ToString('yyyyMMdd-HHmmss')).ps1")
     }
     Copy-Item -LiteralPath $sourceImporter -Destination $installedImporter -Force
+}
+$installedWatchdog = Join-Path $systemScripts 'Restart-AIMemoryMonitor.ps1'
+if (-not (Test-Path -LiteralPath $sourceWatchdog -PathType Leaf)) { throw "Watchdog script is missing: $sourceWatchdog" }
+if (-not (Test-Path -LiteralPath $installedWatchdog -PathType Leaf) -or (Get-FileHash -LiteralPath $installedWatchdog -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $sourceWatchdog -Algorithm SHA256).Hash) {
+    if (Test-Path -LiteralPath $installedWatchdog -PathType Leaf) {
+        $archiveDir = Join-Path $WorkspaceRoot 'SYSTEM/archives'
+        [void][IO.Directory]::CreateDirectory($archiveDir)
+        Copy-Item -LiteralPath $installedWatchdog -Destination (Join-Path $archiveDir "Restart-AIMemoryMonitor-$((Get-Date).ToString('yyyyMMdd-HHmmss')).ps1")
+    }
+    Copy-Item -LiteralPath $sourceWatchdog -Destination $installedWatchdog -Force
+}
+$installedLauncher = Join-Path $systemScripts 'Run-HiddenPowerShell.vbs'
+if (-not (Test-Path -LiteralPath $sourceLauncher -PathType Leaf)) { throw "Hidden launcher script is missing: $sourceLauncher" }
+if (-not (Test-Path -LiteralPath $installedLauncher -PathType Leaf) -or (Get-FileHash -LiteralPath $installedLauncher -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $sourceLauncher -Algorithm SHA256).Hash) {
+    if (Test-Path -LiteralPath $installedLauncher -PathType Leaf) {
+        $archiveDir = Join-Path $WorkspaceRoot 'SYSTEM/archives'
+        [void][IO.Directory]::CreateDirectory($archiveDir)
+        Copy-Item -LiteralPath $installedLauncher -Destination (Join-Path $archiveDir "Run-HiddenPowerShell-$((Get-Date).ToString('yyyyMMdd-HHmmss')).vbs")
+    }
+    Copy-Item -LiteralPath $sourceLauncher -Destination $installedLauncher -Force
 }
 $sourceDocsDir = Join-Path (Split-Path -Parent $PSScriptRoot) '..\docs\AI'
 foreach ($docName in @('CENTRALIZED-MEMORY.md','AI-MEMORY-MIGRATION-REPORT.md')) {
@@ -237,24 +259,25 @@ if (-not $NoStartup) {
     $taskName = 'IQ4U AI Memory Monitor'
     $old = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
     if ($old -and $old.Description -notlike 'IQ4U centralized local AI memory*') { throw "A different scheduled task already uses '$taskName'; it was left untouched." }
-    $psExe = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
-    $args = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" monitor -WorkspaceRoot "{1}" -ProjectRoot "{2}" -ProjectId "{3}"' -f $installedScript,$WorkspaceRoot,$ProjectRoot,$ProjectId
-    $action = New-ScheduledTaskAction -Execute $psExe -Argument $args
+    # Launch via GUI-subsystem wscript.exe + WScript.Shell.Run(cmd, 0, True) so Task Scheduler
+    # never allocates or flashes a visible console window before PowerShell parses -WindowStyle Hidden.
+    $wscriptExe = Join-Path $env:SystemRoot 'System32/wscript.exe'
+    $args = '//B //NoLogo "{0}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{1}" monitor -WorkspaceRoot "{2}" -ProjectRoot "{3}" -ProjectId "{4}"' -f $installedLauncher,$installedScript,$WorkspaceRoot,$ProjectRoot,$ProjectId
+    $action = New-ScheduledTaskAction -Execute $wscriptExe -Argument $args
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
     $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -DontStopOnIdleEnd -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1)
+    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -DontStopOnIdleEnd -Hidden -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1)
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'IQ4U centralized local AI memory monitor; user-level, no administrator rights.' -Force | Out-Null
     Start-ScheduledTask -TaskName $taskName
 
     $watchdogName = 'IQ4U AI Memory Monitor Watchdog'
     $oldWatchdog = Get-ScheduledTask -TaskName $watchdogName -ErrorAction SilentlyContinue
     if ($oldWatchdog -and $oldWatchdog.Description -notlike 'IQ4U centralized local AI memory watchdog*') { throw "A different scheduled task already uses '$watchdogName'; it was left untouched." }
-    $watchdogScript = Join-Path $systemScripts 'Restart-AIMemoryMonitor.ps1'
-    $watchdogArgs = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -TaskName "{1}"' -f $watchdogScript,$taskName
-    $watchdogAction = New-ScheduledTaskAction -Execute $psExe -Argument $watchdogArgs
+    $watchdogArgs = '//B //NoLogo "{0}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{1}" -TaskName "{2}"' -f $installedLauncher,$installedWatchdog,$taskName
+    $watchdogAction = New-ScheduledTaskAction -Execute $wscriptExe -Argument $watchdogArgs
     $watchdogStart = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
     $watchdogRecovery = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 2) -RepetitionDuration (New-TimeSpan -Days 3650)
-    $watchdogSettings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -DontStopOnIdleEnd -ExecutionTimeLimit (New-TimeSpan -Minutes 1) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+    $watchdogSettings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -DontStopOnIdleEnd -Hidden -ExecutionTimeLimit (New-TimeSpan -Minutes 1) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
     Register-ScheduledTask -TaskName $watchdogName -Action $watchdogAction -Trigger @($watchdogStart,$watchdogRecovery) -Principal $principal -Settings $watchdogSettings -Description 'IQ4U centralized local AI memory watchdog; user-level recovery check.' -Force | Out-Null
     Start-ScheduledTask -TaskName $watchdogName
 }
