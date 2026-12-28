@@ -42,6 +42,7 @@ const phase6ExtraFiles = [
   "test/boardControlsLock.emulator.test.js",
   "test/lessonPermissions.emulator.test.js",
   "test/rooms.playInvite.emulator.test.js",
+  "test/takeoverLifecycleFaults.emulator.test.js",
   "test/teacherViews.emulator.test.js",
   "test/teachingSessions.emulator.test.js"
 ];

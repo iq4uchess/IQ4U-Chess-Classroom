@@ -100,6 +100,7 @@ const emulatorFiles = [
   "rtdbManagement.emulator.test.js",
   "rtdbManagement.rules.emulator.test.js",
   "localGameSessions.emulator.test.js",
+  "takeoverLifecycleFaults.emulator.test.js",
   "authorization.emulator.test.js",
   "retentionRedesign.emulator.test.js",
   "authorizationConsistency.emulator.test.js",
@@ -121,12 +122,24 @@ const browserTraining = run("authenticated Student + Admin training/history brow
   ["functions/scripts/run-playwright-emulator-e2e.mjs"], {
     env: { ...safeEnv, E2E_TEST_FILES: "emulator-e2e.spec.js" }, timeout: 1_200_000
   });
+const browserTakeoverFix = run("authenticated Take Over lifecycle browser E2E (FIX1-4)", process.execPath,
+  ["functions/scripts/run-playwright-emulator-e2e.mjs"], {
+    env: { ...safeEnv, E2E_TEST_FILES: "play-lifecycle-takeover-fix.spec.js" }, timeout: 300_000
+  });
+const browserMobileTakeover = run("authenticated Android Chrome mobile Take Over browser E2E", process.execPath,
+  ["functions/scripts/run-playwright-emulator-e2e.mjs"], {
+    env: { ...safeEnv, E2E_TEST_FILES: "mobile-takeover-e2e.spec.js" }, timeout: 420_000
+  });
+const browserTakeover30Cycles = run("authenticated 30-cycle UI Take Over performance E2E", process.execPath,
+  ["functions/scripts/run-playwright-emulator-e2e.mjs"], {
+    env: { ...safeEnv, E2E_TEST_FILES: "takeover-30-cycles.spec.js" }, timeout: 420_000
+  });
 const browserAnnotations = run("authenticated Student + Admin annotation browser E2E", process.execPath,
   ["functions/scripts/run-playwright-emulator-e2e.mjs"], {
     env: {
       ...safeEnv,
       E2E_TEST_FILES: "draw-sync-e2e.spec.js",
-      E2E_GREP: "^(?!.*Drawing clearing in both directions)(?!.*Admin Reset reaches Student board).*"
+      E2E_GREP: "^(?!.*Drawing clearing in both directions).*"
     }, timeout: 1_200_000
   });
 const browserDrawingClear = run("authenticated bidirectional annotation clearing E2E", process.execPath,
@@ -147,25 +160,24 @@ const build = run("production build to isolated temporary output", process.execP
 if (!buildOut.startsWith(`${logDir}${path.sep}`)) throw new Error("Refusing to clean a build path outside the Phase 6 temp directory.");
 rmSync(buildOut, { recursive: true, force: true });
 
-totals.skipped += 1;
-console.log("SKIPPED Admin Reset BUG-06: OPEN / DEFERRED by instruction; no reset E2E is run.");
+console.log("Admin Reset BUG-06: now permanently included in the Phase 6 browser regression suite.");
 
 const requirements = [
   [1, "shared client/server schemas", ["client and Functions unit regressions"]],
   [2, "Admin Watch Index projection parity", ["client and Functions unit regressions"]],
   [3, "Teacher View field preservation", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites"]],
-  [4, "teaching-session ownership and recovery", ["isolated Auth + RTDB + Functions regression suites"]],
+  [4, "teaching-session ownership and recovery", ["isolated Auth + RTDB + Functions regression suites", "authenticated Take Over lifecycle browser E2E (FIX1-4)", "authenticated Android Chrome mobile Take Over browser E2E", "authenticated 30-cycle UI Take Over performance E2E"]],
   [5, "Board Lock default and automatic release", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites", "authenticated Student + Admin training/history browser E2E"]],
   [6, "bidirectional annotation synchronization", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites", "authenticated Student + Admin annotation browser E2E", "authenticated bidirectional annotation clearing E2E"]],
-  [7, "candidate publication and removal", ["authenticated Student + Admin training/history browser E2E"]],
+  [7, "candidate publication and removal", ["authenticated Student + Admin training/history browser E2E", "authenticated Take Over lifecycle browser E2E (FIX1-4)"]],
   [8, "Opportunity Detection ON/OFF isolation", ["authenticated Student + Admin training/history browser E2E"]],
   [9, "Student Decision and notation score alignment", ["client and Functions unit regressions", "authenticated Student + Admin training/history browser E2E"]],
   [10, "local and online scoring consistency", ["client and Functions unit regressions", "authenticated Student + Admin training/history browser E2E"]],
   [11, "history persistence through 100 plies", ["authenticated Student + Admin training/history browser E2E"]],
   [12, "retention lifecycle and deletion safeguards", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites"]],
-  [13, "authorization and RTDB Security Rules", ["isolated Auth + RTDB + Functions regression suites", "authenticated Student + Admin training/history browser E2E", "authenticated Student + Admin annotation browser E2E", "authenticated bidirectional annotation clearing E2E"]],
+  [13, "authorization and RTDB Security Rules", ["isolated Auth + RTDB + Functions regression suites", "authenticated Student + Admin training/history browser E2E", "authenticated Student + Admin annotation browser E2E", "authenticated bidirectional annotation clearing E2E", "authenticated Take Over lifecycle browser E2E (FIX1-4)"]],
   [14, "release candidate and source integrity", ["source, callable, region, registry, and release-readiness gate"]],
-  [15, "cross-feature dependency and change-impact checks", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites", "authenticated Student + Admin training/history browser E2E", "authenticated Student + Admin annotation browser E2E", "authenticated bidirectional annotation clearing E2E", "source, callable, region, registry, and release-readiness gate", "production build to isolated temporary output"]],
+  [15, "cross-feature dependency and change-impact checks", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites", "authenticated Student + Admin training/history browser E2E", "authenticated Student + Admin annotation browser E2E", "authenticated bidirectional annotation clearing E2E", "authenticated Take Over lifecycle browser E2E (FIX1-4)", "authenticated Android Chrome mobile Take Over browser E2E", "authenticated 30-cycle UI Take Over performance E2E", "source, callable, region, registry, and release-readiness gate", "production build to isolated temporary output"]],
 ];
 
 console.log("\n=== Phase 6 pillar results ===");
@@ -180,7 +192,7 @@ console.log(`\nRUNNER_GROUPS pass=${totals.pass} fail=${totals.fail} skipped=${t
 console.log(`PILLARS pass=${requirements.length - pillarFailures} fail=${pillarFailures} skipped=0`);
 console.log("SKIPPED Phase 1 pillar 12 deployed Cloud Logging audit: Phase 7 only; no deployment was requested or run.");
 console.log("SKIPPED Phase 1 pillar 13 deployed Functions/Hosting hash comparison: Phase 7 only; no deployment was requested or run.");
-console.log("Admin Reset BUG-06: OPEN / DEFERRED; not tested or changed by Phase 6.");
+console.log("Admin Reset BUG-06: now permanently included in the Phase 6 browser regression suite.");
 console.log("Production deployment and production database writes: NOT RUN.");
 const exitCode = totals.fail || pillarFailures ? 1 : 0;
 const runMetadataPath = path.join(logDir, "run.json");

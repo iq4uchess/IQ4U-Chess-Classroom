@@ -1,10 +1,11 @@
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { initializeApp, deleteApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getDatabase } from "firebase-admin/database";
+import { cleanupEmulatorProcessTree } from "./cleanupEmulatorProcessTree.mjs";
 
 const PROJECT = "demo-iq4u-admin";
 const NAMESPACE = process.env.RTDB_EMULATOR_NAMESPACE || `${PROJECT}-default-rtdb`;
@@ -67,26 +68,36 @@ const env = {
 };
 
 let status = 1;
+let proc;
 try {
   const playwrightArgs = [cliPath, "test", "-c", "playwright.emulator.config.js"];
   if (process.env.E2E_GREP) playwrightArgs.push("--grep", process.env.E2E_GREP);
-  const res = spawnSync(process.execPath, playwrightArgs, {
+  proc = spawn(process.execPath, playwrightArgs, {
     cwd: root,
     env,
     stdio: "inherit",
     windowsHide: true
   });
-  if (res.error) throw res.error;
-  status = res.status ?? 1;
+  const timeoutMs = 600_000;
+  const timedOut = await new Promise((resolve) => {
+    const t = setTimeout(() => resolve(true), timeoutMs);
+    proc.on("exit", () => { clearTimeout(t); resolve(false); });
+    proc.on("error", (err) => { clearTimeout(t); console.error("Playwright spawn error:", err.message); resolve(false); });
+  });
+  if (timedOut) {
+    console.error("Playwright timed out after 10 minutes; killing process tree.");
+    status = 1;
+  } else {
+    status = proc.exitCode ?? 1;
+  }
+} catch (err) {
+  console.error("Runner error:", err.message);
+  status = 1;
 } finally {
-  await Promise.all([
-    adminAuth.deleteUser(teacherUid).catch(() => {}),
-    adminAuth.deleteUser(studentUid).catch(() => {}),
-    adminDb.ref(`authorization/users/${teacherUid}`).remove().catch(() => {}),
-    adminDb.ref(`authorization/users/${studentUid}`).remove().catch(() => {})
-  ]);
-  adminDb.goOffline();
-  await deleteApp(app).catch(() => {});
+  // Walk and terminate the full Playwright/Vite child tree BEFORE killing proc directly.
+  try { cleanupEmulatorProcessTree(process.pid, PROJECT); } catch {}
+  try { if (proc && proc.exitCode === null) proc.kill("SIGKILL"); } catch {}
+  try { adminDb.goOffline(); } catch {}
+  try { await deleteApp(app); } catch {}
 }
-
 process.exit(status);

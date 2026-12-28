@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -15,7 +15,8 @@ if (process.env.GCLOUD_PROJECT && process.env.GCLOUD_PROJECT !== PROJECT) {
   throw new Error(`Refusing to run with GCLOUD_PROJECT=${process.env.GCLOUD_PROJECT}.`);
 }
 
-const ports = [4000, 4400, 4500, 5000, 5001, 5174, 8085, 9000, 9099, 9199, 9299, 19229];
+const emulatorPorts = [4000, 4400, 4500, 5000, 5001, 8085, 9000, 9099, 9199, 9299, 19229];
+const appPorts = [5174];
 async function isPortFree(port) {
   return new Promise((resolve) => {
     const server = net.createServer();
@@ -24,7 +25,7 @@ async function isPortFree(port) {
   });
 }
 const occupied = [];
-for (const port of ports) if (!(await isPortFree(port))) occupied.push(port);
+for (const port of [...emulatorPorts, ...appPorts]) if (!(await isPortFree(port))) occupied.push(port);
 if (occupied.length) {
   throw new Error(`Ports already in use (${occupied.join(", ")}). Stop conflicting listeners before running isolated Playwright emulator E2E.`);
 }
@@ -71,9 +72,37 @@ delete env.GOOGLE_APPLICATION_CREDENTIALS;
 delete env.GOOGLE_CLOUD_PROJECT;
 delete env.FIREBASE_TOKEN;
 
+async function waitForPortBusy(port, timeoutMs = 120_000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (!(await isPortFree(port))) return true;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  return false;
+}
+
+async function waitForPortsFree(portsToCheck, timeoutMs = 15_000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    let busy = false;
+    for (const port of portsToCheck) {
+      if (!(await isPortFree(port))) { busy = true; break; }
+    }
+    if (!busy) return [];
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  const remaining = [];
+  for (const port of portsToCheck) {
+    if (!(await isPortFree(port))) remaining.push(port);
+  }
+  return remaining;
+}
+
+let exitCode = 1;
 const command = `"${process.execPath}" "${runner}"`;
-console.log(`Starting isolated Playwright + Auth+RTDB+Functions emulator E2E on ${PROJECT}...`);
-const result = withEmulatorSecretLocal(path.join(root, "functions"), () => spawnSync(process.execPath, [
+try {
+  console.log(`Starting isolated Playwright + Auth+RTDB+Functions emulator E2E on ${PROJECT}...`);
+  const result = withEmulatorSecretLocal(path.join(root, "functions"), () => spawnSync(process.execPath, [
     cli, "emulators:exec",
     "--config", path.join(root, "firebase.json"),
     "--only", "auth,database,functions",
@@ -82,6 +111,33 @@ const result = withEmulatorSecretLocal(path.join(root, "functions"), () => spawn
     "--log-verbosity=INFO",
     command
   ], { cwd: root, env, stdio: "inherit", windowsHide: true }));
-cleanupEmulatorProcessTree(process.pid, PROJECT);
-if (result.error) throw result.error;
-process.exit(result.status ?? 1);
+  if (result.error) throw result.error;
+  exitCode = result.status ?? 1;
+} finally {
+  // Walk and terminate any orphaned emulator/Playwright/Vite child trees.
+  try { cleanupEmulatorProcessTree(process.pid, PROJECT); } catch (err) {
+    console.warn("Cleanup warning:", err?.message || err);
+  }
+  const stillBusy = await waitForPortsFree([...emulatorPorts, ...appPorts], 15_000);
+  if (stillBusy.length) {
+    console.warn(`Ports still busy after initial cleanup (${stillBusy.join(", ")}); retrying targeted cleanup...`);
+    try { cleanupEmulatorProcessTree(process.pid, PROJECT); } catch {}
+    const afterRetry = await waitForPortsFree([...emulatorPorts, ...appPorts], 10_000);
+    if (afterRetry.length) {
+      console.error(`ERROR: Ports failed to release after cleanup: ${afterRetry.join(", ")}`);
+      if (exitCode === 0) exitCode = 1;
+    }
+  }
+  try {
+    if (existsSync(locatorPath)) {
+      const loc = JSON.parse(readFileSync(locatorPath, "utf8"));
+      if (loc?.pid) {
+        const alive = spawnSync("powershell.exe", ["-NoProfile", "-Command",
+          `if (Get-Process -Id ${Number(loc.pid)} -ErrorAction SilentlyContinue) { 'ALIVE' }`],
+        { encoding: "utf8", windowsHide: true });
+        if (!(alive.stdout || "").includes("ALIVE")) unlinkSync(locatorPath);
+      }
+    }
+  } catch {}
+}
+process.exit(exitCode);

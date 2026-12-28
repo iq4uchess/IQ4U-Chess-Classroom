@@ -54,6 +54,6 @@ test("Phase 6 contracts protect the existing retention boundary and Stockfish de
   assert.match(retention, /LEFT_RETENTION_MIN_PLIES = 30/);
   assert.match(shared, /48 \* 60 \* 60 \* 1000/);
   assert.match(evaluation, /depthLimit:\s*18/);
-  assert.match(phase6, /Admin Reset BUG-06 remains OPEN \/ DEFERRED/);
+  assert.match(phase6, /Admin Reset BUG-06 is RESOLVED/);
 });
 

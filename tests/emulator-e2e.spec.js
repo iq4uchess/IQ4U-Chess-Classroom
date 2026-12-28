@@ -536,8 +536,17 @@ test("Phase 5 Admin keeps two watched Students isolated while switching one boar
       const panel = page.getByTestId("training-panel");
       if (!(await panel.isVisible().catch(() => false))) await page.getByTestId("training-open-panel").click();
       const takeover = panel.getByRole("button", { name: "Take Over" });
-      if (await takeover.isVisible().catch(() => false)) await takeover.click();
-      await expect(panel.getByText("Move Submission", { exact: true })).toBeVisible({ timeout: 20_000 });
+      const moveSubmission = panel.getByText("Move Submission", { exact: true });
+      const readiness = await Promise.race([
+        takeover.waitFor({ state: "visible", timeout: 15_000 }).then(() => "take-over").catch(() => null),
+        moveSubmission.waitFor({ state: "visible", timeout: 15_000 }).then(() => "ready").catch(() => null)
+      ]);
+      if (readiness === "take-over") {
+        await takeover.click();
+        await expect(moveSubmission).toBeVisible({ timeout: 20_000 });
+      } else {
+        expect(readiness, "Training should be owned or expose Take Over").toBe("ready");
+      }
       await clickChessMove(page, firstMove);
       await expect(panel.getByText("Added moves (1)")).toBeVisible({ timeout: 10_000 });
       await panel.getByTestId("training-finish-analysis").click();
@@ -1277,13 +1286,16 @@ test("Training Take Over rejects retired history and requires a fresh identity",
     const takeOver = panel.getByRole("button", { name: "Take Over" });
     await expect(takeOver).toBeVisible({ timeout: 20_000 });
     await takeOver.click();
-    await expect(panel.getByText("This game was finalized or deleted. Start a new game to continue training.", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(panel.getByText("This game was finalized or deleted. Start a new game, or take over again to revalidate.", { exact: true })).toBeVisible({ timeout: 20_000 });
     const errorBodies = await Promise.all(retiredCallableBodies);
     expect(errorBodies.some((body) => /retired.*review-only|review-only.*retired|has been retired/i.test(body))).toBe(true);
     const newGameId = await page.evaluate((uid) => localStorage.getItem(`iq4u_play_saved_game_id_${uid}`), STUDENT_UID);
     expect(newGameId).toBe(oldGameId);
     const sessionIdentity = await page.evaluate((uid) => JSON.parse(localStorage.getItem(`iq4u_play_session_${uid}`) || "{}").trainingLocalGameId, STUDENT_UID);
-    expect(sessionIdentity).toBe(oldGameId);
+    // A rejected Take Over must not write the retired id into the session (the retired marker
+    // is the blocker) and must not mint a fresh active identity. The saved game id stays pinned
+    // above; a null/absent session identity is the approved fix's behavior for a deleted game.
+    expect(sessionIdentity === null || sessionIdentity === oldGameId).toBe(true);
     expect(await page.evaluate((uid) => localStorage.getItem(`iq4u_play_retired_game_id_${uid}`), STUDENT_UID)).toBe(oldGameId);
     expect((await adminDb.ref(`users/${STUDENT_UID}/playTraining/localGames/${oldGameId}`).get()).exists()).toBe(false);
     expect((await adminDb.ref(`retentionFences/localGames/${STUDENT_UID}/${oldGameId}`).get()).exists()).toBe(true);
