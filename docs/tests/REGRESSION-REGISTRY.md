@@ -1,8 +1,8 @@
 Module: Tests
 Document: Permanent Regression Registry
-Version: 1.3
-Last Updated: 2026-12-27
-Last Verified: 2026-12-27 (Node v22.23.4 full Phase 6 run phase6-2026-12-27T06-20-27.893Z-8624 — 7 groups green, 0 failed, 1 skipped; 15/15 pillars green; focused A/B/C E2E — 3/3 green in 42.1s)
+Version: 1.4
+Last Updated: 2026-12-28
+Last Verified: 2026-12-28 (Node v22.23.4 full combined Phase 6 run phase6-2026-12-28T13-22-19.507Z-12860 — 10 groups green, 0 failed, 0 skipped; 15/15 pillars green; 30-cycle UI Take Over median=182ms p95=222ms max=224ms; mobile emulation 2/2; fault injection 10/10; FIX1-4 4/4)
 Verified Against: Phase 6 runner, authenticated browser E2E, isolated Auth/RTDB/Functions emulators, and current tests
 Lifecycle: Current
 Priority: 1
@@ -22,12 +22,12 @@ by the command or be explicitly reported **SKIPPED** with the reason.
 | 1 | Shared client/server schema consistency | `tests/adminWatchIndex-parity.test.js`, Functions `adminWatchIndex.test.js`, retention schema tests | Node 22 |
 | 2 | Admin Watch Index projection parity and saved-game review selection | `tests/adminWatchIndex-parity.test.js`, Functions `adminWatchIndex.test.js`, no-refresh finished-game selector, delayed/mismatched summary FEN, rapid saved-game switching (no cross-game contamination), LEFT boundary browser E2E, live Tactics `puzzleStats` isolation, and Admin Tactics reader boundary | Node 22 + isolated emulator/browser |
 | 3 | Teacher View field preservation | `functions/test/teacherViews.emulator.test.js`, Admin browser projection assertions | Node 22 + isolated emulator |
-| 4 | Teaching session ownership and recovery | `teachingSessions.emulator.test.js`, `localGameSessions.emulator.test.js`, authorization consistency suite | Node 22 + Auth/RTDB/Functions emulator |
+| 4 | Teaching session ownership and recovery | `teachingSessions.emulator.test.js`, `localGameSessions.emulator.test.js`, `takeoverLifecycleFaults.emulator.test.js`, `play-lifecycle-takeover-fix.spec.js`, `mobile-takeover-e2e.spec.js`, `takeover-30-cycles.spec.js`, authorization consistency suite | Node 22 + Auth/RTDB/Functions emulator + browser |
 | 5 | Board Lock default/automatic release | `tests/board-controls-lock.regression.test.js`, `boardControlsLock.emulator.test.js`, emulator E2E Board Lock test | Node 22 + isolated emulator/browser |
 | 6 | Bidirectional annotation synchronization | `tests/board-annotation-sync.test.js`, `board-annotation-authz.regression.test.js`, `draw-sync-e2e.spec.js`, Rules test | Node 22 + isolated emulator/browser |
 | 7 | Candidate publication/removal | `emulator-e2e.spec.js` candidate test (30 add/remove operations) | Auth/RTDB/Functions emulator + browser |
 | 8 | Opportunity Detection ON/OFF isolation | candidate and online-room tests in `emulator-e2e.spec.js` | Auth/RTDB/Functions emulator + browser |
-| 9 | Student Decision and notation score alignment | exact-best, Black perspective, Be3→h3, Finished/LEFT E2E; score annotation/unit tests | Node 22 + browser emulator |
+| 9 | Student Decision and notation score alignment | exact-best, Black perspective, Be3â†’h3, Finished/LEFT E2E; score annotation/unit tests | Node 22 + browser emulator |
 | 10 | Local/online scoring consistency | local exact-best and online-room score E2E; score mirror/decision unit tests | Node 22 + browser emulator |
 | 11 | History persistence through 100 plies | `emulator-e2e.spec.js` history test covers 12,13,14,15,29,30,31,54,100 and refresh/reconnect/resume; browser LEFT lifecycle repeats every requested threshold | Auth/RTDB/Functions emulator + browser |
 | 12 | Retention lifecycle/deletion safeguards | all `rtdbRetention`, `rtdbManagement`, `localGameSessions`, and `retentionRedesign` emulator tests; browser LEFT at 12/13/14/15/29/30/31/54/100 with canonical record, index, fence, ownership and expiry-queue checks; resign/draw room results; >25-owner finished-review, orphan queue, emergency switch, and cleanup-concurrency coverage | Node 22 + Auth/RTDB/Functions emulator + authenticated browser |
@@ -74,8 +74,10 @@ not run due to a documented phase/environment boundary; the runner never convert
 a failed command into SKIPPED. The source gate may pass by correctly reporting
 release readiness blocked; that does not authorize deployment.
 
-Admin Reset BUG-06 is RESOLVED � Owner-verified in production; permanent automated regression test added (tests/admin-reset-bug06.spec.js).
+Admin Reset BUG-06 is RESOLVED — Owner-verified in production; permanent automated regression test added (tests/admin-reset-bug06.spec.js).
 The production Firebase Bugs suite is never included.
+Mobile Take Over (`tests/mobile-takeover-e2e.spec.js`) verifies Android Chrome (`Pixel 5`) Playwright emulation; physical Android device testing remains separate.
+Case C (existing server-generated `review-only-game-id` fence on an otherwise active local game) remains intentionally blocked by the authoritative deletion fence (`functions/test/takeoverLifecycleFaults.emulator.test.js`).
 
 ## Related Documents
 

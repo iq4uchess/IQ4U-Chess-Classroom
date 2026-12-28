@@ -103,6 +103,14 @@ See `TRAINING.md` for exact topic rules, formulas and score exclusions.
   snapshot. The current `liveBoards/{uid}` mirror may continue changing for other pages; the
   saved Play FEN and notation remain available until a later Play game replaces that snapshot.
 
+## Local Training Take Over lifecycle (2026-12-28)
+
+- An active, unfenced, current local game (`meta.status === "active"`, not `ended`, not `gameEnded`, and `savedPlayGames` not `finished`) remains resumable and takeable even if a stale `savedPlayGames` `status: "left"` record exists for the same ID (`functions/src/localGameSessions.js`).
+- Genuinely finished/ended games (including checkmate followed by failed finalization) and genuinely fenced games can never be resurrected by Take Over.
+- Empty `moveHistory` stripped by RTDB is normalized to `[]` before snapshot validation (`src/services/playTrainingService.js`) so fresh 0-ply games restore cleanly across devices.
+- Explicit Take Over clears stale `iq4u_play_retired_game_id_*` markers after verified ownership recovery and adopts the authoritative server `currentLocalGameId` if the client had a stale ID (`src/hooks/play/usePlayTraining.js`).
+- **Owner policy for historical Case C:** Previously affected students with an existing `review-only-game-id` deletion fence manually Reset and start a New Game. No historical production recovery, fence removal, or backfill is performed.
+
 ## Related Documents
 
 - README.md
