@@ -206,10 +206,10 @@ export function usePlaySessionPersist(deps) {
        }
        // Restore minimal training session pointers (additive; full RTDB restore handled by training hook).
        try {
-         if (!payload.roomId && typeof payload.trainingLocalGameId === "string" && payload.trainingLocalGameId
-           && payload.trainingLocalGameId !== deps.playTraining?.localTrainingGameId) {
-           deps.playTraining?.startNewLocalTrainingGame?.({ fenLoadedStart: false, gameId: payload.trainingLocalGameId });
-         }
+// Do not force-adopt a stale trainingLocalGameId from storage here.
+      // The training restore path resolves the authoritative server current game
+      // and treats browser storage only as a hint, so a stale pointer cannot
+      // override a newer server-side active game.
          if (typeof payload.trainingEnabled === "boolean") deps.playTraining?.setTrainingEnabled?.(payload.trainingEnabled);
          if (Number.isFinite(payload.trainingLevel)) deps.playTraining?.setTrainingLevel?.(payload.trainingLevel);
        } catch {}

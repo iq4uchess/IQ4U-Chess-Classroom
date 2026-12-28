@@ -350,7 +350,7 @@ export default function TrainingPanel({ playTraining, open, onClose }) {
 
             {!t.trainingEnabled && !settingsOpen && <div>Training is off.</div>}
 
-            {t.trainingEnabled && !activeTurn && (
+            {t.trainingEnabled && !activeTurn && !t.syncOwner?.stale && t.syncStatus?.state !== 'error' && (
               <div>
                 <div>Waiting for {t.trainingColor === 'black' ? 'Black' : 'White'} to move.</div>
                 {t.opportunityDetectionEnabled !== false && topics[0] ? <div style={{ marginTop: 8 }}><strong>First opportunity:</strong> {topics[0].label}</div> : null}

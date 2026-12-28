@@ -476,6 +476,11 @@ export async function loadLocalTrainingGame({ uid, gameId }, deps = {}) {
   if (!resolvedGameId) return { ok: false, reason: 'no-current-local-game' };
   const snapshot = await getNode(localTrainingGamePath(uid, resolvedGameId), deps);
   if (!snapshot) return { ok: false, reason: 'not-found', gameId: resolvedGameId };
+  // Firebase RTDB strips empty arrays; normalize moveHistory before validation so
+  // fresh 0-ply active games restore and recover cleanly across devices.
+  if (snapshot.gameState && !Array.isArray(snapshot.gameState.moveHistory)) {
+    snapshot.gameState = { ...snapshot.gameState, moveHistory: [] };
+  }
   // Completed move history lives in savedPlayGames for compact offline Teacher
   // review. Rehydrate it only for local resume/review; do not persist another
   // full copy inside localGames.

@@ -715,14 +715,17 @@ export function usePlayTraining(deps) {
     } : null;
     pendingNewLocalGameClaimRef.current = newGameClaim ? { gameId: id, ...newGameClaim } : null;
     localTrainingGameIdentityRef.current = { uid: user?.uid || null, gameId: id, generation: null };
-    try {
-      if (user?.uid) {
-        localStorage.setItem(`iq4u_play_saved_game_id_${user.uid}`, id);
-        localStorage.setItem(`iq4u_play_saved_game_ply_${user.uid}`, "0");
-        localStorage.setItem(`iq4u_play_saved_game_started_${user.uid}`, String(Date.now()));
-        localStorage.removeItem(`iq4u_play_saved_game_ended_${user.uid}`);
-      }
-    } catch {}
+try {
+        if (user?.uid) {
+          localStorage.setItem(`iq4u_play_saved_game_id_${user.uid}`, id);
+          localStorage.setItem(`iq4u_play_saved_game_ply_${user.uid}`, "0");
+          localStorage.setItem(`iq4u_play_saved_game_started_${user.uid}`, String(Date.now()));
+          localStorage.removeItem(`iq4u_play_saved_game_ended_${user.uid}`);
+          // A legitimate new game supersedes any obsolete retirement marker so it
+          // cannot block the fresh authoritative game.
+          if (isNewCreation) localStorage.removeItem(`iq4u_play_retired_game_id_${user.uid}`);
+        }
+      } catch {}
     setLocalTrainingGameId(id);
     resetTrainingForNewGame({ fenLoadedStart, keepIdentity: !!gameId });
     return id;
@@ -940,9 +943,16 @@ export function usePlayTraining(deps) {
     (async () => {
       try {
         const preferredGameId = readLocalTrainingGameId(user.uid);
-        let loaded = await loadLocalTrainingGame({ uid: user.uid, ...(preferredGameId ? { gameId: preferredGameId } : {}) });
-        if ((!loaded?.ok || !loaded.snapshot) && preferredGameId) {
-          loaded = await loadLocalTrainingGame({ uid: user.uid });
+        // Server-authoritative current game first. Browser storage is only a
+        // restoration hint and must not override a verified newer server game.
+        let loaded = await loadLocalTrainingGame({ uid: user.uid });
+        if (!loaded?.ok || !loaded.snapshot) {
+          loaded = preferredGameId
+            ? await loadLocalTrainingGame({ uid: user.uid, gameId: preferredGameId })
+            : { ok: false, reason: 'no-local-game' };
+          if ((!loaded?.ok || !loaded.snapshot) && preferredGameId) {
+            loaded = await loadLocalTrainingGame({ uid: user.uid });
+          }
         }
         if (cancelled) return;
         if (loaded?.reason === 'abandoned') {
@@ -1213,16 +1223,15 @@ export function usePlayTraining(deps) {
     if (!user?.uid || currentRoom || !localTrainingGameId) return { ok: false, reason: 'not-local' };
     if (takeoverPendingRef.current) return { ok: false, reason: 'takeover-in-progress' };
     const retiredMarkerKey = `iq4u_play_retired_game_id_${user.uid}`;
-    try {
-      if (localStorage.getItem(retiredMarkerKey) === localTrainingGameId) {
-        setSyncOwner({ gameOwner: false, trainingOwner: false, stale: true, reason: 'game-retired' });
-        setSyncStatus({ state: 'error', message: 'This game was finalized or deleted. Start a new game to continue training.' });
-        return { ok: false, reason: 'game-retired' };
-      }
-    } catch {}
+    // Never hard-block Take Over on a local marker: always revalidate against the
+    // server so a legitimate active/current game recovers and an obsolete marker
+    // cannot suppress a legitimate recovery. The marker is advisory UI state only.
     takeoverPendingRef.current = true;
     setTakeoverPending(true);
     setSyncStatus({ state: 'taking-over', message: 'Taking over training ownership…' });
+    if (pendingNewLocalGameClaimRef.current?.gameId === localTrainingGameId) {
+      pendingNewLocalGameClaimRef.current = null;
+    }
     localOwnerEpochRef.current += 1;
     gameSessionIdRef.current = createGameSessionId(); trainingSessionIdRef.current = createTrainingOwnerSessionId();
     try {
@@ -1233,31 +1242,58 @@ export function usePlayTraining(deps) {
         setLocalSessionEpoch((value) => value + 1);
         setSyncOwner({ gameOwner: true, trainingOwner: true, stale: false, reason: null });
         setSyncStatus({ state: 'owned', message: 'This device now owns the training game.' });
+        // Verified recovery: clear any obsolete local retirement marker for this game.
+        try { localStorage.removeItem(retiredMarkerKey); } catch {}
         scheduleLocalSave('takeover');
       }
       else setSyncStatus({ state: 'error', message: `Could not take over training ownership (${res?.reason || 'unknown result'}).` });
       return res;
     } catch (error) {
       const code = String(error?.code || 'unknown-error').replace(/^functions\//, '');
-      const detail = String(error?.message || '').replace(/\s+/g, ' ').trim().slice(0, 180);
-      if (code === 'failed-precondition' && /saved game has been retired/i.test(detail)) {
-        // A retirement fence is authoritative. Do not copy this position to a
-        // fresh ID: it may be an explicitly LEFT/New Game record or an expired
-        // deletion. Remember the fence locally so Take Over cannot repeatedly
-        // claim the retired ID.
-        try {
-          localStorage.setItem(retiredMarkerKey, localTrainingGameId);
-          localStorage.setItem(`iq4u_play_saved_game_id_${user.uid}`, localTrainingGameId);
-          const sessionKey = `iq4u_play_session_${user.uid}`;
-          let playSession = {};
-          try { playSession = JSON.parse(localStorage.getItem(sessionKey) || '{}') || {}; } catch {}
-          localStorage.setItem(sessionKey, JSON.stringify({ ...playSession, trainingLocalGameId: localTrainingGameId }));
-        } catch {}
+      const detail = String(error?.message || '').replace(/\s+/g, ' ').trim();
+      const retiredLike = code === 'failed-precondition' && /retired|review-only/i.test(detail);
+      const notCurrent = /no longer current/i.test(detail);
+      if (retiredLike) {
+        // Genuine server retirement/review-only. Record advisory marker for UI,
+        // but Take Over always revalidates (no local early-return) and never
+        // resurrects; a newer authoritative current game is recovered separately.
+        try { localStorage.setItem(retiredMarkerKey, localTrainingGameId); } catch {}
         setSyncOwner({ gameOwner: false, trainingOwner: false, stale: true, reason: 'game-retired' });
-        setSyncStatus({ state: 'error', message: 'This game was finalized or deleted. Start a new game to continue training.' });
+        setSyncStatus({ state: 'error', message: 'This game was finalized or deleted. Start a new game, or take over again to revalidate.' });
         return { ok: false, reason: 'game-retired' };
       }
-      setSyncStatus({ state: 'error', message: `Could not take over training ownership (${code})${detail ? `: ${detail}` : '.'}` });
+      // Never classify a transient / not-current / ownership / lock / generation /
+      // network / auth error as retirement. Clear any stale marker for this id so
+      // a legitimate current game is not permanently blocked; allow retry.
+      try { localStorage.removeItem(retiredMarkerKey); } catch {}
+      if (notCurrent) {
+        setSyncStatus({ state: 'taking-over', message: 'Switching to your current active game…' });
+        try {
+          const current = await loadLocalTrainingGame({ uid: user.uid });
+          const nextGid = current?.gameId || current?.snapshot?.meta?.gameId || null;
+          if (nextGid && nextGid !== localTrainingGameId) {
+            localTrainingGameIdentityRef.current = { uid: user.uid, gameId: nextGid,
+              generation: current.snapshot?.meta?.retentionGeneration || null };
+            try { localStorage.setItem(`iq4u_play_saved_game_id_${user.uid}`, nextGid); } catch {}
+            setLocalTrainingGameId(nextGid);
+            const retryRes = await takeOverLocalTrainingGame({ uid: user.uid, gameId: nextGid,
+              gameSessionId: gameSessionIdRef.current, trainingSessionId: trainingSessionIdRef.current });
+            if (retryRes?.ok) {
+              localTrainingGameIdentityRef.current = { uid: user.uid, gameId: nextGid,
+                generation: retryRes.snapshot?.meta?.retentionGeneration || localTrainingGameIdentityRef.current.generation || null };
+              setLocalSessionEpoch((value) => value + 1);
+              setSyncOwner({ gameOwner: true, trainingOwner: true, stale: false, reason: null });
+              setSyncStatus({ state: 'owned', message: 'This device now owns the training game.' });
+              try { localStorage.removeItem(retiredMarkerKey); } catch {}
+              scheduleLocalSave('takeover');
+              return retryRes;
+            }
+          }
+        } catch {}
+        setSyncStatus({ state: 'error', message: 'This game is no longer current. Refresh to load your current game.' });
+      } else {
+        setSyncStatus({ state: 'error', message: `Connection or ownership issue (${code}). Retry may recover your game.` });
+      }
       return { ok: false, reason: error?.code || 'takeover-error' };
     } finally {
       takeoverPendingRef.current = false;

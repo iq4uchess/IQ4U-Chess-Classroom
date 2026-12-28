@@ -145,14 +145,20 @@ async function fenceReviewOnlyGame({ database, uid, gameId, savedRecord, now }) 
 }
 
 async function claimLocalGameRecord({ database, uid, gameId, gameSessionId, trainingSessionId,
-  takeover = false, intent = "resume", createdFromGameId = null, now = Date.now() }) {
+  takeover = false, intent = "resume", createdFromGameId = null, now = Date.now(),
+  allowActiveLocalOverReview = false }) {
   return withLocalGameMutationLock({ database, uid, gameId, now,
     waitForReleaseMs: takeover ? 2_500 : 0 }, async () => {
     assertNotFenced(await retentionFenceRef(database, uid, gameId).get());
     const savedFence = await database.ref(`retentionFences/savedPlayGames/${uid}/${gameId}`).get();
     if (savedFence.exists()) throw new HttpsError("failed-precondition", "This saved game has been retired.");
     const savedGame = (await database.ref(`liveBoards/${uid}/savedPlayGames/${gameId}`).get()).val();
-    if (reviewOnlyGame(savedGame)) {
+    // A legitimate current local game that is still active and un-fenced must be
+    // resumable/takeable even when a stale review-only/left saved record exists
+    // for the same id. A genuinely finished/ended game must NEVER be resurrected
+    // merely because localGames still says active.
+    const savedIsFinished = savedGame?.finished === true || savedGame?.status === "finished";
+    if (reviewOnlyGame(savedGame) && (!allowActiveLocalOverReview || savedIsFinished)) {
       await fenceReviewOnlyGame({ database, uid, gameId, savedRecord: savedGame, now });
       throw new HttpsError("failed-precondition", "This saved game is review-only and cannot be resumed.");
     }
@@ -285,14 +291,32 @@ export async function claimLocalGameSession({ database = db(), uid, gameId, game
     const targetSavedFence = await database.ref(`retentionFences/savedPlayGames/${uid}/${gameId}`).get();
     const targetReview = (await database.ref(`liveBoards/${uid}/savedPlayGames/${gameId}`).get()).val();
     const targetLocalExists = (await localGameRef(database, uid, gameId).get()).exists();
+    // A legitimate current local game that is still active and has no authoritative
+    // deletion fence is resumable/takeable even if a stale review-only/left saved
+    // record exists for the same id. Genuinely finished/ended games are NEVER
+    // resumable even if localGames still says active (e.g. failed finalization).
+    const localSnap = targetLocalExists ? await localGameRef(database, uid, gameId).get() : null;
+    const localRec = localSnap?.val() || null;
+    const savedIsFinished = targetReview?.finished === true || targetReview?.status === "finished";
+    const localIsFinished = localRec?.meta?.status === "ended" || localRec?.gameState?.gameEnded === true;
+    const localActiveCurrent = !!localRec
+      && localRec.meta?.status === "active"
+      && !localIsFinished
+      && !savedIsFinished
+      && currentGameId === gameId
+      && !targetFence.exists()
+      && !targetSavedFence.exists();
+    const allowStaleResume = intent !== "new-game" && localActiveCurrent;
     if (intent === "resume" && !currentGameId && !targetLocalExists) {
       throw new HttpsError("failed-precondition", "A new game must be created with explicit new-game intent.");
     }
-    if (reviewOnlyGame(targetReview) && !targetFence.exists()) {
-      await fenceReviewOnlyGame({ database, uid, gameId, savedRecord: targetReview, now });
-    }
-    if (targetFence.exists() || targetSavedFence.exists() || reviewOnlyGame(targetReview)) {
-      throw new HttpsError("failed-precondition", "This saved game has been retired or is review-only.");
+    if (!allowStaleResume) {
+      if (reviewOnlyGame(targetReview) && !targetFence.exists()) {
+        await fenceReviewOnlyGame({ database, uid, gameId, savedRecord: targetReview, now });
+      }
+      if (targetFence.exists() || targetSavedFence.exists() || reviewOnlyGame(targetReview)) {
+        throw new HttpsError("failed-precondition", "This saved game has been retired or is review-only.");
+      }
     }
 
     let previousLocal = null;
@@ -341,7 +365,8 @@ export async function claimLocalGameSession({ database = db(), uid, gameId, game
 
     const result = await claimLocalGameRecord({ database, uid, gameId, gameSessionId, trainingSessionId,
       takeover: intent === "takeover", intent,
-      createdFromGameId: intent === "new-game" ? expectedPreviousGameId : null, now });
+      createdFromGameId: intent === "new-game" ? expectedPreviousGameId : null,
+      allowActiveLocalOverReview: allowStaleResume, now });
 
     if (intent === "new-game" && currentGameId && previousLocal && !reviewOnlyGame(previousReview)) {
       const finalized = await finalizePreviousPlayGameCore({ database, uid, gameId: currentGameId,
