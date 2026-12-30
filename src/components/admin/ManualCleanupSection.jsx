@@ -55,9 +55,16 @@ export default function ManualCleanupSection({ parentBusy = false, onMessage }) 
     if (typeof onMessage === "function") onMessage(msg);
   };
 
+  const canExecuteCleanup = !isBusy
+    && Boolean(preview?.previewId)
+    && preview.selectedHours === cleanupHours
+    && preview.truncated !== true
+    && Number(preview.eligible || 0) > 0;
+
   const handlePreview = async () => {
     if (isBusy) return;
     setBusy(true);
+    setPreview(null);
     setConfirmOpen(false);
     setStatusMsg("");
     try {
@@ -65,6 +72,8 @@ export default function ManualCleanupSection({ parentBusy = false, onMessage }) 
       setPreview(r);
       setStatusMsg(`Preview ready: ${r.eligible ?? 0} eligible record(s) at ${cleanupHours}h threshold.`);
     } catch (e) {
+      setPreview(null);
+      setConfirmOpen(false);
       setStatusMsg(e?.message || "Manual cleanup preview failed.");
     } finally {
       setBusy(false);
@@ -72,13 +81,14 @@ export default function ManualCleanupSection({ parentBusy = false, onMessage }) 
   };
 
   const handleExecute = async () => {
-    if (isBusy) return;
+    if (!canExecuteCleanup) return;
     setConfirmOpen(false);
     setBusy(true);
     setStatusMsg("Starting manual cleanup...");
     setOpResult({ status: "running", progress: { totalEligible: preview?.eligible ?? 0, processed: 0, deleted: 0, protected: 0, skipped: 0, failed: 0 } });
     try {
-      let r = await manualCleanupRun({ selectedHours: cleanupHours, maxPages: 25 });
+      let r = await manualCleanupRun({ selectedHours: cleanupHours, previewId: preview.previewId, maxPages: 25 });
+      setPreview(null);
       setOperationId(r.operationId || null);
       setOpResult(r);
       // Automatically continue bounded server invocations until drained so one click cleans all eligible records.
@@ -185,9 +195,16 @@ export default function ManualCleanupSection({ parentBusy = false, onMessage }) 
         <button
           type="button"
           data-testid="manual-cleanup-run-btn"
-          disabled={isBusy}
-          onClick={() => setConfirmOpen(true)}
-          style={{ background: "#b91c1c", color: "#fff", border: "none", padding: "6px 12px", borderRadius: 6, cursor: isBusy ? "not-allowed" : "pointer" }}
+          disabled={!canExecuteCleanup}
+          onClick={() => { if (canExecuteCleanup) setConfirmOpen(true); }}
+          style={{
+            background: canExecuteCleanup ? "#b91c1c" : "#94a3b8",
+            color: "#fff",
+            border: "none",
+            padding: "6px 12px",
+            borderRadius: 6,
+            cursor: canExecuteCleanup ? "pointer" : "not-allowed",
+          }}
         >
           Clean Up Now
         </button>
@@ -209,7 +226,7 @@ export default function ManualCleanupSection({ parentBusy = false, onMessage }) 
         </button>
       </div>
 
-      {confirmOpen && (
+      {confirmOpen && canExecuteCleanup && (
         <div
           data-testid="manual-cleanup-confirm"
           role="alertdialog"

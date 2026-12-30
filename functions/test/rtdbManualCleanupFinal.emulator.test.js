@@ -7,7 +7,9 @@ import {
   createManualCleanupOperation,
   runManualCleanupPreview,
   runManualCleanupExecution,
+  verifyAndConsumeManualPreview,
   MANUAL_CLEANUP_LEASE_PATH,
+  MANUAL_CLEANUP_PREVIEWS_PATH,
 } from "../src/rtdbManualCleanup.js";
 
 const PROJECT = "demo-iq4u-admin";
@@ -289,5 +291,86 @@ testOrSkip("REQ 1 (visibility): 49h, 72h, 7d, and 30d finished review records re
       database.ref(`retentionFences/tacticsReview/${testUid}`).remove(),
       database.ref(MANUAL_CLEANUP_LEASE_PATH).remove(),
     ]);
+  }
+});
+
+
+testOrSkip("PROD-INTERNAL REPRO: >25 owners (30 users) across all 6 thresholds never throws ReferenceError stopped", async () => {
+  const now = Date.now();
+  const oldTs = now - 60 * HOUR;
+  const createdUids = [];
+  try {
+    // Production had 30 users / 31 liveBoards (>25 pageSize), triggering line 469 `stopped is not defined`.
+    const updates = {};
+    for (let i = 0; i < 30; i++) {
+      const u = uid(`owner${String(i).padStart(2, "0")}`);
+      createdUids.push(u);
+      const aid = `tac_o_${i}`;
+      updates[`users/${u}/tacticsReview/${aid}`] = makeTacticsReview({
+        attemptId: aid, ownerUid: u, completedAt: oldTs,
+      });
+    }
+    await database.ref().update(updates);
+    for (const h of [1, 5, 12, 24, 48, 72]) {
+      const preview = await runManualCleanupPreview({ database, selectedHours: h, maxPages: 25 });
+      assert.equal(preview.mode, "preview");
+      assert.equal(preview.selectedHours, h);
+      assert.ok(preview.byCategory.tacticsReview.eligible >= 30, `threshold ${h}h with 30 owners expected >=30 eligible, got ${preview.byCategory.tacticsReview.eligible}`);
+    }
+  } finally {
+    await Promise.all(createdUids.map((u) => database.ref(`users/${u}`).remove()));
+  }
+});
+
+testOrSkip("PREVIEW-GATE: missing, expired, mismatched, truncated, zero-eligible, owner-mismatch, and reused previews are rejected", async () => {
+  const now = Date.now();
+  const basePreview = {
+    createdBy: "admin_a",
+    selectedHours: 48,
+    cutoff: now - 48 * HOUR,
+    serverNow: now,
+    eligible: 10,
+    truncated: false,
+    createdAt: now,
+    expiresAt: now + 15 * 60 * 1000,
+    usedByOperationId: null,
+  };
+  const ids = [];
+  const seed = async (suffix, patch = {}) => {
+    const id = `mcp_test_${suffix}_${randomUUID().replaceAll("-", "").slice(0, 8)}`;
+    ids.push(id);
+    await database.ref(`${MANUAL_CLEANUP_PREVIEWS_PATH}/${id}`).set({ ...basePreview, previewId: id, ...patch });
+    return id;
+  };
+  try {
+    // Missing
+    assert.equal((await verifyAndConsumeManualPreview({ database, previewId: null, callerUid: "admin_a", selectedHours: 48, now })).ok, false);
+    // Not found
+    assert.equal((await verifyAndConsumeManualPreview({ database, previewId: "mcp_missing_12345678", callerUid: "admin_a", selectedHours: 48, now })).reason, "preview-not-found");
+    // Owner mismatch
+    const wrongOwner = await seed("owner");
+    assert.equal((await verifyAndConsumeManualPreview({ database, previewId: wrongOwner, callerUid: "admin_b", selectedHours: 48, now })).reason, "preview-owner-mismatch");
+    // Already used
+    const used = await seed("used", { usedByOperationId: "mco_prev" });
+    assert.equal((await verifyAndConsumeManualPreview({ database, previewId: used, callerUid: "admin_a", selectedHours: 48, now })).reason, "preview-already-used");
+    // Expired
+    const expired = await seed("exp", { expiresAt: now - 1000 });
+    assert.equal((await verifyAndConsumeManualPreview({ database, previewId: expired, callerUid: "admin_a", selectedHours: 48, now })).reason, "preview-expired");
+    // Hours mismatch
+    const mismatch = await seed("hrs", { selectedHours: 24 });
+    assert.equal((await verifyAndConsumeManualPreview({ database, previewId: mismatch, callerUid: "admin_a", selectedHours: 48, now })).reason, "preview-hours-mismatch");
+    // Truncated
+    const trunc = await seed("trunc", { truncated: true });
+    assert.equal((await verifyAndConsumeManualPreview({ database, previewId: trunc, callerUid: "admin_a", selectedHours: 48, now })).reason, "preview-truncated");
+    // Zero eligible
+    const zero = await seed("zero", { eligible: 0 });
+    assert.equal((await verifyAndConsumeManualPreview({ database, previewId: zero, callerUid: "admin_a", selectedHours: 48, now })).reason, "preview-zero-eligible");
+    // Valid preview succeeds
+    const valid = await seed("ok");
+    const okRes = await verifyAndConsumeManualPreview({ database, previewId: valid, callerUid: "admin_a", selectedHours: 48, now });
+    assert.equal(okRes.ok, true);
+    assert.equal(okRes.preview.cutoff, basePreview.cutoff);
+  } finally {
+    await Promise.all(ids.map((id) => database.ref(`${MANUAL_CLEANUP_PREVIEWS_PATH}/${id}`).remove()));
   }
 });

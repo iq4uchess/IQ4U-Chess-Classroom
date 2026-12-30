@@ -1,3 +1,4 @@
+import { HttpsError } from "firebase-functions/v2/https";
 import { db, sha256, requireRole, requireAnyRole } from "./shared.js";
 import {
   eligibleAtFromVerifiedTimestamp,
@@ -412,10 +413,10 @@ export async function discoverManualCleanupCandidates({ database = db(), now = D
       let active = true;
       while (active && pages < maxPages && remainingBudget > 0 && Date.now() - started < MANUAL_PREVIEW_EXECUTION_BUDGET_MS) {
         pages += 1;
+        let stopped = false;
         if (isTwoLevel(category)) {
           const owners = await pageChildren(database, pPath, { cursorKey: cursor, pageSize: 25, startAtCursor: false });
           const ownerExhausted = owners.length < 25;
-          let stopped = false;
           outer: for (const [ownerKey, ownerValue] of owners) {
             if (remainingBudget <= 0) { stopped = true; break; }
             if (Date.now() - started >= MANUAL_PREVIEW_EXECUTION_BUDGET_MS) { stopped = true; break; }
@@ -444,7 +445,6 @@ export async function discoverManualCleanupCandidates({ database = db(), now = D
           active = !stopped && !ownerExhausted && owners.length > 0;
         } else {
           const entries = await pageChildren(database, pPath, { cursorKey: cursor, pageSize: MANUAL_PREVIEW_PAGE_SIZE, startAtCursor: false });
-          let stopped = false;
           for (const [childId, record] of entries) {
             if (remainingBudget <= 0) { stopped = true; break; }
             if (Date.now() - started >= MANUAL_PREVIEW_EXECUTION_BUDGET_MS) { stopped = true; break; }
@@ -667,16 +667,65 @@ function formatBytes(bytes) {
 
 /* ========================= callable ========================= */
 
+export const MANUAL_CLEANUP_PREVIEWS_PATH = "manualCleanupOperations/_previews";
+export const MANUAL_CLEANUP_PREVIEW_TTL_MS = 15 * 60 * 1000;
+
+function newPreviewId() {
+  return `mcp_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
+}
+
+function toSafeHttpsError(err, fallbackMessage = "Manual cleanup request failed.") {
+  if (err instanceof HttpsError) return err;
+  const code = String(err?.code || "");
+  const msg = String(err?.message || "");
+  if (code === "unauthenticated" || msg === "unauthenticated") {
+    return new HttpsError("unauthenticated", "Authentication required.");
+  }
+  if (code === "permission-denied" || /platformAdmin|not authorized|permission/i.test(msg)) {
+    return new HttpsError("permission-denied", "Platform Admin access is required.");
+  }
+  if (/Invalid cleanup age|prohibited for manual cleanup|preview/i.test(msg)) {
+    return new HttpsError("failed-precondition", msg.slice(0, 180));
+  }
+  console.error("[manual-cleanup] safe-error", { code: code || err?.name || "error", message: msg.slice(0, 160) });
+  return new HttpsError("failed-precondition", fallbackMessage);
+}
+
 export const manualCleanupPreviewCallable = async (request) => {
-  if (!request.auth?.uid) throw new Error("unauthenticated");
-  await requireRole(request.auth.uid, "platformAdmin", request.auth.token);
-  rejectArbitraryClientPaths(request.data);
-  const { selectedHours, maxPages } = request.data || {};
-  const hours = selectedHours === undefined ? MANUAL_CLEANUP_DEFAULT_HOURS : Number(selectedHours);
-  validateManualCleanupHours(hours);
-  const safeMaxPages = Math.max(1, Math.min(MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, Number(maxPages || MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY)));
-  const preview = await runManualCleanupPreview({ database: db(), selectedHours: hours, maxPages: safeMaxPages });
-  return { ok: true, operationId: null, deleteEnabled: isManualCleanupDeleteEnabled(), ...preview };
+  try {
+    if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Authentication required.");
+    await requireRole(request.auth.uid, "platformAdmin", request.auth.token);
+    rejectArbitraryClientPaths(request.data);
+    const { selectedHours, maxPages } = request.data || {};
+    const hours = selectedHours === undefined ? MANUAL_CLEANUP_DEFAULT_HOURS : Number(selectedHours);
+    validateManualCleanupHours(hours);
+    const safeMaxPages = Math.max(1, Math.min(MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, Number(maxPages || MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY)));
+    const preview = await runManualCleanupPreview({ database: db(), selectedHours: hours, maxPages: safeMaxPages });
+    const previewId = newPreviewId();
+    const previewExpiresAt = preview.serverNow + MANUAL_CLEANUP_PREVIEW_TTL_MS;
+    await db().ref(`${MANUAL_CLEANUP_PREVIEWS_PATH}/${previewId}`).set({
+      previewId,
+      createdBy: request.auth.uid,
+      selectedHours: preview.selectedHours,
+      cutoff: preview.cutoff,
+      serverNow: preview.serverNow,
+      eligible: preview.eligible,
+      truncated: preview.truncated === true,
+      createdAt: Date.now(),
+      expiresAt: previewExpiresAt,
+      usedByOperationId: null,
+    });
+    return {
+      ok: true,
+      operationId: null,
+      previewId,
+      previewExpiresAt,
+      deleteEnabled: isManualCleanupDeleteEnabled(),
+      ...preview,
+    };
+  } catch (err) {
+    throw toSafeHttpsError(err, "Manual cleanup preview could not be completed. Please retry.");
+  }
 };
 
 /* ========================= PHASE 3 — secure execution & recovery ========================= */
@@ -709,12 +758,14 @@ function newOperationId() {
   return `mco_${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
 }
 
-export async function createManualCleanupOperation({ database = db(), createdBy, selectedHours, serverNow = getTrustedServerTime() } = {}) {
+export async function createManualCleanupOperation({ database = db(), createdBy, selectedHours, serverNow = getTrustedServerTime(), overrideCutoff = null, previewId = null } = {}) {
   validateManualCleanupHours(selectedHours);
   const operationId = newOperationId();
-  const { cutoff } = computeManualCutoff(serverNow, selectedHours);
+  const computed = computeManualCutoff(serverNow, selectedHours);
+  const cutoff = Number.isSafeInteger(overrideCutoff) && overrideCutoff > 0 ? overrideCutoff : computed.cutoff;
   const op = {
     operationId,
+    previewId: previewId || null,
     createdBy: createdBy || null,
     createdAt: serverNow,
     selectedHours: Number(selectedHours),
@@ -1041,25 +1092,74 @@ export async function listManualCleanupHistory({ database = db(), limit = 30 } =
 
 /* ========================= callables ========================= */
 
+export async function verifyAndConsumeManualPreview({ database = db(), previewId, callerUid, selectedHours, now = getTrustedServerTime() } = {}) {
+  if (!previewId || typeof previewId !== "string" || !/^mcp_[A-Za-z0-9_]{8,128}$/.test(previewId)) {
+    return { ok: false, reason: "preview-required", message: "A valid preview is required before cleanup can run." };
+  }
+  const ref = database.ref(`${MANUAL_CLEANUP_PREVIEWS_PATH}/${previewId}`);
+  const snap = await ref.get();
+  if (!snap.exists()) {
+    return { ok: false, reason: "preview-not-found", message: "Preview not found. Run a fresh preview first." };
+  }
+  const preview = snap.val();
+  if (!preview || preview.createdBy !== callerUid) {
+    return { ok: false, reason: "preview-owner-mismatch", message: "Preview does not belong to the current administrator." };
+  }
+  if (preview.usedByOperationId) {
+    return { ok: false, reason: "preview-already-used", message: "Preview was already used. Run a fresh preview first." };
+  }
+  if (!Number.isSafeInteger(preview.expiresAt) || now > preview.expiresAt) {
+    return { ok: false, reason: "preview-expired", message: "Preview has expired. Run a fresh preview first." };
+  }
+  if (Number(preview.selectedHours) !== Number(selectedHours)) {
+    return { ok: false, reason: "preview-hours-mismatch", message: "Selected age threshold changed since preview. Run a fresh preview." };
+  }
+  if (preview.truncated === true) {
+    return { ok: false, reason: "preview-truncated", message: "Preview is incomplete (truncated) and cannot authorize deletion." };
+  }
+  if (Number(preview.eligible || 0) <= 0) {
+    return { ok: false, reason: "preview-zero-eligible", message: "Preview found zero eligible records to delete." };
+  }
+  return { ok: true, preview };
+}
+
 export const manualCleanupRunCallable = async (request) => {
-  if (!request.auth?.uid) throw new Error("unauthenticated");
-  await requireRole(request.auth.uid, "platformAdmin", request.auth.token);
-  rejectArbitraryClientPaths(request.data);
-  if (!isManualCleanupDeleteEnabled()) {
-    return { ok: false, reason: "manual-cleanup-disabled" };
+  try {
+    if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Authentication required.");
+    await requireRole(request.auth.uid, "platformAdmin", request.auth.token);
+    rejectArbitraryClientPaths(request.data);
+    if (!isManualCleanupDeleteEnabled()) {
+      return { ok: false, reason: "manual-cleanup-disabled" };
+    }
+    const database = db();
+    const { selectedHours, maxPages, previewId } = request.data || {};
+    const hours = selectedHours === undefined ? MANUAL_CLEANUP_DEFAULT_HOURS : Number(selectedHours);
+    validateManualCleanupHours(hours);
+    const verified = await verifyAndConsumeManualPreview({
+      database, previewId, callerUid: request.auth.uid, selectedHours: hours, now: getTrustedServerTime(),
+    });
+    if (!verified.ok) {
+      throw new HttpsError("failed-precondition", verified.message);
+    }
+    const leaseSnap = await database.ref(MANUAL_CLEANUP_LEASE_PATH).get();
+    const leaseVal = leaseSnap.exists() ? leaseSnap.val() : null;
+    if (leaseVal?.owner && Number(leaseVal.leaseUntil || 0) > getTrustedServerTime()) {
+      return { ok: false, reason: "concurrent-cleanup-running", activeOperationId: leaseVal.operationId || null };
+    }
+    const { operationId } = await createManualCleanupOperation({
+      database,
+      createdBy: request.auth.uid,
+      selectedHours: hours,
+      serverNow: verified.preview.serverNow || getTrustedServerTime(),
+      overrideCutoff: verified.preview.cutoff,
+      previewId,
+    });
+    await database.ref(`${MANUAL_CLEANUP_PREVIEWS_PATH}/${previewId}`).update({ usedByOperationId: operationId, usedAt: Date.now() });
+    const result = await runManualCleanupExecution({ database, operationId, maxPages: Math.max(1, Math.min(MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, Number(maxPages || MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY))) });
+    return { ...result, operationId: result.operationId || operationId };
+  } catch (err) {
+    throw toSafeHttpsError(err, "Manual cleanup run could not be completed. Check operation status before retrying.");
   }
-  const database = db();
-  const leaseSnap = await database.ref(MANUAL_CLEANUP_LEASE_PATH).get();
-  const leaseVal = leaseSnap.exists() ? leaseSnap.val() : null;
-  if (leaseVal?.owner && Number(leaseVal.leaseUntil || 0) > getTrustedServerTime()) {
-    return { ok: false, reason: "concurrent-cleanup-running", activeOperationId: leaseVal.operationId || null };
-  }
-  const { selectedHours, maxPages } = request.data || {};
-  const hours = selectedHours === undefined ? MANUAL_CLEANUP_DEFAULT_HOURS : Number(selectedHours);
-  validateManualCleanupHours(hours);
-  const { operationId } = await createManualCleanupOperation({ database, createdBy: request.auth.uid, selectedHours: hours });
-  const result = await runManualCleanupExecution({ database, operationId, maxPages: Math.max(1, Math.min(MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, Number(maxPages || MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY))) });
-  return { ...result, operationId: result.operationId || operationId };
 };
 
 export const manualCleanupStatusCallable = async (request) => {

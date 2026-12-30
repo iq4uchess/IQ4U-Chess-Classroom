@@ -23,8 +23,8 @@ export async function manualCleanupPreview({ selectedHours, maxPages }) {
   return result;
 }
 
-export async function manualCleanupRun({ selectedHours, maxPages }) {
-  const result = await callManualCleanup("manualCleanupRunCallable", { selectedHours, maxPages });
+export async function manualCleanupRun({ selectedHours, previewId, maxPages }) {
+  const result = await callManualCleanup("manualCleanupRunCallable", { selectedHours, previewId, maxPages });
   if (!result || result.ok !== true) throw new Error("Manual cleanup run returned an invalid response.");
   return result;
 }

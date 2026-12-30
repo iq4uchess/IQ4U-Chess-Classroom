@@ -105,10 +105,21 @@ test("authenticated Platform Admin preview, confirm, execute, progress, history,
     const optionValues = await select.locator("option").evaluateAll((els) => els.map((e) => e.value));
     expect(optionValues).toEqual(["1", "5", "12", "24", "48", "72"]);
 
+    // Verify Clean Up Now is disabled before preview!
+    await expect(adminPage.getByTestId("manual-cleanup-run-btn")).toBeDisabled();
+
     // 3) Read-only preview at 48h
     await adminPage.getByTestId("manual-cleanup-preview-btn").click();
     await expect(adminPage.getByTestId("manual-cleanup-preview-summary")).toBeVisible({ timeout: 30000 });
     expect((await adminDb.ref(`users/${STUDENT_UID}/tacticsReview/${oldId}`).get()).exists()).toBe(true);
+
+    // Changing selected hours MUST invalidate preview and disable Clean Up Now!
+    await select.selectOption("24");
+    await expect(adminPage.getByTestId("manual-cleanup-run-btn")).toBeDisabled();
+    await select.selectOption("48");
+    await adminPage.getByTestId("manual-cleanup-preview-btn").click();
+    await expect(adminPage.getByTestId("manual-cleanup-preview-summary")).toBeVisible({ timeout: 30000 });
+    await expect(adminPage.getByTestId("manual-cleanup-run-btn")).toBeEnabled();
 
     // 4) Single confirmation flow + execute
     await adminPage.getByTestId("manual-cleanup-run-btn").click();
