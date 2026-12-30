@@ -346,3 +346,44 @@ Implement PHASE 3: add secure manual cleanup execution to `functions/src/rtdbMan
 
 ---
 End of master plan. Update this plan after every phase. Checkpoint before any interruption.
+
+
+## 22. Final Pre-Deployment Verification (2026-12-30)
+
+### Full Cleanup Capacity (Actual Deletion in One Action)
+Multi-round bounded execution in `functions/src/rtdbManualCleanup.js` (`excludeKeys`, `MANUAL_PREVIEW_MAX_CANDIDATES = 2,000` per round, `MANUAL_CLEANUP_BATCH_SIZE = 25` default, client auto-resume on `stopReason === "execution-deadline"`):
+
+| Tier | Preview | Actual Delete | Rounds | Batches | Deleted | Failed | Remaining | Protected Kept | Status |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
+| 100 | 354 ms | 1,791 ms | 2 | 1 | 100 | 0 | 1 | true | completed |
+| 500 | 141 ms | 3,492 ms | 2 | 5 | 500 | 0 | 1 | true | completed |
+| 1,000 | 93 ms | 3,766 ms | 2 | 10 | 1,000 | 0 | 1 | true | completed |
+| 5,000 | 225 ms | 11,743 ms | 4 | 50 | 5,000 | 0 | 1 | true | completed |
+| 10,000 | 444 ms | 22,596 ms | 6 | 100 | 10,000 | 0 | 1 | true | completed |
+
+### Missing Queue, Stale/Duplicate Queue, Fixed +48h Expiry
+`rtdbManualCleanupFinal.emulator.test.js` REQ 2 **PASS**: `noQueueDeleted=true`, `dupQueueDeleted=true`, `freshKept=true`, `deleted=2`, `failed=0`.
+
+### Emergency Switches (Env + Live RTDB)
+- **Live RTDB switch (`retentionConfig/emergencyDisableDeletion === true`):** Checked before execution AND before every internal batch. Verified mid-flight halt: `trippedMidFlight=true`, `ok=false`, `status=paused`, `reason=emergency-deletion-disabled`, `deleted=10`, `remaining=30` (zero redeploy required).
+- **Env var (`MANUAL_CLEANUP_DELETE_ENABLED=false`):** Fail-closed check verified by unit + emulator tests. Changing Cloud Run/Functions env vars requires a new service revision.
+
+### Manual-Only Retention Visibility (48h Filters)
+When `cleanupRtdbRetentionScheduled` is disabled, canonical records are NOT physically deleted after 48h, but four existing 48h visibility filters still hide expired finished/left games & tactics reviews:
+1. `src/utils/reviewExpiryFilter.js` (`currentlyReviewableGames`, `currentlyReviewableTactics`)
+2. `src/hooks/usePresenceState.js:102`
+3. `src/services/adminRealtime.js:155-177` (with `setTimeout` expiry timer)
+4. `functions/src/teacherViews.js:298` (removes derived `adminWatchIndex/savedGames` & `managementDirectory/savedPlayGames` projections only; canonical records preserved)
+
+Remaining automatic physical deletions (separate from scheduled 48h retention): `expireUnansweredVoiceCall`, `expireUnansweredRoomRequest`, `removeEmptyPresenceAfterDisconnect`, and approved LEFT `< 30 plies` immediate deletion.
+
+### Active Classroom Concurrency E2E
+`tests/manual-cleanup-concurrency-e2e.spec.js` **PASS** (`1/1`, `11.3s`): aggressive `1h`-threshold manual cleanup ran while 3 authenticated contexts (Desktop Student, Pixel 5 Mobile Student + reload reconnect, Platform Admin) were active. Expired `tacticsReview` deleted; active `rooms`, `savedPlayGames`, `boardAnnotations`, `boardControlsLocks`, and `studentTeachingControl` remained 100% identical before/after.
+
+### Automatic Scheduler Transition Runbook (Phase 8 — NOT yet executed)
+1. **Pause live Cloud Scheduler job** (prevents future daily triggers):
+   `gcloud scheduler jobs pause firebase-schedule-cleanupRtdbRetentionScheduled-asia-southeast1 --project=iq-4u-chess-classroom --location=asia-southeast1`
+2. **Disable scheduled deletion env var** on existing service (belt-and-suspenders, persists across retries):
+   `gcloud run services update cleanuprtdbretentionscheduled --project=iq-4u-chess-classroom --region=asia-southeast1 --update-env-vars=RTDB_RETENTION_DELETE_ENABLED=false`
+3. **Ensure manual-only persists across future deploys:** keep `RTDB_RETENTION_DELETE_ENABLED=false` in Functions environment configuration (or remove the `onSchedule` export in a future approved release after Phase 8 soak).
+4. **Emergency stop during manual cleanup (instant, zero redeploy):** set RTDB `retentionConfig/emergencyDisableDeletion` to `true`.

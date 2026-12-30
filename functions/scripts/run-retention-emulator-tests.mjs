@@ -34,6 +34,7 @@ const allFiles = [
   "test/rtdbManagement.emulator.test.js",
   "test/rtdbManagement.rules.emulator.test.js",
   "test/rtdbManualCleanup.emulator.test.js",
+  "test/rtdbManualCleanupFinal.emulator.test.js",
   "test/localGameSessions.emulator.test.js",
   "test/authorization.emulator.test.js",
   "test/retentionRedesign.emulator.test.js"
@@ -58,14 +59,15 @@ console.log(`Node ${process.versions.node}; project ${DEMO_PROJECT}; RTDB namesp
 for (const file of files) {
   console.log(`\n=== ${file} ===`);
   const suiteEnv = { ...env };
+  const isHeavyCapSuite = file.endsWith("rtdbManualCleanupFinal.emulator.test.js");
   const nodeArgs = ["--test", ...(testNamePattern ? ["--test-name-pattern", testNamePattern] : []),
-    "--test-concurrency=1", "--test-force-exit", "--test-timeout=45000", file];
+    "--test-concurrency=1", "--test-force-exit", `--test-timeout=${isHeavyCapSuite ? 240000 : 45000}`, file];
   const result = spawnSync(process.execPath, nodeArgs, {
     cwd: fileURLToPath(new URL("../", import.meta.url)),
     encoding: "utf8",
     env: suiteEnv,
     maxBuffer: 8 * 1024 * 1024,
-    timeout: 90_000
+    timeout: isHeavyCapSuite ? 300_000 : 90_000
   });
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);

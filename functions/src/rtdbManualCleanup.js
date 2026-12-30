@@ -9,6 +9,7 @@ import {
   expiryQueueEntryFor,
   roomLifecycleActivityAt,
   roomLifecycleExpiryAt,
+  isRetentionEmergencyDisabled,
 } from "./rtdbRetention.js";
 import {
   isBoundedSavedPlayGame, isBoundedTacticsReview, isBoundedPlayInvitation, isBoundedChallenge,
@@ -350,7 +351,7 @@ function dedupeKey(category, ownerUid, identity) {
 }
 
 /** Hybrid candidate discovery: expiry queue + bounded canonical record scan. */
-export async function discoverManualCleanupCandidates({ database = db(), now = Date.now(), cutoff, selectedHours, maxPages = MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY } = {}) {
+export async function discoverManualCleanupCandidates({ database = db(), now = Date.now(), cutoff, selectedHours, maxPages = MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, excludeKeys = null } = {}) {
   const started = Date.now();
   const categories = {};
   let totalInspected = 0;
@@ -360,7 +361,7 @@ export async function discoverManualCleanupCandidates({ database = db(), now = D
 
   for (const category of MANUAL_CLEANUP_CATEGORIES) {
     const catResult = { inspected: 0, candidates: [], truncated: false, staleQueue: 0 };
-    const seen = new Set();
+    const seen = new Set(excludeKeys || []);
 
     // 1) Expiry queue entries (bounded, indexed by expiresAt) — hydrate from canonical path and dedupe.
     try {
@@ -746,10 +747,13 @@ async function deleteManualCandidate({ database, item, now, manualCutoff, deadli
   }
 }
 
-/** Execute one bounded batch of a manual cleanup operation. Returns progress. */
-export async function runManualCleanupExecution({ database = db(), operationId, now = getTrustedServerTime(), maxPages = MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, deadlineMs = MANUAL_CLEANUP_EXECUTION_BUDGET_MS, deleteEnabled = undefined } = {}) {
+/** Execute bounded multi-round manual cleanup until all eligible records are drained or budget/switch stops it. */
+export async function runManualCleanupExecution({ database = db(), operationId, now = getTrustedServerTime(), maxPages = MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, deadlineMs = MANUAL_CLEANUP_EXECUTION_BUDGET_MS, deleteEnabled = undefined, batchSize = MANUAL_CLEANUP_BATCH_SIZE, maxRounds = 100 } = {}) {
   if (!isManualCleanupDeleteEnabled(deleteEnabled)) {
     return { ok: false, operationId: operationId || null, reason: "manual-cleanup-disabled" };
+  }
+  if (await isRetentionEmergencyDisabled({ database })) {
+    return { ok: false, operationId: operationId || null, reason: "emergency-deletion-disabled" };
   }
   if (!operationId || typeof operationId !== "string") return { ok: false, reason: "invalid-operation-id" };
   const opSnap = await database.ref(`${MANUAL_CLEANUP_OPERATION_PATH}/${operationId}`).get();
@@ -769,121 +773,161 @@ export async function runManualCleanupExecution({ database = db(), operationId, 
   try {
     await updateOperation({ database, operationId, patch: { status: "running", "progress/startedAt": op.progress?.startedAt || now } });
 
-    // Discover + evaluate candidates (bounded).
-    const discovery = await discoverManualCleanupCandidates({ database, now, cutoff: manualCutoff, selectedHours, maxPages });
-    const evaluation = await evaluateManualCleanupCandidates({ database, now, cutoff: manualCutoff, selectedHours, candidates: discovery.candidates });
-
-    const eligibleItems = evaluation.results.filter((r) => r.eligible);
-
-    // Initialize progress.
     const progress = op.progress || {};
     const byCategory = op.byCategory || {};
-    if (!progress.totalEligible) progress.totalEligible = eligibleItems.length;
-    else progress.totalEligible = Math.max(progress.totalEligible, eligibleItems.length);
-    for (const item of eligibleItems) {
-      const cs = byCategory[item.category] || (byCategory[item.category] = { eligible: 0, deleted: 0, protected: 0, skipped: 0, failed: 0 });
-      cs.eligible = (cs.eligible || 0) + 1;
-    }
-
+    let totalEligibleSeen = Number(progress.totalEligible || 0);
     let processed = Number(progress.processed || 0);
     let deleted = Number(progress.deleted || 0);
     let protectedCount = Number(progress.protected || 0);
     let skipped = Number(progress.skipped || 0);
     let failed = Number(progress.failed || 0);
-
-    // Process in bounded batches.
-    let batchIndex = 0;
-    let currentCategory = null;
+    let totalInspected = 0;
+    let totalEstimatedBytes = 0;
+    let batchCount = Number(progress.batches || 0);
+    let roundCount = 0;
+    let currentCategory = progress.currentCategory || null;
     let interrupted = false;
-    // Track which candidate indices already processed (by identity) for idempotency on resume.
-    const processedKeys = new Set();
+    let emergencyStopped = false;
+    let emergencyReason = null;
+    let lastTruncated = false;
+    let stopReason = null;
 
-    for (let i = 0; i < eligibleItems.length; i += MANUAL_CLEANUP_BATCH_SIZE) {
-      if (Date.now() >= deadlineAt) { interrupted = true; break; }
-      const batch = eligibleItems.slice(i, i + MANUAL_CLEANUP_BATCH_SIZE);
-      const outcomes = await Promise.allSettled(batch.map((item) => deleteManualCandidate({ database, item, now, manualCutoff, deadlineAt })));
-      batch.forEach((item, idx) => {
-        const category = item.category;
-        const catStats = byCategory[category] || (byCategory[category] = { eligible: 0, deleted: 0, protected: 0, skipped: 0, failed: 0 });
-        if (catStats.eligible === 0) {
-          // set eligible count lazily
+    // Keys that already evaluated as protected/skipped/failed in earlier rounds are excluded so
+    // forward progress always reaches remaining eligible records past any 2,000-record round cap.
+    const excludeKeys = new Set();
+
+    while (roundCount < maxRounds) {
+      if (Date.now() >= deadlineAt) { interrupted = true; stopReason = "execution-deadline"; break; }
+      if (!isManualCleanupDeleteEnabled(deleteEnabled)) {
+        emergencyStopped = true; emergencyReason = "manual-cleanup-disabled"; stopReason = emergencyReason; break;
+      }
+      if (await isRetentionEmergencyDisabled({ database })) {
+        emergencyStopped = true; emergencyReason = "emergency-deletion-disabled"; stopReason = emergencyReason; break;
+      }
+
+      roundCount += 1;
+      const discovery = await discoverManualCleanupCandidates({ database, now, cutoff: manualCutoff, selectedHours, maxPages, excludeKeys });
+      const evaluation = await evaluateManualCleanupCandidates({ database, now, cutoff: manualCutoff, selectedHours, candidates: discovery.candidates });
+      totalInspected += discovery.inspected;
+      totalEstimatedBytes += evaluation.estimatedBytes;
+      lastTruncated = discovery.truncated;
+
+      // Record non-eligible keys so subsequent rounds move past them instead of re-reading them.
+      for (const r of evaluation.results) {
+        if (!r.eligible) {
+          excludeKeys.add(dedupeKey(r.category, r.ownerUid, r.identity));
         }
-        const outcome = outcomes[idx];
-        const result = outcome.status === "fulfilled" ? outcome.value : null;
-        processed += 1;
-        currentCategory = category;
-        if (outcome.status === "rejected") {
-          failed += 1; catStats.failed += 1;
-        } else if (result?.deleted) {
-          deleted += 1; catStats.deleted += 1;
-        } else if (result?.alreadyAbsent) {
-          deleted += 1; catStats.deleted += 1;
-        } else if (result?.reason === "not-eligible" || result?.protected) {
-          protectedCount += 1; catStats.protected += 1;
-        } else {
-          skipped += 1; catStats.skipped += 1;
-          if (result?.reason && result.reason.startsWith("error:")) failed += 0;
+      }
+
+      const eligibleItems = evaluation.results.filter((r) => r.eligible);
+      if (!eligibleItems.length) {
+        if (!discovery.truncated && !discovery.budgetExhausted) break;
+        // Truncated with 0 eligible in this slice (e.g. >2000 protected skipped ahead): continue next round
+        continue;
+      }
+
+      totalEligibleSeen += eligibleItems.length;
+      for (const item of eligibleItems) {
+        const cs = byCategory[item.category] || (byCategory[item.category] = { eligible: 0, deleted: 0, protected: 0, skipped: 0, failed: 0 });
+        cs.eligible = (cs.eligible || 0) + 1;
+      }
+
+      let roundDeleted = 0;
+      const effectiveBatchSize = Math.max(1, Math.min(100, Number(batchSize || MANUAL_CLEANUP_BATCH_SIZE)));
+      for (let i = 0; i < eligibleItems.length; i += effectiveBatchSize) {
+        if (Date.now() >= deadlineAt) { interrupted = true; stopReason = "execution-deadline"; break; }
+        if (!isManualCleanupDeleteEnabled(deleteEnabled)) {
+          emergencyStopped = true; emergencyReason = "manual-cleanup-disabled"; stopReason = emergencyReason; break;
         }
-        if (result?.reason && result.reason.startsWith("error:")) {
-          failed += 1; catStats.failed = (catStats.failed || 0) + 1;
-          // avoid double counting: revert the skipped increment
-          skipped = Math.max(0, skipped - 1);
-          catStats.skipped = Math.max(0, (catStats.skipped || 0) - 1);
+        if (await isRetentionEmergencyDisabled({ database })) {
+          emergencyStopped = true; emergencyReason = "emergency-deletion-disabled"; stopReason = emergencyReason; break;
         }
-      });
-      batchIndex += 1;
-      // Checkpoint progress.
-      await updateOperation({ database, operationId, patch: {
-        "progress/processed": processed,
-        "progress/deleted": deleted,
-        "progress/protected": protectedCount,
-        "progress/skipped": skipped,
-        "progress/failed": failed,
-        "progress/currentCategory": currentCategory,
-        byCategory,
-        truncated: discovery.truncated,
-        budgetExhausted: discovery.budgetExhausted || interrupted,
-      } });
+        const batch = eligibleItems.slice(i, i + effectiveBatchSize);
+        const outcomes = await Promise.allSettled(batch.map((item) => deleteManualCandidate({ database, item, now, manualCutoff, deadlineAt })));
+        batch.forEach((item, idx) => {
+          const category = item.category;
+          const catStats = byCategory[category] || (byCategory[category] = { eligible: 0, deleted: 0, protected: 0, skipped: 0, failed: 0 });
+          const outcome = outcomes[idx];
+          const result = outcome.status === "fulfilled" ? outcome.value : null;
+          processed += 1;
+          currentCategory = category;
+          const dKey = dedupeKey(category, item.ownerUid, item.identity);
+          if (outcome.status === "rejected") {
+            failed += 1; catStats.failed += 1; excludeKeys.add(dKey);
+          } else if (result?.deleted || result?.alreadyAbsent) {
+            deleted += 1; catStats.deleted += 1; roundDeleted += 1;
+          } else if (result?.reason === "not-eligible" || result?.protected) {
+            protectedCount += 1; catStats.protected += 1; excludeKeys.add(dKey);
+          } else if (result?.reason && result.reason.startsWith("error:")) {
+            failed += 1; catStats.failed += 1; excludeKeys.add(dKey);
+          } else {
+            skipped += 1; catStats.skipped += 1; excludeKeys.add(dKey);
+          }
+        });
+        batchCount += 1;
+        await updateOperation({ database, operationId, patch: {
+          "progress/processed": processed,
+          "progress/deleted": deleted,
+          "progress/protected": protectedCount,
+          "progress/skipped": skipped,
+          "progress/failed": failed,
+          "progress/batches": batchCount,
+          "progress/rounds": roundCount,
+          "progress/totalEligible": totalEligibleSeen,
+          "progress/currentCategory": currentCategory,
+          byCategory,
+          truncated: discovery.truncated,
+          budgetExhausted: discovery.budgetExhausted || interrupted || emergencyStopped,
+        } });
+      }
+
+      if (interrupted || emergencyStopped) break;
+      if (roundDeleted === 0 && !discovery.truncated && !discovery.budgetExhausted) break;
     }
 
-    const completed = !interrupted && processed >= eligibleItems.length;
-    const finalStatus = interrupted
+    const finalStatus = emergencyStopped
       ? "paused"
-      : (failed > 0 || discovery.truncated)
-        ? "partially_completed"
-        : completed
-          ? "completed"
-          : "paused";
+      : interrupted
+        ? "paused"
+        : (failed > 0 || (lastTruncated && roundCount >= maxRounds))
+          ? "partially_completed"
+          : "completed";
     const completedAt = (finalStatus === "completed" || finalStatus === "partially_completed") ? Date.now() : null;
     await updateOperation({ database, operationId, patch: {
       status: finalStatus,
       "progress/completedAt": completedAt,
-      "progress/totalEligible": progress.totalEligible,
-      cursor: discovery.truncated ? null : null,
-      lastError: null,
+      "progress/totalEligible": totalEligibleSeen,
+      "progress/batches": batchCount,
+      "progress/rounds": roundCount,
+      cursor: null,
+      lastError: emergencyStopped ? emergencyReason : null,
     } });
 
     // Record in compact cleanup history (latest 30 summaries, no deleted student data).
     await recordCleanupHistory({ database, operationId, op: { ...op, selectedHours, cutoff: manualCutoff }, summary: {
-      selectedHours, cutoff: manualCutoff, startedAt: startedAt, completedAt: completedAt || Date.now(),
-      inspected: discovery.inspected, eligible: progress.totalEligible, deleted, protected: protectedCount,
-      skipped, failed, truncated: discovery.truncated || interrupted, byCategory,
-      estimatedReclaimableBytes: evaluation.estimatedBytes,
+      selectedHours, cutoff: manualCutoff, startedAt, completedAt: completedAt || Date.now(),
+      inspected: totalInspected, eligible: totalEligibleSeen, deleted, protected: protectedCount,
+      skipped, failed, truncated: interrupted || emergencyStopped || (lastTruncated && roundCount >= maxRounds), byCategory,
+      estimatedReclaimableBytes: totalEstimatedBytes,
       status: finalStatus,
     } });
 
     return {
-      ok: true,
+      ok: !emergencyStopped,
+      ...(emergencyStopped ? { reason: emergencyReason } : {}),
       operationId,
       status: finalStatus,
+      stopReason,
       selectedHours,
       cutoff: manualCutoff,
       startedAt,
       completedAt,
       elapsedMs: Date.now() - startedAt,
-      estimatedReclaimableBytes: evaluation.estimatedBytes,
+      estimatedReclaimableBytes: totalEstimatedBytes,
+      rounds: roundCount,
+      batches: batchCount,
       byCategory,
-      progress: { totalEligible: progress.totalEligible, processed, deleted, protected: protectedCount, skipped, failed, currentCategory },
+      progress: { totalEligible: totalEligibleSeen, processed, deleted, protected: protectedCount, skipped, failed, batches: batchCount, rounds: roundCount, currentCategory },
     };
   } catch (err) {
     await updateOperation({ database, operationId, patch: { status: "failed", lastError: String(err?.message || err).slice(0, 256) } }).catch(() => {});

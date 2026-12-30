@@ -78,9 +78,17 @@ export default function ManualCleanupSection({ parentBusy = false, onMessage }) 
     setStatusMsg("Starting manual cleanup...");
     setOpResult({ status: "running", progress: { totalEligible: preview?.eligible ?? 0, processed: 0, deleted: 0, protected: 0, skipped: 0, failed: 0 } });
     try {
-      const r = await manualCleanupRun({ selectedHours: cleanupHours, maxPages: 25 });
+      let r = await manualCleanupRun({ selectedHours: cleanupHours, maxPages: 25 });
       setOperationId(r.operationId || null);
       setOpResult(r);
+      // Automatically continue bounded server invocations until drained so one click cleans all eligible records.
+      let autoRounds = 0;
+      while (r?.operationId && r?.status === "paused" && r?.stopReason === "execution-deadline" && autoRounds < 20) {
+        autoRounds += 1;
+        setStatusMsg(`Continuing cleanup (pass ${autoRounds + 1})... deleted ${r.progress?.deleted ?? 0} so far.`);
+        r = await manualCleanupResume({ operationId: r.operationId, maxPages: 25 });
+        setOpResult(r);
+      }
       setStatusMsg(`Cleanup ${statusLabel(r.status)}: deleted ${r.progress?.deleted ?? 0}, failed ${r.progress?.failed ?? 0}.`);
     } catch (e) {
       setOpResult({ status: "failed", reason: e?.message || "Cleanup run failed." });

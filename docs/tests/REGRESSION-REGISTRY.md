@@ -2,7 +2,7 @@ Module: Tests
 Document: Permanent Regression Registry
 Version: 1.5
 Last Updated: 2026-12-30
-Last Verified: 2026-12-30 (Node v22.23.4 full combined Phase 6 run phase6-2026-12-30T11-36-39.800Z-2616 — 11 groups green, 0 failed, 0 skipped; 15/15 pillars green; manual cleanup unit 9/9, emulator+perf 5/5 (100–10,000 records), authenticated Admin/Student browser E2E 1/1)
+Last Verified: 2026-12-30 (Node v22.23.4 full combined Phase 6 run phase6-2026-12-30T11-36-39.800Z-2616 — 11 groups green, 0 failed, 0 skipped; 15/15 pillars green; final pre-deploy suite rtdbManualCleanupFinal.emulator.test.js 3/3 (actual deletion 100=1.79s, 500=3.49s, 1000=3.77s, 5000=11.74s, 10000=22.60s, missing/dup queue, live mid-flight emergency switch); manual-cleanup-concurrency-e2e.spec.js 1/1 (11.3s))
 Verified Against: Phase 6 runner, authenticated browser E2E, isolated Auth/RTDB/Functions emulators, and current tests
 Lifecycle: Current
 Priority: 1
