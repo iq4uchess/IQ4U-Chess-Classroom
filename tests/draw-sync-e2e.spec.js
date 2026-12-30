@@ -176,6 +176,14 @@ async function selectWatchOption(page, watchValue, timeoutMs = 20_000) {
   const option = page.locator(`#watch-options-0 [data-watch-value="${watchValue}"]`);
   await expect(option).toBeVisible({ timeout: timeoutMs });
   await option.click();
+  if (watchValue.startsWith("student:")) {
+    const studentUid = watchValue.slice("student:".length);
+    await waitForRtdb(
+      adminDb.ref(`authorization/teacherStudentPairs/${TEACHER_UID}/${studentUid}/watch`),
+      (w) => w && w.enabled === true && Number(w.leaseUntil || 0) > Date.now(),
+      timeoutMs
+    );
+  }
 }
 
 async function clearWatchSelection(page) {
@@ -221,11 +229,11 @@ test("Admin -> Student arrow/circle drawing synchronization", async ({ browser }
           (val) => val && Array.isArray(val.shapes) && val.shapes.some((s) => s.orig === sq && s.brush === "green"),
           10_000
         );
-        const studentHasCircle = await studentPage.evaluate(() => {
-          // Chessground renders circles as <circle> elements (no data-orig attr)
-          const circles = document.querySelectorAll("circle");
-          return circles.length > 0;
-        });
+        const studentHasCircle = await studentPage.waitForFunction(
+          () => document.querySelectorAll("circle").length > 0,
+          undefined,
+          { timeout: 5_000 }
+        ).then(() => true, () => false);
         results.push({ op: i + 1, type: "circle", pass: studentHasCircle, latencyMs: Date.now() - start });
       } catch (e) {
         results.push({ op: i + 1, type: "circle", pass: false, error: String(e) });
@@ -244,10 +252,11 @@ test("Admin -> Student arrow/circle drawing synchronization", async ({ browser }
           (val) => val && Array.isArray(val.shapes) && val.shapes.some((s) => s.orig === uci.slice(0, 2) && s.dest === uci.slice(2, 4)),
           10_000
         );
-        const studentHasArrow = await studentPage.evaluate((expected) => {
-          // Chessground renders arrows as <line> elements (no data-orig/dest attr)
-          return document.querySelectorAll("line").length >= expected;
-        }, i + 1);
+        const studentHasArrow = await studentPage.waitForFunction(
+          (expected) => document.querySelectorAll("line").length >= expected,
+          i + 1,
+          { timeout: 5_000 }
+        ).then(() => true, () => false);
         results.push({ op: i + 1, type: "arrow", pass: studentHasArrow, latencyMs: Date.now() - start });
       } catch (e) {
         results.push({ op: i + 1, type: "arrow", pass: false, error: String(e) });
