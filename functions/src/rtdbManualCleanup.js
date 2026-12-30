@@ -691,21 +691,45 @@ function toSafeHttpsError(err, fallbackMessage = "Manual cleanup request failed.
   return new HttpsError("failed-precondition", fallbackMessage);
 }
 
-export const manualCleanupPreviewCallable = async (request) => {
+async function pruneExpiredManualPreviews(database, now, invalidateCallerUid = null) {
   try {
-    if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Authentication required.");
-    await requireRole(request.auth.uid, "platformAdmin", request.auth.token);
+    const snap = await database.ref(MANUAL_CLEANUP_PREVIEWS_PATH).get();
+    if (!snap.exists()) return;
+    const updates = {};
+    let removed = 0;
+    snap.forEach((child) => {
+      if (removed >= 200) return;
+      const val = child.val();
+      const expired = !val || !Number.isSafeInteger(val.expiresAt) || now > val.expiresAt;
+      const staleCallerUnused = invalidateCallerUid && val.createdBy === invalidateCallerUid && !val.usedByOperationId;
+      if (expired || staleCallerUnused) {
+        updates[child.key] = null;
+        removed += 1;
+      }
+    });
+    if (Object.keys(updates).length) {
+      await database.ref(MANUAL_CLEANUP_PREVIEWS_PATH).update(updates);
+    }
+  } catch { /* best-effort bounded pruning */ }
+}
+
+export const manualCleanupPreviewCallable = async (request) => {
+  const callerUid = request.auth?.uid || null;
+  try {
+    if (!callerUid) throw new HttpsError("unauthenticated", "Authentication required.");
+    await requireRole(callerUid, "platformAdmin", request.auth.token);
     rejectArbitraryClientPaths(request.data);
     const { selectedHours, maxPages } = request.data || {};
     const hours = selectedHours === undefined ? MANUAL_CLEANUP_DEFAULT_HOURS : Number(selectedHours);
     validateManualCleanupHours(hours);
     const safeMaxPages = Math.max(1, Math.min(MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, Number(maxPages || MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY)));
     const preview = await runManualCleanupPreview({ database: db(), selectedHours: hours, maxPages: safeMaxPages });
+    await pruneExpiredManualPreviews(db(), preview.serverNow, callerUid);
     const previewId = newPreviewId();
     const previewExpiresAt = preview.serverNow + MANUAL_CLEANUP_PREVIEW_TTL_MS;
     await db().ref(`${MANUAL_CLEANUP_PREVIEWS_PATH}/${previewId}`).set({
       previewId,
-      createdBy: request.auth.uid,
+      createdBy: callerUid,
       selectedHours: preview.selectedHours,
       cutoff: preview.cutoff,
       serverNow: preview.serverNow,
@@ -724,6 +748,8 @@ export const manualCleanupPreviewCallable = async (request) => {
       ...preview,
     };
   } catch (err) {
+    // A failed replacement preview must invalidate any earlier unused preview owned by this caller.
+    if (callerUid) await pruneExpiredManualPreviews(db(), Date.now(), callerUid);
     throw toSafeHttpsError(err, "Manual cleanup preview could not be completed. Please retry.");
   }
 };
@@ -1092,7 +1118,7 @@ export async function listManualCleanupHistory({ database = db(), limit = 30 } =
 
 /* ========================= callables ========================= */
 
-export async function verifyAndConsumeManualPreview({ database = db(), previewId, callerUid, selectedHours, now = getTrustedServerTime() } = {}) {
+export async function verifyAndConsumeManualPreview({ database = db(), previewId, callerUid, selectedHours, now = getTrustedServerTime(), claimForOperationId = null } = {}) {
   if (!previewId || typeof previewId !== "string" || !/^mcp_[A-Za-z0-9_]{8,128}$/.test(previewId)) {
     return { ok: false, reason: "preview-required", message: "A valid preview is required before cleanup can run." };
   }
@@ -1120,6 +1146,21 @@ export async function verifyAndConsumeManualPreview({ database = db(), previewId
   if (Number(preview.eligible || 0) <= 0) {
     return { ok: false, reason: "preview-zero-eligible", message: "Preview found zero eligible records to delete." };
   }
+  if (claimForOperationId) {
+    // Atomic single-use claim prevents concurrent requests from reusing one preview token.
+    const tx = await ref.transaction((current) => {
+      if (!current || current.createdBy !== callerUid) return;
+      if (current.usedByOperationId) return;
+      if (!Number.isSafeInteger(current.expiresAt) || now > current.expiresAt) return;
+      if (Number(current.selectedHours) !== Number(selectedHours)) return;
+      if (current.truncated === true || Number(current.eligible || 0) <= 0) return;
+      return { ...current, usedByOperationId: claimForOperationId, usedAt: now };
+    }, undefined, false);
+    if (!tx.committed) {
+      return { ok: false, reason: "preview-already-used", message: "Preview was already used by another request. Run a fresh preview." };
+    }
+    return { ok: true, preview: tx.snapshot.val() };
+  }
   return { ok: true, preview };
 }
 
@@ -1135,28 +1176,48 @@ export const manualCleanupRunCallable = async (request) => {
     const { selectedHours, maxPages, previewId } = request.data || {};
     const hours = selectedHours === undefined ? MANUAL_CLEANUP_DEFAULT_HOURS : Number(selectedHours);
     validateManualCleanupHours(hours);
-    const verified = await verifyAndConsumeManualPreview({
-      database, previewId, callerUid: request.auth.uid, selectedHours: hours, now: getTrustedServerTime(),
-    });
-    if (!verified.ok) {
-      throw new HttpsError("failed-precondition", verified.message);
-    }
     const leaseSnap = await database.ref(MANUAL_CLEANUP_LEASE_PATH).get();
     const leaseVal = leaseSnap.exists() ? leaseSnap.val() : null;
     if (leaseVal?.owner && Number(leaseVal.leaseUntil || 0) > getTrustedServerTime()) {
       return { ok: false, reason: "concurrent-cleanup-running", activeOperationId: leaseVal.operationId || null };
     }
-    const { operationId } = await createManualCleanupOperation({
+    const reservedOperationId = newOperationId();
+    const verified = await verifyAndConsumeManualPreview({
       database,
-      createdBy: request.auth.uid,
-      selectedHours: hours,
-      serverNow: verified.preview.serverNow || getTrustedServerTime(),
-      overrideCutoff: verified.preview.cutoff,
       previewId,
+      callerUid: request.auth.uid,
+      selectedHours: hours,
+      now: getTrustedServerTime(),
+      claimForOperationId: reservedOperationId,
     });
-    await database.ref(`${MANUAL_CLEANUP_PREVIEWS_PATH}/${previewId}`).update({ usedByOperationId: operationId, usedAt: Date.now() });
-    const result = await runManualCleanupExecution({ database, operationId, maxPages: Math.max(1, Math.min(MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, Number(maxPages || MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY))) });
-    return { ...result, operationId: result.operationId || operationId };
+    if (!verified.ok) {
+      throw new HttpsError("failed-precondition", verified.message);
+    }
+    const op = {
+      operationId: reservedOperationId,
+      previewId,
+      createdBy: request.auth.uid,
+      createdAt: getTrustedServerTime(),
+      selectedHours: Number(hours),
+      cutoff: verified.preview.cutoff,
+      serverNow: verified.preview.serverNow || getTrustedServerTime(),
+      status: "pending",
+      leaseUntil: 0,
+      owner: null,
+      progress: {
+        totalEligible: 0, processed: 0, deleted: 0, protected: 0, skipped: 0, failed: 0,
+        currentCategory: null, startedAt: null, completedAt: null,
+      },
+      byCategory: {},
+      cursor: null,
+      truncated: false,
+      budgetExhausted: false,
+      lastError: null,
+      manualCutoff: verified.preview.cutoff,
+    };
+    await database.ref(`${MANUAL_CLEANUP_OPERATION_PATH}/${reservedOperationId}`).set(op);
+    const result = await runManualCleanupExecution({ database, operationId: reservedOperationId, maxPages: Math.max(1, Math.min(MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, Number(maxPages || MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY))) });
+    return { ...result, operationId: result.operationId || reservedOperationId };
   } catch (err) {
     throw toSafeHttpsError(err, "Manual cleanup run could not be completed. Check operation status before retrying.");
   }
@@ -1171,16 +1232,25 @@ export const manualCleanupStatusCallable = async (request) => {
 };
 
 export const manualCleanupResumeCallable = async (request) => {
-  if (!request.auth?.uid) throw new Error("unauthenticated");
-  await requireRole(request.auth.uid, "platformAdmin", request.auth.token);
-  rejectArbitraryClientPaths(request.data);
-  if (!isManualCleanupDeleteEnabled()) {
-    return { ok: false, reason: "manual-cleanup-disabled" };
+  try {
+    if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Authentication required.");
+    await requireRole(request.auth.uid, "platformAdmin", request.auth.token);
+    rejectArbitraryClientPaths(request.data);
+    if (!isManualCleanupDeleteEnabled()) {
+      return { ok: false, reason: "manual-cleanup-disabled" };
+    }
+    const { operationId, maxPages } = request.data || {};
+    if (!operationId) return { ok: false, reason: "missing-operation-id" };
+    const opSnap = await db().ref(`${MANUAL_CLEANUP_OPERATION_PATH}/${operationId}`).get();
+    if (!opSnap.exists()) return { ok: false, reason: "operation-not-found" };
+    if (!opSnap.val()?.previewId) {
+      throw new HttpsError("failed-precondition", "Cannot resume an operation that was not authorized by a valid preview.");
+    }
+    const result = await runManualCleanupExecution({ database: db(), operationId, maxPages: Math.max(1, Math.min(MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, Number(maxPages || MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY))) });
+    return { ...result, operationId: result.operationId || operationId };
+  } catch (err) {
+    throw toSafeHttpsError(err, "Manual cleanup resume could not be completed.");
   }
-  const { operationId, maxPages } = request.data || {};
-  if (!operationId) return { ok: false, reason: "missing-operation-id" };
-  const result = await runManualCleanupExecution({ database: db(), operationId, maxPages: Math.max(1, Math.min(MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, Number(maxPages || MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY))) });
-  return { ...result, operationId: result.operationId || operationId };
 };
 
 export const manualCleanupHistoryCallable = async (request) => {

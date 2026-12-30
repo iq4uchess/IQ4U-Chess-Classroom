@@ -378,3 +378,61 @@ testOrSkip("PREVIEW-GATE: missing, expired, mismatched, truncated, zero-eligible
     await Promise.all(ids.map((id) => database.ref(`${MANUAL_CLEANUP_PREVIEWS_PATH}/${id}`).remove()));
   }
 });
+
+
+testOrSkip("PAGINATION BOUNDARIES: 24, 25, 26, 50, 51, and 100 owners yield exact counts with zero missing or duplicate records", async () => {
+  const now = Date.now();
+  const oldTs = now - 60 * HOUR;
+  for (const ownerCount of [24, 25, 26, 50, 51, 100]) {
+    const createdUids = [];
+    try {
+      const updates = {};
+      for (let i = 0; i < ownerCount; i++) {
+        const u = uid(`pg${ownerCount}_${String(i).padStart(3, "0")}`);
+        createdUids.push(u);
+        const aid = `tac_pg_${ownerCount}_${i}`;
+        updates[`users/${u}/tacticsReview/${aid}`] = makeTacticsReview({
+          attemptId: aid, ownerUid: u, completedAt: oldTs,
+        });
+      }
+      await database.ref().update(updates);
+      const preview = await runManualCleanupPreview({ database, selectedHours: 48, maxPages: 25 });
+      assert.equal(preview.mode, "preview");
+      assert.equal(preview.truncated, false, `ownerCount=${ownerCount} must not truncate`);
+      assert.equal(preview.byCategory.tacticsReview.eligible, ownerCount, `ownerCount=${ownerCount} expected exact ${ownerCount} eligible (no missing, no dupes), got ${preview.byCategory.tacticsReview.eligible}`);
+      assert.equal(preview.byCategory.tacticsReview.discovered, ownerCount, `ownerCount=${ownerCount} expected exact ${ownerCount} discovered, got ${preview.byCategory.tacticsReview.discovered}`);
+    } finally {
+      await Promise.all(createdUids.map((u) => database.ref(`users/${u}`).remove()));
+    }
+  }
+});
+
+testOrSkip("PREVIEW-TOKEN CONCURRENCY: atomic claim prevents two concurrent requests from reusing one preview token", async () => {
+  const now = Date.now();
+  const tokenId = `mcp_conc_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+  await database.ref(`${MANUAL_CLEANUP_PREVIEWS_PATH}/${tokenId}`).set({
+    previewId: tokenId,
+    createdBy: "admin_conc",
+    selectedHours: 48,
+    cutoff: now - 48 * HOUR,
+    serverNow: now,
+    eligible: 5,
+    truncated: false,
+    createdAt: now,
+    expiresAt: now + 15 * 60 * 1000,
+    usedByOperationId: null,
+  });
+  try {
+    const [r1, r2] = await Promise.all([
+      verifyAndConsumeManualPreview({ database, previewId: tokenId, callerUid: "admin_conc", selectedHours: 48, now, claimForOperationId: "mco_req_1" }),
+      verifyAndConsumeManualPreview({ database, previewId: tokenId, callerUid: "admin_conc", selectedHours: 48, now, claimForOperationId: "mco_req_2" }),
+    ]);
+    const wins = [r1, r2].filter((r) => r.ok === true);
+    const losses = [r1, r2].filter((r) => r.ok === false);
+    assert.equal(wins.length, 1, "exactly one concurrent request may claim the preview token");
+    assert.equal(losses.length, 1, "the second concurrent request must be rejected");
+    assert.equal(losses[0].reason, "preview-already-used");
+  } finally {
+    await database.ref(`${MANUAL_CLEANUP_PREVIEWS_PATH}/${tokenId}`).remove();
+  }
+});
