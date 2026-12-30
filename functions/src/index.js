@@ -44,6 +44,11 @@ initializeApp(adminInitializationOptions);
 const localOptions = {
   region: "asia-southeast1"
 };
+// Long-running manual cleanup callables allow 240s internal budget + 60s checkpoint/response margin.
+const manualCleanupLongOptions = {
+  region: "asia-southeast1",
+  timeoutSeconds: 300
+};
 
 export const onPasswordAccountCreated = functionsV1.region(localOptions.region).auth.user().onCreate(async (user) => {
   // This stays off by default. Enable only after Firebase Auth self-registration
@@ -57,10 +62,10 @@ export { cleanupRtdbRetentionScheduled };
 export { queueInvitationLifecycle, queueChallengeLifecycle, queueLocalGameLifecycle, queueSavedGameLifecycle,
   queueRoomRetirementLifecycle, queueRoomActivityLifecycle, queueRoomLinkExpiry, expireUnansweredVoiceCall,
   expireUnansweredRoomRequest };
-export const manualCleanupPreviewCallable = onCall(localOptions, async (request) => manualCleanupPreviewHandler(request));
-export const manualCleanupRunCallable = onCall(localOptions, async (request) => manualCleanupRunHandler(request));
+export const manualCleanupPreviewCallable = onCall(manualCleanupLongOptions, async (request) => manualCleanupPreviewHandler(request));
+export const manualCleanupRunCallable = onCall(manualCleanupLongOptions, async (request) => manualCleanupRunHandler(request));
 export const manualCleanupStatusCallable = onCall(localOptions, async (request) => manualCleanupStatusHandler(request));
-export const manualCleanupResumeCallable = onCall(localOptions, async (request) => manualCleanupResumeHandler(request));
+export const manualCleanupResumeCallable = onCall(manualCleanupLongOptions, async (request) => manualCleanupResumeHandler(request));
 export const manualCleanupHistoryCallable = onCall(localOptions, async (request) => manualCleanupHistoryHandler(request));
 export {
   claimLocalGameSessionCallable, heartbeatLocalGameSessionCallable,

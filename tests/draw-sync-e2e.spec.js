@@ -310,9 +310,11 @@ test("Student -> Admin arrow/circle drawing synchronization", async ({ browser }
           (val) => val && Array.isArray(val.shapes) && val.shapes.some((s) => s.orig === sq && s.brush === "green"),
           10_000
         );
-        const adminHasCircle = await teacherPage.evaluate((expected) => {
-          return document.querySelectorAll("circle").length >= expected;
-        }, i + 1);
+        const adminHasCircle = await teacherPage.waitForFunction(
+          (expected) => document.querySelectorAll("circle").length >= expected,
+          i + 1,
+          { timeout: 5_000 }
+        ).then(() => true, () => false);
         results.push({ op: i + 1, type: "circle", pass: adminHasCircle, latencyMs: Date.now() - start });
       } catch (e) {
         results.push({ op: i + 1, type: "circle", pass: false, error: String(e) });
@@ -331,10 +333,11 @@ test("Student -> Admin arrow/circle drawing synchronization", async ({ browser }
           (val) => val && Array.isArray(val.shapes) && val.shapes.some((s) => s.orig === uci.slice(0, 2) && s.dest === uci.slice(2, 4)),
           10_000
         );
-        const adminHasArrow = await teacherPage.evaluate((expected) => {
-          // Chessground renders arrows as <line> elements (no data-orig/dest attr)
-          return document.querySelectorAll("line").length >= expected;
-        }, i + 1);
+        const adminHasArrow = await teacherPage.waitForFunction(
+          (expected) => document.querySelectorAll("line").length >= expected,
+          i + 1,
+          { timeout: 5_000 }
+        ).then(() => true, () => false);
         results.push({ op: i + 1, type: "arrow", pass: adminHasArrow, latencyMs: Date.now() - start });
       } catch (e) {
         results.push({ op: i + 1, type: "arrow", pass: false, error: String(e) });
@@ -411,6 +414,14 @@ test("Drawing clearing in both directions", async ({ browser }) => {
       );
     }
     results.push({ direction: "Student->Admin clear", op: 1, pass: true });
+
+    // Wait for Admin browser listener to apply Student's final clear before Admin draws new shapes.
+    await teacherPage.waitForFunction(() => {
+      const svg = document.querySelector(".cg-wrap svg") || document.querySelector("svg");
+      const circles = svg ? svg.querySelectorAll("circle").length : 0;
+      const lines = svg ? svg.querySelectorAll("line").length : 0;
+      return circles === 0 && lines === 0;
+    }, undefined, { timeout: 5_000 });
 
     // Admin adds 5 circles, clears -> Student sees clear
     for (let i = 0; i < clearSquares.length; i += 1) {

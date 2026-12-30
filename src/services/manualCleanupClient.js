@@ -1,8 +1,19 @@
 import { httpsCallable } from "firebase/functions";
 import { callableFunctions } from "./firebase.js";
 
+// Client timeout (330s) exceeds server callable timeout (300s), which exceeds internal 240s budget.
+export const MANUAL_CLEANUP_LONG_TIMEOUT_MS = 330_000;
+const LONG_RUNNING_CALLABLES = new Set([
+  "manualCleanupPreviewCallable",
+  "manualCleanupRunCallable",
+  "manualCleanupResumeCallable",
+]);
+
 async function callManualCleanup(name, data = {}) {
-  const result = await httpsCallable(callableFunctions, name)(data);
+  const options = LONG_RUNNING_CALLABLES.has(name)
+    ? { timeout: MANUAL_CLEANUP_LONG_TIMEOUT_MS }
+    : undefined;
+  const result = await httpsCallable(callableFunctions, name, options)(data);
   return result.data;
 }
 

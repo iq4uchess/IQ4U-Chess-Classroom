@@ -88,3 +88,37 @@ test("computeManualCutoff works accurately for all six approved thresholds", () 
     assert.equal(res.selectedHours, h);
   }
 });
+
+
+test("timeout hierarchy: client (330s) > server (300s) > internal execution/preview budget (240s)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const indexSrc = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  const clientSrc = readFileSync(new URL("../../src/services/manualCleanupClient.js", import.meta.url), "utf8");
+  const manualSrc = readFileSync(new URL("../src/rtdbManualCleanup.js", import.meta.url), "utf8");
+
+  const serverTimeoutMatch = indexSrc.match(/const manualCleanupLongOptions\s*=\s*\{[\s\S]*?timeoutSeconds:\s*(\d+)/);
+  assert.ok(serverTimeoutMatch, "manualCleanupLongOptions with timeoutSeconds must exist");
+  const serverMs = Number(serverTimeoutMatch[1]) * 1000;
+  assert.equal(serverMs, 300_000);
+
+  for (const fn of ["manualCleanupPreviewCallable", "manualCleanupRunCallable", "manualCleanupResumeCallable"]) {
+    assert.ok(
+      indexSrc.includes(`export const ${fn} = onCall(manualCleanupLongOptions,`),
+      `${fn} must use manualCleanupLongOptions`
+    );
+  }
+
+  const clientTimeoutMatch = clientSrc.match(/MANUAL_CLEANUP_LONG_TIMEOUT_MS\s*=\s*([0-9_]+)/);
+  assert.ok(clientTimeoutMatch, "MANUAL_CLEANUP_LONG_TIMEOUT_MS must exist");
+  const clientMs = Number(clientTimeoutMatch[1].replaceAll("_", ""));
+  assert.equal(clientMs, 330_000);
+
+  const previewBudgetMatch = manualSrc.match(/MANUAL_PREVIEW_EXECUTION_BUDGET_MS\s*=\s*([0-9_]+)/);
+  const execBudgetMatch = manualSrc.match(/MANUAL_CLEANUP_EXECUTION_BUDGET_MS\s*=\s*([0-9_]+)/);
+  assert.ok(previewBudgetMatch && execBudgetMatch);
+  const previewMs = Number(previewBudgetMatch[1].replaceAll("_", ""));
+  const execMs = Number(execBudgetMatch[1].replaceAll("_", ""));
+  assert.ok(clientMs > serverMs, `client timeout (${clientMs}) must exceed server timeout (${serverMs})`);
+  assert.ok(serverMs > previewMs, `server timeout (${serverMs}) must exceed preview budget (${previewMs})`);
+  assert.ok(serverMs > execMs, `server timeout (${serverMs}) must exceed execution budget (${execMs})`);
+});
