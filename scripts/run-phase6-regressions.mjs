@@ -101,6 +101,7 @@ const emulatorFiles = [
   "rtdbManagement.emulator.test.js",
   "rtdbManagement.rules.emulator.test.js",
   "rtdbManualCleanup.emulator.test.js",
+  "rtdbManualCleanupFinal.emulator.test.js",
   "localGameSessions.emulator.test.js",
   "takeoverLifecycleFaults.emulator.test.js",
   "authorization.emulator.test.js",
@@ -157,6 +158,10 @@ const browserManualCleanup = run("authenticated Authorization Admin manual clean
   ["functions/scripts/run-playwright-emulator-e2e.mjs"], {
     env: { ...safeEnv, E2E_TEST_FILES: "manual-cleanup-e2e.spec.js", MANUAL_CLEANUP_DELETE_ENABLED: "true" }, timeout: 300_000
   });
+const browserManualCleanupConcurrency = run("authenticated active classroom concurrency manual cleanup E2E", process.execPath,
+  ["functions/scripts/run-playwright-emulator-e2e.mjs"], {
+    env: { ...safeEnv, E2E_TEST_FILES: "manual-cleanup-concurrency-e2e.spec.js", MANUAL_CLEANUP_DELETE_ENABLED: "true" }, timeout: 300_000
+  });
 const integrity = run("source, callable, region, registry, and release-readiness gate", process.execPath,
   ["scripts/check-phase6-integrity.mjs"], { timeout: 60_000 });
 
@@ -180,7 +185,7 @@ const requirements = [
   [9, "Student Decision and notation score alignment", ["client and Functions unit regressions", "authenticated Student + Admin training/history browser E2E"]],
   [10, "local and online scoring consistency", ["client and Functions unit regressions", "authenticated Student + Admin training/history browser E2E"]],
   [11, "history persistence through 100 plies", ["authenticated Student + Admin training/history browser E2E"]],
-  [12, "retention lifecycle and deletion safeguards", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites", "authenticated Authorization Admin manual cleanup browser E2E"]],
+  [12, "retention lifecycle and deletion safeguards", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites", "authenticated Authorization Admin manual cleanup browser E2E", "authenticated active classroom concurrency manual cleanup E2E"]],
   [13, "authorization and RTDB Security Rules", ["isolated Auth + RTDB + Functions regression suites", "authenticated Student + Admin training/history browser E2E", "authenticated Student + Admin annotation browser E2E", "authenticated bidirectional annotation clearing E2E", "authenticated Take Over lifecycle browser E2E (FIX1-4)"]],
   [14, "release candidate and source integrity", ["source, callable, region, registry, and release-readiness gate"]],
   [15, "cross-feature dependency and change-impact checks", ["client and Functions unit regressions", "isolated Auth + RTDB + Functions regression suites", "authenticated Student + Admin training/history browser E2E", "authenticated Student + Admin annotation browser E2E", "authenticated bidirectional annotation clearing E2E", "authenticated Take Over lifecycle browser E2E (FIX1-4)", "authenticated Android Chrome mobile Take Over browser E2E", "authenticated 30-cycle UI Take Over performance E2E", "source, callable, region, registry, and release-readiness gate", "production build to isolated temporary output"]],

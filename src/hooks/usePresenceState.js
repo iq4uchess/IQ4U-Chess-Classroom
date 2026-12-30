@@ -99,8 +99,7 @@ export function usePresenceState({ user, roles }) {
           const finished = game.finished === true || game.status === "finished";
           if (!finished && Number(game.moveCount || 0) < LEFT_GAME_REVIEW_MIN_PLIES) return false;
           if (game.roomId && roomIds.has(game.roomId)) return false;
-          const exp = Number(game.reviewExpiresAt);
-          if (Number.isFinite(exp) && exp > 0 && Date.now() >= exp) return false;
+          // Manual-only retention: do not hide completed/left saved games after 48h.
           return game.finished === true || game.status === "left" || !isPlayingNow;
         })
         .map((game) => {

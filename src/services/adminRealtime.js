@@ -154,25 +154,13 @@ export const listenAdminLiveBoards = ({ user, setLiveBoardsMap, setSavedGamesMap
   let expiryTimer = null;
   const publishReviewableForAll = () => {
     if (expiryTimer != null) { clearTimeout(expiryTimer); expiryTimer = null; }
-    const now = Date.now();
-    let earliestExpiry = null;
     if (setSavedGamesMap) {
       const nextMap = {};
       for (const [uid, rawGames] of rawSavedByUid.entries()) {
-        const filtered = currentlyReviewableGames(rawGames);
-        nextMap[uid] = filtered;
-        for (const game of Object.values(filtered)) {
-          const exp = Number(game?.reviewExpiresAt);
-          if (Number.isFinite(exp) && exp > now && (earliestExpiry == null || exp < earliestExpiry)) {
-            earliestExpiry = exp;
-          }
-        }
+        // Manual-only retention: keep historical games visible until manually deleted.
+        nextMap[uid] = currentlyReviewableGames(rawGames);
       }
       setSavedGamesMap(nextMap);
-    }
-    if (earliestExpiry != null) {
-      const delay = Math.min(2_147_483_647, Math.max(25, earliestExpiry - now + 15));
-      expiryTimer = setTimeout(publishReviewableForAll, delay);
     }
   };
   const currentUnsubs = [

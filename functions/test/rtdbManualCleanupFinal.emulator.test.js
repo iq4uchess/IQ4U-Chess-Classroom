@@ -85,11 +85,12 @@ testOrSkip("REQ 1: full cleanup actual deletion drains 100, 500, 1000, 5000, and
         makeTacticsReview({ attemptId: protectedId, ownerUid: testUid, completedAt: freshTs })
       );
 
-      // 1) Measure preview separately
+      // 1) Measure preview separately — must accurately count ALL eligible records even past 2,000!
       const p0 = Date.now();
       const preview = await runManualCleanupPreview({ database, selectedHours: 48, maxPages: 25 });
       const previewMs = Date.now() - p0;
       assert.equal(preview.mode, "preview");
+      assert.ok(preview.eligible >= tier, `tier ${tier} preview must accurately report >=${tier} eligible records, got ${preview.eligible}`);
 
       // 2) Execute ONE manual cleanup operation (must drain ALL eligible records past 2000!)
       const { operationId } = await createManualCleanupOperation({ database, createdBy: "admin_cap", selectedHours: 48, serverNow: now });
@@ -233,6 +234,58 @@ testOrSkip("REQ 5: live RTDB emergency switch halts an active cleanup operation 
     await Promise.all([
       database.ref("retentionConfig/emergencyDisableDeletion").remove(),
       database.ref(`users/${testUid}`).remove(),
+      database.ref(`retentionFences/tacticsReview/${testUid}`).remove(),
+      database.ref(MANUAL_CLEANUP_LEASE_PATH).remove(),
+    ]);
+  }
+});
+
+testOrSkip("REQ 1 (visibility): 49h, 72h, 7d, and 30d finished review records remain accessible until manual cleanup deletes them", async () => {
+  const testUid = uid("vis");
+  const now = Date.now();
+  const agesHours = [49, 72, 24 * 7, 24 * 30];
+  const ids = [];
+  try {
+    for (const h of agesHours) {
+      const id = `tac_vis_${h}h`;
+      ids.push(id);
+      await database.ref(`users/${testUid}/tacticsReview/${id}`).set(
+        makeTacticsReview({ attemptId: id, ownerUid: testUid, completedAt: now - h * HOUR })
+      );
+      const gid = `g_vis_${h}h`;
+      await database.ref(`adminWatchIndex/savedGames/${testUid}/${gid}`).set({
+        gameId: gid,
+        status: "finished",
+        finished: true,
+        fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+        moveCount: 4,
+        updatedAt: now - h * HOUR,
+        reviewExpiresAt: (now - h * HOUR) + 48 * HOUR,
+      });
+    }
+    // All 4 age buckets (49h, 72h, 7d, 30d) exist in RTDB and index projections
+    const proj = (await database.ref(`adminWatchIndex/savedGames/${testUid}`).get()).val() || {};
+    assert.equal(Object.keys(proj).length, agesHours.length);
+    for (const h of agesHours) {
+      const row = proj[`g_vis_${h}h`];
+      assert.equal(row.finished, true);
+      assert.equal(row.status, "finished");
+    }
+    // Preview accurately reports all 4 tactics reviews before manual cleanup
+    const preview = await runManualCleanupPreview({ database, selectedHours: 48, maxPages: 25 });
+    assert.ok(preview.byCategory.tacticsReview.eligible >= agesHours.length);
+    // Manual cleanup removes them cleanly
+    const { operationId } = await createManualCleanupOperation({ database, createdBy: "admin_vis", selectedHours: 48, serverNow: now });
+    const exec = await runManualCleanupExecution({ database, operationId, now, maxPages: 25 });
+    assert.equal(exec.ok, true);
+    assert.equal(exec.status, "completed");
+    for (const id of ids) {
+      assert.equal((await database.ref(`users/${testUid}/tacticsReview/${id}`).get()).exists(), false);
+    }
+  } finally {
+    await Promise.all([
+      database.ref(`users/${testUid}`).remove(),
+      database.ref(`adminWatchIndex/savedGames/${testUid}`).remove(),
       database.ref(`retentionFences/tacticsReview/${testUid}`).remove(),
       database.ref(MANUAL_CLEANUP_LEASE_PATH).remove(),
     ]);

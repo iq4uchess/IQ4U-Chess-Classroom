@@ -332,7 +332,7 @@ testOrSkip("synthetic performance workloads (100, 500, 1000, 5000, 10000 records
       const preview = await runManualCleanupPreview({ database, selectedHours: 48, maxPages: 5 });
       const elapsed = Date.now() - t0;
       assert.equal(preview.mode, "preview");
-      assert.ok(preview.candidateCount <= 2000, `tier ${tier} must stay bounded <=2000, got ${preview.candidateCount}`);
+      assert.ok(preview.candidateCount >= tier, `tier ${tier} preview must accurately count all ${tier} records, got ${preview.candidateCount}`);
       assert.ok(elapsed < 60_000, `tier ${tier} preview took too long: ${elapsed}ms`);
       console.log(`[perf] tier=${tier} inspected=${preview.inspected} candidates=${preview.candidateCount} truncated=${preview.truncated} elapsedMs=${elapsed}`);
       await database.ref(`users/${perfUid}`).remove();

@@ -295,7 +295,8 @@ export const onSavedPlayGameWritten = onValueWritten("/liveBoards/{studentUid}/s
     boardLabel = labelSnap.val() || "";
   }
   const summary = summarizeAdminSavedGame(studentUid, gameId, source, source.updatedAt, boardEmail, boardLabel);
-  if (!summary || (Number.isFinite(Number(summary.reviewExpiresAt)) && Number(summary.reviewExpiresAt) > 0 && Number(summary.reviewExpiresAt) <= Date.now())) {
+  // Manual-only retention: keep derived review projections beyond 48h until manually deleted.
+  if (!summary) {
     await db().ref().update({ [indexPath]: null, [directoryPath]: null });
   } else {
     const directoryEntry = {

@@ -64,22 +64,33 @@ test("realtime board lock evaluator enforces default OFF, admin presence, sessio
   assert.equal(isPresenceRecordOnline({ connections: { c1: { online: false, lastActive: now - 10_000 } } }, now), false);
 });
 
-test("Admin selector immediately hides expired Tactics and saved game reviews at reviewExpiresAt boundary", () => {
+test("Manual-only retention preserves historical saved games and Tactics reviews at 49h, 72h, 7d, and 30d", () => {
   const now = 1_700_000_000_000;
+  const HOUR = 60 * 60 * 1000;
+  const DAY = 24 * HOUR;
   const filteredTactics = currentlyReviewableTactics({
     valid: { attemptId: "valid", reviewExpiresAt: now + 5_000 },
-    exactBoundary: { attemptId: "exactBoundary", reviewExpiresAt: now },
-    expired: { attemptId: "expired", reviewExpiresAt: now - 1 },
-    missingExpiry: { attemptId: "missingExpiry" }
+    age49h: { attemptId: "age49h", reviewExpiresAt: now - 1 * HOUR },
+    age72h: { attemptId: "age72h", reviewExpiresAt: now - 24 * HOUR },
+    age7d: { attemptId: "age7d", reviewExpiresAt: now - 5 * DAY },
+    age30d: { attemptId: "age30d", reviewExpiresAt: now - 28 * DAY },
   }, now);
-  assert.deepEqual(Object.keys(filteredTactics), ["valid"]);
+  assert.deepEqual(Object.keys(filteredTactics), ["valid", "age49h", "age72h", "age7d", "age30d"]);
 
   const filteredGames = currentlyReviewableGames({
     activeNoExpiry: { gameId: "g_act", status: "active", finished: false },
     finishedValid: { gameId: "g_fin", status: "finished", finished: true, reviewExpiresAt: now + 10_000 },
-    finishedExpired: { gameId: "g_exp", status: "finished", finished: true, reviewExpiresAt: now },
-    leftValid: { gameId: "g_left", status: "left", finished: false, reviewExpiresAt: now + 10_000 },
-    leftExpired: { gameId: "g_lexp", status: "left", finished: false, reviewExpiresAt: now - 100 }
+    finished49h: { gameId: "g_49h", status: "finished", finished: true, reviewExpiresAt: now - 1 * HOUR },
+    finished72h: { gameId: "g_72h", status: "finished", finished: true, reviewExpiresAt: now - 24 * HOUR },
+    finished7d: { gameId: "g_7d", status: "finished", finished: true, reviewExpiresAt: now - 5 * DAY },
+    finished30d: { gameId: "g_30d", status: "finished", finished: true, reviewExpiresAt: now - 28 * DAY },
+    left72h: { gameId: "g_l72h", status: "left", finished: false, reviewExpiresAt: now - 24 * HOUR },
   }, now);
-  assert.deepEqual(Object.keys(filteredGames), ["activeNoExpiry", "finishedValid", "leftValid"]);
+  assert.deepEqual(
+    Object.keys(filteredGames),
+    ["activeNoExpiry", "finishedValid", "finished49h", "finished72h", "finished7d", "finished30d", "left72h"]
+  );
+  // Historical visibility must never turn a finished game back into playable/active.
+  assert.equal(filteredGames.finished30d.finished, true);
+  assert.equal(filteredGames.finished30d.status, "finished");
 });

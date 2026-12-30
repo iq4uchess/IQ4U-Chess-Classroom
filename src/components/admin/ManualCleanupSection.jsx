@@ -218,7 +218,7 @@ export default function ManualCleanupSection({ parentBusy = false, onMessage }) 
         >
           <p style={{ margin: "0 0 8px", color: "#7f1d1d", fontSize: 14 }}>
             Permanently delete eligible temporary records older than <strong>{cleanupHours} {cleanupHours === 1 ? "hour" : "hours"}</strong>?
-            {preview ? ` Preview found ${preview.eligible} eligible record(s) (~${preview.estimatedReclaimableBytesFormatted || formatBytes(preview.estimatedReclaimableBytes)}).` : ""}
+            {preview ? ` Preview found ${preview.eligible} eligible record(s) (~${preview.estimatedReclaimableBytesFormatted || formatBytes(preview.estimatedReclaimableBytes)})${preview.truncated ? " [preview truncated; additional records may exist]" : ""}.` : ""}
             {" "}Active games, profiles, roles, progress, and permanent records are protected.
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

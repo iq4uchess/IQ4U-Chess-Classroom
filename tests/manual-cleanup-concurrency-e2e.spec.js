@@ -156,8 +156,20 @@ test("REQ 4: manual cleanup during active classroom (Board Lock, Drawing, Traini
     await adminPage.getByTestId("manual-cleanup-preview-btn").click();
     await expect(adminPage.getByTestId("manual-cleanup-preview-summary")).toBeVisible({ timeout: 30000 });
 
+    // Perform live classroom writes concurrently right as cleanup executes (drawing + board lock update + candidate score)
     await adminPage.getByTestId("manual-cleanup-run-btn").click();
+    const liveWritePromise = Promise.all([
+      adminDb.ref(`boardAnnotations/students/${STUDENT_UID}/shapes`).set([
+        { orig: "e2", dest: "e4", brush: "green" },
+        { orig: "d2", dest: "d4", brush: "blue" },
+      ]),
+      adminDb.ref(`boardControlsLocks/${STUDENT_UID}/updatedAt`).set(Date.now()),
+      adminDb.ref(`liveBoards/${STUDENT_UID}/savedPlayGames/${activeGameId}/scoresByPly/0`).set({
+        winningAccuracyCpl: 15, qualityTag: "good", studentColor: "white", completedAt: Date.now(),
+      }),
+    ]);
     await adminPage.getByTestId("manual-cleanup-confirm-yes").click();
+    await liveWritePromise;
     await expect(adminPage.getByTestId("manual-cleanup-status")).toHaveText(/Completed|Partially completed/i, { timeout: 60000 });
 
     // Simulate mobile reconnect right after cleanup
@@ -165,13 +177,16 @@ test("REQ 4: manual cleanup during active classroom (Board Lock, Drawing, Traini
     await expect(mobilePage.locator(".cg-wrap")).toBeVisible({ timeout: 20000 });
     await expect(studentPage.locator(".cg-wrap")).toBeVisible({ timeout: 10000 });
 
-    // Verify eligible expired review deleted, ALL active classroom records intact!
+    // Verify eligible expired review deleted, ALL active classroom records & live concurrent updates intact!
     expect((await adminDb.ref(`users/${STUDENT_UID}/tacticsReview/${oldTacId}`).get()).exists()).toBe(false);
-    expect((await adminDb.ref(`boardAnnotations/students/${STUDENT_UID}`).get()).val()).toEqual(beforeAnno);
-    expect((await adminDb.ref(`boardControlsLocks/${STUDENT_UID}`).get()).val()).toEqual(beforeLock);
+    const afterAnno = (await adminDb.ref(`boardAnnotations/students/${STUDENT_UID}`).get()).val();
+    expect(afterAnno?.shapes?.length).toBe(2);
+    expect((await adminDb.ref(`boardControlsLocks/${STUDENT_UID}/locked`).get()).val()).toBe(beforeLock.locked);
     expect((await adminDb.ref(`studentTeachingControl/${STUDENT_UID}`).get()).val()).toEqual(beforeTeach);
     expect((await adminDb.ref(`rooms/${activeRoomId}`).get()).val()).toEqual(beforeRoom);
-    expect((await adminDb.ref(`liveBoards/${STUDENT_UID}/savedPlayGames/${activeGameId}`).get()).val()).toEqual(beforeActiveGame);
+    const afterActiveGame = (await adminDb.ref(`liveBoards/${STUDENT_UID}/savedPlayGames/${activeGameId}`).get()).val();
+    expect(afterActiveGame?.status).toBe("active");
+    expect(afterActiveGame?.scoresByPly?.[0]?.winningAccuracyCpl).toBe(15);
   } finally {
     await studentCtx.close();
     await mobileCtx.close();

@@ -560,28 +560,80 @@ export async function evaluateManualCleanupCandidates({ database = db(), now = D
   return { counts, results, byCategory, estimatedBytes, durationMs: Date.now() - started };
 }
 
-/** Read-only preview: discover + evaluate candidates for the selected cleanup age. */
-export async function runManualCleanupPreview({ database = db(), selectedHours = MANUAL_CLEANUP_DEFAULT_HOURS, maxPages = MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY } = {}) {
+/** Read-only preview: discover + evaluate ALL candidates across bounded rounds for the selected cleanup age. */
+export async function runManualCleanupPreview({ database = db(), selectedHours = MANUAL_CLEANUP_DEFAULT_HOURS, maxPages = MANUAL_PREVIEW_MAX_PAGES_PER_CATEGORY, maxRounds = 100 } = {}) {
   validateManualCleanupHours(selectedHours);
+  const started = Date.now();
   const now = getTrustedServerTime();
   const { cutoff } = computeManualCutoff(now, selectedHours);
-  const discovery = await discoverManualCleanupCandidates({ database, now, cutoff, selectedHours, maxPages });
-  const evaluation = await evaluateManualCleanupCandidates({ database, now, cutoff, selectedHours, candidates: discovery.candidates });
 
   const byCategory = {};
   for (const category of MANUAL_CLEANUP_CATEGORIES) {
-    const dCat = discovery.byCategory[category] || { inspected: 0, candidates: [], truncated: false };
-    const eCat = evaluation.byCategory[category] || { inspected: 0, eligible: 0, protected: 0, missingTimestamp: 0, ambiguous: 0, estimatedBytes: 0 };
     byCategory[category] = {
-      inspected: dCat.inspected,
-      eligible: eCat.eligible,
-      protected: eCat.protected,
-      missingTimestamp: eCat.missingTimestamp,
-      ambiguous: eCat.ambiguous,
-      estimatedBytes: eCat.estimatedBytes,
-      discovered: dCat.candidates.length,
-      truncated: dCat.truncated,
+      inspected: 0, eligible: 0, protected: 0, missingTimestamp: 0, ambiguous: 0,
+      estimatedBytes: 0, discovered: 0, truncated: false,
     };
+  }
+  const excludeKeys = new Set();
+  let totalInspected = 0;
+  let totalEligible = 0;
+  let totalProtected = 0;
+  let totalMissingTimestamp = 0;
+  let totalAmbiguous = 0;
+  let totalEstimatedBytes = 0;
+  let totalCandidateCount = 0;
+  let anyTruncated = false;
+  let anyBudgetExhausted = false;
+  let rounds = 0;
+
+  while (rounds < maxRounds && Date.now() - started < MANUAL_PREVIEW_EXECUTION_BUDGET_MS) {
+    rounds += 1;
+    const discovery = await discoverManualCleanupCandidates({ database, now, cutoff, selectedHours, maxPages, excludeKeys });
+    if (discovery.candidateCount === 0 && !discovery.truncated && !discovery.budgetExhausted) break;
+
+    // Exclude every discovered key so subsequent rounds scan strictly past prior slices.
+    for (const item of discovery.candidates) {
+      excludeKeys.add(dedupeKey(item.category, item.ownerUid, item.identity));
+    }
+
+    const evaluation = await evaluateManualCleanupCandidates({ database, now, cutoff, selectedHours, candidates: discovery.candidates });
+    totalInspected += discovery.inspected;
+    totalEligible += evaluation.counts.eligible;
+    totalProtected += evaluation.counts.protected;
+    totalMissingTimestamp += evaluation.counts.missingTimestamp;
+    totalAmbiguous += evaluation.counts.ambiguous;
+    totalEstimatedBytes += evaluation.estimatedBytes;
+    totalCandidateCount += discovery.candidateCount;
+
+    for (const category of MANUAL_CLEANUP_CATEGORIES) {
+      const dCat = discovery.byCategory[category] || { inspected: 0, candidates: [], truncated: false };
+      const eCat = evaluation.byCategory[category] || { eligible: 0, protected: 0, missingTimestamp: 0, ambiguous: 0, estimatedBytes: 0 };
+      const row = byCategory[category];
+      row.inspected += dCat.inspected;
+      row.eligible += eCat.eligible;
+      row.protected += eCat.protected;
+      row.missingTimestamp += eCat.missingTimestamp;
+      row.ambiguous += eCat.ambiguous;
+      row.estimatedBytes += eCat.estimatedBytes;
+      row.discovered += dCat.candidates.length;
+    }
+
+    if (!discovery.truncated && !discovery.budgetExhausted) {
+      anyTruncated = false;
+      anyBudgetExhausted = false;
+      break;
+    }
+    if (discovery.candidateCount === 0) {
+      anyTruncated = discovery.truncated;
+      anyBudgetExhausted = discovery.budgetExhausted;
+      break;
+    }
+    anyTruncated = true;
+    anyBudgetExhausted = true;
+  }
+
+  for (const category of MANUAL_CLEANUP_CATEGORIES) {
+    byCategory[category].truncated = anyTruncated;
   }
 
   return {
@@ -589,18 +641,19 @@ export async function runManualCleanupPreview({ database = db(), selectedHours =
     selectedHours: Number(selectedHours),
     serverNow: now,
     cutoff,
-    inspected: discovery.inspected,
-    eligible: evaluation.counts.eligible,
-    protected: evaluation.counts.protected,
-    missingTimestamp: evaluation.counts.missingTimestamp,
-    ambiguous: evaluation.counts.ambiguous,
-    estimatedReclaimableBytes: evaluation.estimatedBytes,
-    estimatedReclaimableBytesFormatted: formatBytes(evaluation.estimatedBytes),
+    inspected: totalInspected,
+    eligible: totalEligible,
+    protected: totalProtected,
+    missingTimestamp: totalMissingTimestamp,
+    ambiguous: totalAmbiguous,
+    estimatedReclaimableBytes: totalEstimatedBytes,
+    estimatedReclaimableBytesFormatted: formatBytes(totalEstimatedBytes),
     byCategory,
-    candidateCount: discovery.candidateCount,
-    durationMs: discovery.durationMs + evaluation.durationMs,
-    truncated: discovery.truncated,
-    budgetExhausted: discovery.budgetExhausted,
+    candidateCount: totalCandidateCount,
+    rounds,
+    durationMs: Date.now() - started,
+    truncated: anyTruncated,
+    budgetExhausted: anyBudgetExhausted,
   };
 }
 

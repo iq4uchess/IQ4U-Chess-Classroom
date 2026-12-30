@@ -1,20 +1,18 @@
-export function currentlyReviewableGames(source, now = Date.now()) {
-  return Object.fromEntries(Object.entries(source || {}).filter(([, game]) => {
-    const status = game?.status;
-    const finished = game?.finished === true || status === "finished";
-    // Active games are always reviewable while in progress; they are not subject
-    // to the 48-hour review expiry and must not be hidden by null reviewExpiresAt.
-    if (!finished && status !== "left") return true;
-    const expiresAt = Number(game?.reviewExpiresAt);
-    // Missing/null/invalid expiry for finished/left games cannot be verified as
-    // unexpired, so the game stays hidden until the index is repaired.
-    return Number.isFinite(expiresAt) && expiresAt > now;
-  }));
+export function currentlyReviewableGames(source) {
+  // Manual-only retention policy: completed and LEFT (>=30 plies) games stay
+  // visible for historical review beyond 48 hours until manually deleted via
+  // Authorization Admin Database Cleanup. Historical visibility never makes a
+  // finished game playable or resumable again (enforced by lifecycle status).
+  return Object.fromEntries(Object.entries(source || {}).filter(([, game]) => (
+    game != null && typeof game === "object"
+  )));
 }
 
-export function currentlyReviewableTactics(source, now = Date.now()) {
-  return Object.fromEntries(Object.entries(source || {}).filter(([, item]) => {
-    const expiresAt = Number(item?.reviewExpiresAt);
-    return Number.isFinite(expiresAt) && expiresAt > now;
-  }));
+export function currentlyReviewableTactics(source) {
+  // Manual-only retention policy: temporary Tactics reviews stay eligible for
+  // display until manually deleted. (Offline Tactics review selector remains
+  // intentionally removed.)
+  return Object.fromEntries(Object.entries(source || {}).filter(([, item]) => (
+    item != null && typeof item === "object"
+  )));
 }
