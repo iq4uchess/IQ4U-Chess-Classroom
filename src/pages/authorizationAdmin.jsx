@@ -10,6 +10,7 @@ import {
   setTrustedRole
 } from "../services/authorizationClient.js";
 import RtdbManagementSection from "../components/admin/RtdbManagementSection.jsx";
+import ManualCleanupSection from "../components/admin/ManualCleanupSection.jsx";
 
 export default function AuthorizationAdmin() {
   const { user, roles, accountStatus, authorizationReady } = useAuth();
@@ -483,6 +484,8 @@ export default function AuthorizationAdmin() {
           </>
         )}
       </section>
+
+      <ManualCleanupSection parentBusy={busy} onMessage={setMessage} />
 
       <RtdbManagementSection />
     </main>

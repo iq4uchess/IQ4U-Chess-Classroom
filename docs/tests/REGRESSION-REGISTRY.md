@@ -1,8 +1,8 @@
 Module: Tests
 Document: Permanent Regression Registry
-Version: 1.4
-Last Updated: 2026-12-28
-Last Verified: 2026-12-28 (Node v22.23.4 full combined Phase 6 run phase6-2026-12-28T13-22-19.507Z-12860 — 10 groups green, 0 failed, 0 skipped; 15/15 pillars green; 30-cycle UI Take Over median=182ms p95=222ms max=224ms; mobile emulation 2/2; fault injection 10/10; FIX1-4 4/4)
+Version: 1.5
+Last Updated: 2026-12-30
+Last Verified: 2026-12-30 (Node v22.23.4 full combined Phase 6 run phase6-2026-12-30T11-36-39.800Z-2616 — 11 groups green, 0 failed, 0 skipped; 15/15 pillars green; manual cleanup unit 9/9, emulator+perf 5/5 (100–10,000 records), authenticated Admin/Student browser E2E 1/1)
 Verified Against: Phase 6 runner, authenticated browser E2E, isolated Auth/RTDB/Functions emulators, and current tests
 Lifecycle: Current
 Priority: 1
@@ -30,7 +30,7 @@ by the command or be explicitly reported **SKIPPED** with the reason.
 | 9 | Student Decision and notation score alignment | exact-best, Black perspective, Be3â†’h3, Finished/LEFT E2E; score annotation/unit tests | Node 22 + browser emulator |
 | 10 | Local/online scoring consistency | local exact-best and online-room score E2E; score mirror/decision unit tests | Node 22 + browser emulator |
 | 11 | History persistence through 100 plies | `emulator-e2e.spec.js` history test covers 12,13,14,15,29,30,31,54,100 and refresh/reconnect/resume; browser LEFT lifecycle repeats every requested threshold | Auth/RTDB/Functions emulator + browser |
-| 12 | Retention lifecycle/deletion safeguards | all `rtdbRetention`, `rtdbManagement`, `localGameSessions`, and `retentionRedesign` emulator tests; browser LEFT at 12/13/14/15/29/30/31/54/100 with canonical record, index, fence, ownership and expiry-queue checks; resign/draw room results; >25-owner finished-review, orphan queue, emergency switch, and cleanup-concurrency coverage | Node 22 + Auth/RTDB/Functions emulator + authenticated browser |
+| 12 | Retention lifecycle/deletion safeguards | all `rtdbRetention`, `rtdbManagement`, `rtdbManualCleanup`, `localGameSessions`, and `retentionRedesign` emulator tests; `functions/test/rtdbManualCleanup.test.js`; `tests/manual-cleanup-e2e.spec.js`; browser LEFT at 12/13/14/15/29/30/31/54/100 with canonical record, index, fence, ownership and expiry-queue checks; resign/draw room results; >25-owner finished-review, orphan queue, emergency switch, concurrent admin lease, interruption/resume, 6 age thresholds (1/5/12/24/48/72h), and 100–10,000-record perf workloads | Node 22 + Auth/RTDB/Functions emulator + authenticated browser |
 | 13 | Authorization and RTDB Rules | authorization, authorization consistency, lesson permission, Board Lock, room, annotation and `.rules` emulator tests | Node 22 + Auth/RTDB/Functions emulator |
 | 14 | Release candidate/source integrity | `scripts/check-phase6-integrity.mjs`; temporary production build | Node 22; clean pinned candidate required for release |
 | 15 | Cross-feature dependency/change-impact checks | registry contract test, full Phase 6 runner, architecture/schema maps | Node 22 |

@@ -1,5 +1,14 @@
 {
   "rules": {
+    "manualCleanupOperations": {
+      ".read": false,
+      ".write": false
+    },
+    "manualCleanupHistory": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": ["recordedAt"]
+    },
     "presence": {
       ".read": true,
       ".write": "auth != null",

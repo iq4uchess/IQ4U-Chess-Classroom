@@ -29,6 +29,7 @@ import {
   expireUnansweredVoiceCall,
   expireUnansweredRoomRequest
 } from "./rtdbRetention.js";
+import { manualCleanupPreviewCallable as manualCleanupPreviewHandler, manualCleanupRunCallable as manualCleanupRunHandler, manualCleanupStatusCallable as manualCleanupStatusHandler, manualCleanupResumeCallable as manualCleanupResumeHandler, manualCleanupHistoryCallable as manualCleanupHistoryHandler } from "./rtdbManualCleanup.js";
 import {
   claimLocalGameSessionCallable, heartbeatLocalGameSessionCallable,
   saveLocalGameSnapshotCallable, discardLocalGameDraftCallable, endLocalGameSessionCallable,
@@ -56,6 +57,11 @@ export { cleanupRtdbRetentionScheduled };
 export { queueInvitationLifecycle, queueChallengeLifecycle, queueLocalGameLifecycle, queueSavedGameLifecycle,
   queueRoomRetirementLifecycle, queueRoomActivityLifecycle, queueRoomLinkExpiry, expireUnansweredVoiceCall,
   expireUnansweredRoomRequest };
+export const manualCleanupPreviewCallable = onCall(localOptions, async (request) => manualCleanupPreviewHandler(request));
+export const manualCleanupRunCallable = onCall(localOptions, async (request) => manualCleanupRunHandler(request));
+export const manualCleanupStatusCallable = onCall(localOptions, async (request) => manualCleanupStatusHandler(request));
+export const manualCleanupResumeCallable = onCall(localOptions, async (request) => manualCleanupResumeHandler(request));
+export const manualCleanupHistoryCallable = onCall(localOptions, async (request) => manualCleanupHistoryHandler(request));
 export {
   claimLocalGameSessionCallable, heartbeatLocalGameSessionCallable,
   saveLocalGameSnapshotCallable, discardLocalGameDraftCallable, endLocalGameSessionCallable,

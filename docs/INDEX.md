@@ -108,4 +108,8 @@ maintenance coverage, local Git readiness and old-workspace archival eligibility
 Need: continue an IQ4U task across assistants or recover an interrupted session
   → AI/CENTRALIZED-MEMORY.md (P1) → AI/AI-MEMORY-MIGRATION-REPORT.md (P1)
   → central memory context, status and current checkpoint
+
+Need: Manual RTDB Cleanup Management (replace scheduled retention cleanup with owner-controlled manual cleanup in Authorization Admin page)
+  → AI/MANUAL-RTDB-CLEANUP-MASTER-PLAN.md (P1) → AI/CENTRALIZED-MEMORY.md (P1)
+  → docs/INDEX.md (this document) → docs/ops/DEPLOY.md (scheduler deactivation)
 <!-- IQ4U-AI-MEMORY:END -->

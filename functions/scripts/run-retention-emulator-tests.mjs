@@ -33,6 +33,7 @@ const allFiles = [
   "test/rtdbRetentionWave4.emulator.test.js",
   "test/rtdbManagement.emulator.test.js",
   "test/rtdbManagement.rules.emulator.test.js",
+  "test/rtdbManualCleanup.emulator.test.js",
   "test/localGameSessions.emulator.test.js",
   "test/authorization.emulator.test.js",
   "test/retentionRedesign.emulator.test.js"

@@ -105,7 +105,7 @@ async function verifiedInvitationRoomCreated(database, roomId, expectedIdentity,
   return true;
 }
 
-export async function permanentlyDeleteClosedInvitation({ database = db(), inviteId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, allowLegacyRecord = false, expectedGeneration = null }) {
+export async function permanentlyDeleteClosedInvitation({ database = db(), inviteId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, allowLegacyRecord = false, expectedGeneration = null, manualCutoff = null }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   if (typeof inviteId !== "string" || !/^i_[A-Za-z0-9_-]{20,64}$/.test(inviteId)) return { deleted: false, reason: "invalid-id" };
   const finalizerRef = database.ref(`playInvitationClaims/${inviteId}`);
@@ -146,7 +146,7 @@ export async function permanentlyDeleteClosedInvitation({ database = db(), invit
     terminalAt = Number(invite.acceptedAt);
   }
   const eligibleAt = Number.isSafeInteger(terminalAt) && terminalAt > 0 ? terminalAt : null;
-  if (!eligibleAt || eligibleAt > now || bytes(invite) > MAX_INVITE_BYTES) return { deleted: false, reason: "unverified-or-unbounded" };
+  if (!eligibleAt || (manualCutoff ? eligibleAt > manualCutoff : eligibleAt > now) || bytes(invite) > MAX_INVITE_BYTES) return { deleted: false, reason: "unverified-or-unbounded" };
   const fenceRef = database.ref(`retentionFences/playInvites/${inviteId}`);
   const sourceHash = sha256(invite);
   const fence = await fenceRef.transaction((current) => {
@@ -181,7 +181,7 @@ export async function permanentlyDeleteClosedInvitation({ database = db(), invit
   }
 }
 
-export async function permanentlyDeleteClosedChallenge({ database = db(), targetUid, fromUid, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, allowLegacyRecord = false, expectedGeneration = null }) {
+export async function permanentlyDeleteClosedChallenge({ database = db(), targetUid, fromUid, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, allowLegacyRecord = false, expectedGeneration = null, manualCutoff = null }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   const gate = await acquireChallengeGate(targetUid, fromUid, undefined, database, { waitForReleaseMs: 2_500 });
   try {
@@ -215,7 +215,7 @@ export async function permanentlyDeleteClosedChallenge({ database = db(), target
   if (!terminal.has(challenge.status) || !isBoundedChallenge(challenge, fromUid)) return { deleted: false, reason: "not-terminal-or-unbounded" };
   const closedAt = Number(challenge[`${challenge.status}At`]);
   const eligibleAt = Number.isSafeInteger(closedAt) && closedAt > 0 ? closedAt : null;
-  if (!eligibleAt || eligibleAt > now || bytes(challenge) > MAX_CHALLENGE_BYTES) return { deleted: false, reason: "unverified-or-unbounded" };
+  if (!eligibleAt || (manualCutoff ? eligibleAt > manualCutoff : eligibleAt > now) || bytes(challenge) > MAX_CHALLENGE_BYTES) return { deleted: false, reason: "unverified-or-unbounded" };
   if (challenge.roomId && challenge.status === "accepted") {
     const room = (await database.ref(`rooms/${challenge.roomId}`).get()).val();
     if (!room) {
@@ -271,7 +271,7 @@ export async function permanentlyDeleteClosedChallenge({ database = db(), target
   }
 }
 
-export async function permanentlyDeleteClosedRoomAnnotation({ database = db(), roomId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null }) {
+export async function permanentlyDeleteClosedRoomAnnotation({ database = db(), roomId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null, manualCutoff = null }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   const gate = await acquireRetentionGate(database, `managementGates/boardAnnotations/room/${roomId}`, now);
   if (!gate) return { deleted: false, reason: "writer-active" };
@@ -292,7 +292,7 @@ export async function permanentlyDeleteClosedRoomAnnotation({ database = db(), r
   if (!Number.isSafeInteger(updatedAt) || updatedAt <= 0 || updatedAt > now
     || !isBoundedBoardAnnotation(annotation, "room", roomId) || bytes(annotation) > MAX_ANNOTATION_BYTES) return { deleted: false, reason: "unverified-or-unbounded" };
   const roomClosedAt = await verifiedRoomRetentionTimestamp(database, roomId);
-  if (!roomClosedAt || Math.max(roomClosedAt, updatedAt) > now) {
+    if (!roomClosedAt || (manualCutoff ? Math.max(roomClosedAt, updatedAt) > manualCutoff : Math.max(roomClosedAt, updatedAt) > now)) {
     return { deleted: false, reason: "room-still-live-or-unverified" };
   }
   const sourceHash = sha256(annotation);
@@ -318,7 +318,7 @@ export async function permanentlyDeleteClosedRoomAnnotation({ database = db(), r
   }
 }
 
-export async function permanentlyDeleteInactiveStudentAnnotation({ database = db(), uid, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null }) {
+export async function permanentlyDeleteInactiveStudentAnnotation({ database = db(), uid, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null, manualCutoff = null }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   const gate = await acquireRetentionGate(database, `managementGates/boardAnnotations/student/${uid}`, now);
   if (!gate) return { deleted: false, reason: "writer-active" };
@@ -337,7 +337,7 @@ export async function permanentlyDeleteInactiveStudentAnnotation({ database = db
     }
     if (!generation || (expectedGeneration && generation !== expectedGeneration)) return { deleted: false, reason: "generation-mismatch" };
     const updatedAt = Number(annotation.updatedAt);
-    if (!Number.isSafeInteger(updatedAt) || updatedAt <= 0 || eligibleAtFromVerifiedTimestamp(updatedAt) > now
+    if (!Number.isSafeInteger(updatedAt) || updatedAt <= 0 || (manualCutoff ? updatedAt > manualCutoff : eligibleAtFromVerifiedTimestamp(updatedAt) > now)
       || !isBoundedBoardAnnotation(annotation, "student", uid) || bytes(annotation) > MAX_ANNOTATION_BYTES) {
       return { deleted: false, reason: "unverified-or-not-inactive" };
     }
@@ -384,7 +384,7 @@ async function releaseRetentionGate(gate) {
   await gate.ref.transaction((current) => current?.owner === gate.owner && current?.generation === gate.generation ? null : current, undefined, false);
 }
 
-async function permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now, deleteEnabled, expectedGeneration, deadlineAt }) {
+async function permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now, deleteEnabled, expectedGeneration, deadlineAt, manualCutoff = null }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   const path = `liveBoards/${uid}/savedPlayGames/${gameId}`;
   const ref = database.ref(path);
@@ -413,7 +413,7 @@ async function permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now,
     if (expectedGeneration && shellGeneration !== expectedGeneration) {
       return { deleted: false, reason: "generation-mismatch" };
     }
-    if (!eligibleAtFromVerifiedTimestamp(shellBoundAt) || eligibleAtFromVerifiedTimestamp(shellBoundAt) > now) {
+    if (!eligibleAtFromVerifiedTimestamp(shellBoundAt) || (manualCutoff ? shellBoundAt > manualCutoff : eligibleAtFromVerifiedTimestamp(shellBoundAt) > now)) {
       return { deleted: false, reason: "not-eligible" };
     }
     const shellPresence = (await database.ref(`presence/${uid}`).get()).val();
@@ -488,7 +488,7 @@ async function permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now,
       ? (validTimestamp(source.updatedAt) || migrationAt)
       : (validTimestamp(source.updatedAt) && Number(source.updatedAt) >= boundAt ? Number(source.updatedAt) : boundAt);
   const dueAt = validTimestamp(source.expiresAt) || eligibleAtFromVerifiedTimestamp(activityAt);
-  if (!dueAt || dueAt > now) {
+  if (!dueAt || (manualCutoff ? activityAt > manualCutoff : dueAt > now)) {
     return { deleted: false, reason: "not-eligible" };
   }
   const presence = (await database.ref(`presence/${uid}`).get()).val();
@@ -569,7 +569,7 @@ async function permanentlyDeleteAbandonedSavedGame({ database, uid, gameId, now,
   return { deleted: true, reason: isCompactLeft ? "expired-left-saved-game" : "abandoned-saved-game" };
 }
 
-export async function permanentlyDeleteSavedGame({ database = db(), uid, gameId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, allowLegacyRecord = false, expectedGeneration = null, deadlineAt = Number.POSITIVE_INFINITY }) {
+export async function permanentlyDeleteSavedGame({ database = db(), uid, gameId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, allowLegacyRecord = false, expectedGeneration = null, deadlineAt = Number.POSITIVE_INFINITY, manualCutoff = null }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   const path = `liveBoards/${uid}/savedPlayGames/${gameId}`;
   const ref = database.ref(path);
@@ -628,7 +628,7 @@ export async function permanentlyDeleteSavedGame({ database = db(), uid, gameId,
     return { deleted: false, reason: "completion-lifecycle-unverified" };
   }
   const dueAt = validTimestamp(initialSource.expiresAt) || eligibleAtFromVerifiedTimestamp(completedAt);
-  if (!dueAt || dueAt > now) return { deleted: false, reason: "not-eligible" };
+  if (!dueAt || (manualCutoff ? completedAt > manualCutoff : dueAt > now)) return { deleted: false, reason: "not-eligible" };
 
   const snapshotPath = `liveBoards/${uid}/savedPlay`;
   const [snapshotGameId, snapshotStatus, snapshotFinished, snapshotLifecycleAt, snapshotSchema, snapshotSize, snapshotUpdatedAt,
@@ -762,7 +762,7 @@ export async function permanentlyDeleteSavedGame({ database = db(), uid, gameId,
   return { deleted: true, reason: "completed-saved-game" };
 }
 
-async function permanentlyDeleteLocalGameLocked({ database, uid, gameId, now, deleteEnabled, allowLegacyRecord, expectedGeneration, deadlineAt }) {
+async function permanentlyDeleteLocalGameLocked({ database, uid, gameId, now, deleteEnabled, allowLegacyRecord, expectedGeneration, deadlineAt, manualCutoff = null }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   const path = `users/${uid}/playTraining/localGames/${gameId}`;
   const ref = database.ref(path);
@@ -805,7 +805,7 @@ async function permanentlyDeleteLocalGameLocked({ database, uid, gameId, now, de
   const verifiedAt = status.val() === "active" && lastActivityAt && (!migrationAt || lastActivityAt <= migrationAt)
     ? lastActivityAt
     : migrationAt || completionAt || lastActivityAt;
-  if (!eligibleAtFromVerifiedTimestamp(verifiedAt) || eligibleAtFromVerifiedTimestamp(verifiedAt) > now) return { deleted: false, reason: "not-eligible" };
+  if (!eligibleAtFromVerifiedTimestamp(verifiedAt) || (manualCutoff ? verifiedAt > manualCutoff : eligibleAtFromVerifiedTimestamp(verifiedAt) > now)) return { deleted: false, reason: "not-eligible" };
   const activeSessionsPath = `${path}/activeSessions`;
   const presenceSnapshot = await database.ref(`presence/${uid}`).get();
   const ownerOnlineFresh = freshPresenceValue(presenceSnapshot.val(), now);
@@ -970,10 +970,10 @@ async function permanentlyDeleteLocalGameLocked({ database, uid, gameId, now, de
   return { deleted: true, reason: migrationAt ? "migration-grace-expired" : completionAt ? "completed-local-game" : "abandoned-local-game" };
 }
 
-export async function permanentlyDeleteLocalGame({ database = db(), uid, gameId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, allowLegacyRecord = false, expectedGeneration = null, deadlineAt = Number.POSITIVE_INFINITY }) {
+export async function permanentlyDeleteLocalGame({ database = db(), uid, gameId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, allowLegacyRecord = false, expectedGeneration = null, deadlineAt = Number.POSITIVE_INFINITY, manualCutoff = null }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   return withLocalGameMutationLock({ database, uid, gameId, now, waitForReleaseMs: 2_500 }, () =>
-    permanentlyDeleteLocalGameLocked({ database, uid, gameId, now, deleteEnabled, allowLegacyRecord, expectedGeneration, deadlineAt }));
+    permanentlyDeleteLocalGameLocked({ database, uid, gameId, now, deleteEnabled, allowLegacyRecord, expectedGeneration, deadlineAt, manualCutoff }));
 }
 
 async function roomHasFreshParticipantConnection(database, room, now) {
@@ -992,7 +992,7 @@ async function roomHasFreshParticipantConnection(database, room, now) {
 }
 
 /** Expire unstarted or abandoned rooms from their verified creation/activity time. */
-export async function permanentlyDeleteExpiredRoomActivity({ database = db(), roomId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null, deadlineAt = Number.POSITIVE_INFINITY }) {
+export async function permanentlyDeleteExpiredRoomActivity({ database = db(), roomId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null, deadlineAt = Number.POSITIVE_INFINITY, manualCutoff = null }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   if (typeof roomId !== "string" || !/^[A-Za-z0-9_:-]{1,128}$/.test(roomId)) return { deleted: false, reason: "invalid-room-id" };
   const lock = await acquireRetentionGate(database, `managementGates/roomLifecycle/${roomId}`, now);
@@ -1008,7 +1008,8 @@ export async function permanentlyDeleteExpiredRoomActivity({ database = db(), ro
 
     if (room.status !== "expired") {
       const expiresAt = roomLifecycleExpiryAt(room);
-      if (!expiresAt || expiresAt > now) {
+      const activityAt = roomLifecycleActivityAt(room) || validTimestamp(room?.meta?.createdAt);
+      if (manualCutoff ? (!activityAt || activityAt > manualCutoff) : (!expiresAt || expiresAt > now)) {
         await refreshRoomActivityExpiryQueue(roomId, database);
         return { deleted: false, reason: "room-not-expired" };
       }
@@ -1058,7 +1059,7 @@ export async function permanentlyDeleteExpiredRoomActivity({ database = db(), ro
 }
 
 /** Remove a link at its exact expiry; a replacement generation is left intact. */
-export async function permanentlyDeleteExpiredRoomLink({ database = db(), linkId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null }) {
+export async function permanentlyDeleteExpiredRoomLink({ database = db(), linkId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null, manualCutoff = null }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   if (typeof linkId !== "string" || !/^[A-Za-z0-9_:-]{1,128}$/.test(linkId)) return { deleted: false, reason: "invalid-link-id" };
   const ref = database.ref(`roomLinks/${linkId}`);
@@ -1070,7 +1071,7 @@ export async function permanentlyDeleteExpiredRoomLink({ database = db(), linkId
   }
   const expiresAt = validTimestamp(row?.expiresAt);
   const generation = expiresAt && row?.roomId ? `${linkId}:${expiresAt}:${row.roomId}` : null;
-  if (!generation || (expectedGeneration && generation !== expectedGeneration) || expiresAt > now) return { deleted: false, reason: "link-not-expired-or-unverified" };
+  if (!generation || (expectedGeneration && generation !== expectedGeneration) || (manualCutoff ? expiresAt > manualCutoff : expiresAt > now)) return { deleted: false, reason: "link-not-expired-or-unverified" };
   const hash = sha256(row);
   const result = await ref.transaction((current) => {
     if (current == null) return null;
@@ -1106,7 +1107,7 @@ export async function permanentlyDeleteExpiredVoiceCall({ database = db(), roomI
 }
 
 /** Delete a complete expired room only after a trusted, generation-checked closure. */
-export async function permanentlyDeleteRetiredRoomHistory({ database = db(), roomId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null, deadlineAt = Number.POSITIVE_INFINITY }) {
+export async function permanentlyDeleteRetiredRoomHistory({ database = db(), roomId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null, deadlineAt = Number.POSITIVE_INFINITY, manualCutoff = null }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   if (typeof roomId !== "string" || !/^[A-Za-z0-9_:-]{1,128}$/.test(roomId)) return { deleted: false, reason: "invalid-room-id" };
   const [markerSnapshot, statusSnapshot, pendingSnapshot] = await Promise.all([
@@ -1123,9 +1124,11 @@ export async function permanentlyDeleteRetiredRoomHistory({ database = db(), roo
   const replay = room ? countRoomLegalPlies(room) : { status: "unverified", reason: "missing-room" };
   const retainCancelledForReview = marker.status === "cancelled" && (replay.status !== "verified" || replay.legalPlies >= LEFT_RETENTION_MIN_PLIES);
   const activityAt = roomLifecycleActivityAt(room) || retiredAt;
+  const baseAt = marker.status === "ended" || retainCancelledForReview
+    ? Math.max(retiredAt, activityAt) : retiredAt;
   const expiresAt = marker.status === "ended" || retainCancelledForReview
-    ? eligibleAtFromVerifiedTimestamp(Math.max(retiredAt, activityAt)) : retiredAt;
-  if (!expiresAt || expiresAt > now) return { deleted: false, reason: "not-eligible" };
+    ? eligibleAtFromVerifiedTimestamp(baseAt) : retiredAt;
+  if (!expiresAt || (manualCutoff ? baseAt > manualCutoff : expiresAt > now)) return { deleted: false, reason: "not-eligible" };
 
   if (marker.status === "ended") {
     const roomRef = database.ref(`rooms/${roomId}`);
@@ -1206,7 +1209,7 @@ export async function permanentlyDeleteRetiredRoomHistory({ database = db(), roo
 }
 
 /** Delete an expired Tactics Trainer puzzle review attempt while preserving permanent puzzleStats. */
-export async function permanentlyDeleteTacticsReview({ database = db(), uid, attemptId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null, deadlineAt = Number.POSITIVE_INFINITY }) {
+export async function permanentlyDeleteTacticsReview({ database = db(), uid, attemptId, now = Date.now(), deleteEnabled = RETENTION_DELETE_ENABLED, expectedGeneration = null, deadlineAt = Number.POSITIVE_INFINITY, manualCutoff = null }) {
   if (!deleteEnabled) return { deleted: false, reason: "deletion-disabled" };
   if (typeof uid !== "string" || !/^[A-Za-z0-9_:-]{1,128}$/.test(uid)
     || typeof attemptId !== "string" || !/^[A-Za-z0-9_:-]{1,128}$/.test(attemptId)) {
@@ -1229,7 +1232,7 @@ export async function permanentlyDeleteTacticsReview({ database = db(), uid, att
     return { deleted: false, reason: "generation-mismatch" };
   }
   const dueAt = validTimestamp(initialSource.expiresAt) || eligibleAtFromVerifiedTimestamp(initialSource.retentionLifecycleAt || initialSource.completedAt);
-  if (!dueAt || dueAt > now) return { deleted: false, reason: "not-eligible" };
+  if (!dueAt || (manualCutoff ? (validTimestamp(initialSource.retentionLifecycleAt || initialSource.completedAt) || 0) > manualCutoff : dueAt > now)) return { deleted: false, reason: "not-eligible" };
   if (Date.now() >= deadlineAt) return { deleted: false, reason: "execution-budget" };
   const initialHash = sha256(initialSource);
   const fenceRef = database.ref(`retentionFences/tacticsReview/${uid}/${attemptId}`);
