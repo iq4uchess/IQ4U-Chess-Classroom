@@ -10,8 +10,8 @@ $all = @(Get-CimInstance Win32_Process)
 $roots = @($all | Where-Object {
   $_.ParentProcessId -eq ${Number(wrapperPid)} -and
   $_.Name -eq 'node.exe' -and (
-    ($_.CommandLine -like '*firebase.js emulators:exec*' -and $_.CommandLine -like '*--project ${projectId}*') -or
-    ($_.CommandLine -like '*firebase.js emulators:start*' -and $_.CommandLine -like '*--project ${projectId}*') -or
+    ($_.CommandLine -like '*firebase.js*emulators:exec*' -and $_.CommandLine -like '*--project*${projectId}*') -or
+    ($_.CommandLine -like '*firebase.js*emulators:start*' -and $_.CommandLine -like '*--project*${projectId}*') -or
     ($_.CommandLine -like '*run-playwright-emulator-runner.mjs*') -or
     ($_.CommandLine -like '*@playwright*test*cli.js*')
   )

@@ -77,5 +77,14 @@ const result = withEmulatorSecretLocal(path.join(root, "functions"), () => spawn
     cwd: root, env, stdio: "inherit", windowsHide: true
   }));
 cleanupEmulatorProcessTree(process.pid, PROJECT);
+const waitStart = Date.now();
+while (Date.now() - waitStart < 15_000) {
+  let busy = false;
+  for (const port of ports) {
+    if (!(await isPortFree(port))) { busy = true; break; }
+  }
+  if (!busy) break;
+  await new Promise((r) => setTimeout(r, 300));
+}
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);
