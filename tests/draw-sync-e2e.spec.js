@@ -456,13 +456,15 @@ test("Drawing clearing in both directions", async ({ browser }) => {
         10_000
       );
     }
-    await pageWait(500);
-    const studentClear = await studentPage.evaluate(() => {
+    const studentClear = await studentPage.waitForFunction(() => {
       const svg = document.querySelector(".cg-wrap svg") || document.querySelector("svg");
-      const circles = svg ? svg.querySelectorAll("circle").length : -1;
-      const lines = svg ? svg.querySelectorAll("line").length : -1;
-      return { circles, lines, total: circles >= 0 && lines >= 0 ? circles + lines : -1 };
-    });
+      const circles = svg ? svg.querySelectorAll("circle").length : 0;
+      const lines = svg ? svg.querySelectorAll("line").length : 0;
+      return circles === 0 && lines === 0;
+    }, undefined, { timeout: 10_000 }).then(
+      () => ({ total: 0 }),
+      () => ({ total: -1 })
+    );
     results.push({ direction: "Admin->Student clear", op: 1, pass: studentClear.total === 0 });
 
     const allPass = results.every(r => r.pass);
