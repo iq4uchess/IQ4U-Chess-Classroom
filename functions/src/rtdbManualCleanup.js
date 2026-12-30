@@ -1147,19 +1147,18 @@ export async function verifyAndConsumeManualPreview({ database = db(), previewId
     return { ok: false, reason: "preview-zero-eligible", message: "Preview found zero eligible records to delete." };
   }
   if (claimForOperationId) {
-    // Atomic single-use claim prevents concurrent requests from reusing one preview token.
-    const tx = await ref.transaction((current) => {
-      if (!current || current.createdBy !== callerUid) return;
-      if (current.usedByOperationId) return;
-      if (!Number.isSafeInteger(current.expiresAt) || now > current.expiresAt) return;
-      if (Number(current.selectedHours) !== Number(selectedHours)) return;
-      if (current.truncated === true || Number(current.eligible || 0) <= 0) return;
-      return { ...current, usedByOperationId: claimForOperationId, usedAt: now };
+    // Atomic single-use CAS claim on usedByOperationId prevents concurrent requests from reusing one preview token
+    // even when the Admin SDK ref is initially uncached.
+    const claimRef = ref.child("usedByOperationId");
+    const tx = await claimRef.transaction((current) => {
+      if (current !== null && current !== undefined) return; // already claimed
+      return claimForOperationId;
     }, undefined, false);
-    if (!tx.committed) {
+    if (!tx.committed || tx.snapshot.val() !== claimForOperationId) {
       return { ok: false, reason: "preview-already-used", message: "Preview was already used by another request. Run a fresh preview." };
     }
-    return { ok: true, preview: tx.snapshot.val() };
+    await ref.child("usedAt").set(now);
+    return { ok: true, preview: { ...preview, usedByOperationId: claimForOperationId, usedAt: now } };
   }
   return { ok: true, preview };
 }
