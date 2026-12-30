@@ -315,7 +315,11 @@ testOrSkip("PROD-INTERNAL REPRO: >25 owners (30 users) across all 6 thresholds n
       const preview = await runManualCleanupPreview({ database, selectedHours: h, maxPages: 25 });
       assert.equal(preview.mode, "preview");
       assert.equal(preview.selectedHours, h);
-      assert.ok(preview.byCategory.tacticsReview.eligible >= 30, `threshold ${h}h with 30 owners expected >=30 eligible, got ${preview.byCategory.tacticsReview.eligible}`);
+      if (h < 60) {
+        assert.ok(preview.byCategory.tacticsReview.eligible >= 30, `threshold ${h}h with 30 owners (60h old) expected >=30 eligible, got ${preview.byCategory.tacticsReview.eligible}`);
+      } else {
+        assert.equal(preview.byCategory.tacticsReview.eligible, 0, `threshold ${h}h with 60h-old records must report 0 eligible`);
+      }
     }
   } finally {
     await Promise.all(createdUids.map((u) => database.ref(`users/${u}`).remove()));
